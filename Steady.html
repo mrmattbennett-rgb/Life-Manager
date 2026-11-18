@@ -65,25 +65,27 @@ ul,ol{padding:0;list-style:none}
 .brand small{display:block;font:500 10px/1.3 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2);margin-top:2px}
 .rail-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .railmeta{font:500 11px/1.4 var(--font-mono);color:var(--ink-2)}
+.user-chip{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;font-size:12px}
+.user-chip b{display:block;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:140px}
 #fpill{display:none;background:var(--sun);color:var(--sun-ink);border-radius:99px;padding:4px 10px;font:600 11px/1 var(--font-mono);text-decoration:none}
 #fpill.on{display:inline-flex;align-items:center;gap:4px}
 
 .nav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;overflow-x:auto;background:var(--surface);border-top:1px solid var(--line);padding:4px max(6px,env(safe-area-inset-right,0px)) calc(4px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px));gap:2px;scrollbar-width:none}
 .nav::-webkit-scrollbar{display:none}
-.nav a{flex:1 0 64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 4px;border-radius:8px;color:var(--ink-2);text-decoration:none;font-size:10.5px;font-weight:600;white-space:nowrap}
-.nav a svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nav a{flex:1 0 62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 4px;border-radius:8px;color:var(--ink-2);text-decoration:none;font-size:10.5px;font-weight:600;white-space:nowrap}
+.nav a svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .nav a[aria-current="page"]{color:var(--accent);background:var(--accent-soft)}
 .nav a .badge{font:600 9.5px/1 var(--font-mono);background:var(--sun);color:var(--sun-ink);border-radius:99px;padding:2px 5px;margin-left:auto}
 
 main{padding:16px max(16px,env(safe-area-inset-right,0px)) 110px max(16px,env(safe-area-inset-left,0px));min-width:0;max-width:1280px;width:100%;margin:0 auto}
 
-@media (min-width:940px){
-  .app{grid-template-columns:248px minmax(0,1fr)}
-  .rail{position:sticky;top:0;height:100vh;align-self:start;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:18px;padding:22px 16px;border-bottom:0;border-right:1px solid var(--line)}
-  .nav{position:static;flex-direction:column;overflow:visible;background:none;border:0;padding:0;gap:3px;flex:1}
-  .nav a{flex:0 0 auto;flex-direction:row;justify-content:flex-start;gap:10px;padding:9px 12px;font-size:13.5px}
+@media (min-width:960px){
+  .app{grid-template-columns:252px minmax(0,1fr)}
+  .rail{position:sticky;top:0;height:100vh;align-self:start;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:14px;padding:20px 15px;border-bottom:0;border-right:1px solid var(--line);overflow-y:auto}
+  .nav{position:static;flex-direction:column;overflow:visible;background:none;border:0;padding:0;gap:2px;flex:1}
+  .nav a{flex:0 0 auto;flex-direction:row;justify-content:flex-start;gap:10px;padding:8px 11px;font-size:13px}
   .rail-actions{flex-direction:column;align-items:stretch}
-  main{padding:28px 36px 56px 28px}
+  main{padding:26px 34px 56px 28px}
 }
 
 /* Typography & Layout Primitives */
@@ -98,12 +100,12 @@ h3{font:600 11.5px/1.2 var(--font-mono);text-transform:uppercase;letter-spacing:
 .lede{max-width:68ch;color:var(--ink-2);margin-bottom:18px}
 
 .grid-2{display:grid;gap:22px;grid-template-columns:minmax(0,1fr);align-items:start}
-.grid-3{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));align-items:start}
+.grid-3{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));align-items:start}
 @media (min-width:980px){
-  .grid-2{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px}
+  .grid-2{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:26px}
   .grid-2.equal{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 }
-.stack{display:flex;flex-direction:column;gap:20px;min-width:0}
+.stack{display:flex;flex-direction:column;gap:18px;min-width:0}
 
 /* Cards & Sections */
 .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:12px;min-width:0}
@@ -127,7 +129,7 @@ h3{font:600 11.5px/1.2 var(--font-mono);text-transform:uppercase;letter-spacing:
 .btn.on-accent{background:var(--accent-ink);color:var(--accent);border-color:transparent}
 .btn.ghost-accent{background:transparent;color:inherit;border-color:currentColor}
 .btn.link{border:0;background:none;color:var(--accent);padding:4px 6px;min-height:30px}
-input[type=text],input[type=number],input[type=url],textarea,select{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 11px;min-height:38px}
+input[type=text],input[type=email],input[type=password],input[type=number],input[type=url],input[type=time],textarea,select{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 11px;min-height:38px}
 textarea{resize:vertical;min-height:64px}
 .chk{display:inline-flex;align-items:center;justify-content:center;min-width:38px;min-height:38px;cursor:pointer;flex:none}
 .chk input{width:20px;height:20px;accent-color:var(--accent);margin:0;cursor:pointer}
@@ -168,6 +170,7 @@ textarea{resize:vertical;min-height:64px}
 .chips{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:16px}
 .chip{border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:6px 12px;font-size:13px;font-weight:500;cursor:pointer}
 .chip:hover{border-color:var(--accent);color:var(--accent)}
+.chip.sel{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
 .thread{display:flex;flex-direction:column;gap:14px;margin-bottom:18px;max-width:820px;max-height:58vh;overflow-y:auto;padding-right:4px}
 .msg{max-width:min(660px,92%);min-width:0;border-radius:12px;padding:12px 14px;background:var(--surface);border:1px solid var(--line)}
 .msg .meta{font:600 10.5px/1.3 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);margin-bottom:4px}
@@ -197,9 +200,17 @@ textarea{resize:vertical;min-height:64px}
 .subtabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
 .subtabs button{padding:7px 14px;border-radius:99px;font-size:13px}
 
+/* Auth Screen & Onboarding Wizard */
+.auth-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:radial-gradient(circle at 20% 10%,var(--accent-soft),transparent 45%),var(--bg)}
+.auth-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;max-width:500px;width:100%;padding:28px 24px;display:grid;gap:18px;box-shadow:0 18px 48px rgba(0,0,0,.14)}
+.wiz-steps{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:4px}
+.wiz-steps i{display:block;height:6px;border-radius:99px;background:var(--surface-2)}
+.wiz-steps i.on{background:var(--accent)}
+.wiz-steps i.done{background:var(--good)}
+
 /* Modal / Morning Gate */
 .modal-backdrop{position:fixed;inset:0;background:rgba(8,20,24,.72);backdrop-filter:blur(4px);z-index:60;display:flex;align-items:center;justify-content:center;padding:16px}
-.modal{background:var(--surface);border:1px solid var(--line);border-radius:16px;max-width:620px;width:100%;max-height:90vh;overflow-y:auto;padding:22px;display:grid;gap:16px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.modal{background:var(--surface);border:1px solid var(--line);border-radius:16px;max-width:680px;width:100%;max-height:92vh;overflow-y:auto;padding:22px;display:grid;gap:16px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
 .breath-circle{width:110px;height:110px;border-radius:50%;background:var(--accent-soft);border:3px solid var(--accent);display:flex;align-items:center;justify-content:center;margin:8px auto;font:700 15px var(--font-mono);color:var(--accent);transition:transform 4s ease-in-out}
 .breath-circle.inhale{transform:scale(1.28);background:var(--accent);color:var(--accent-ink)}
 
@@ -210,12 +221,14 @@ textarea{resize:vertical;min-height:64px}
 
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:13.5px;font-weight:500;max-width:min(92vw,440px);opacity:0;pointer-events:none;transition:opacity .2s;z-index:80}
 .toast.on{opacity:1}
-@media (min-width:940px){.toast{bottom:24px}}
+@media (min-width:960px){.toast{bottom:24px}}
 .foot{margin-top:36px;padding-top:16px;border-top:1px solid var(--line);color:var(--ink-2);font-size:12px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
+
 </style>
 </head>
 <body>
-<div class="app">
+<div id="authRoot" hidden></div>
+<div class="app" id="appShell" hidden>
   <aside class="rail">
     <a class="brand" href="#today">
       <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="13" r="8" fill="var(--sun)"/><rect x="3" y="21" width="26" height="3.5" rx="1.75" fill="var(--accent)"/><rect x="8" y="26.5" width="16" height="2.5" rx="1.25" fill="var(--accent)" opacity=".55"/></svg>
@@ -223,6 +236,10 @@ textarea{resize:vertical;min-height:64px}
     </a>
     <nav class="nav" id="nav" aria-label="Primary Navigation"></nav>
     <div class="rail-actions">
+      <div class="user-chip" id="userChip">
+        <div><b id="userNameDisp">User</b><span class="hint small mono" id="userEmailDisp"></span></div>
+        <button class="btn sm link" id="logoutBtn" type="button" title="Log Out / Switch User">Log Out</button>
+      </div>
       <button class="btn sun sm" id="wakeBtn" type="button">Morning Ignition</button>
       <a id="fpill" href="#today"></a>
       <div class="railmeta" id="sync">Saved on device</div>
@@ -236,8 +253,7 @@ textarea{resize:vertical;min-height:64px}
 
 <script>
 (function(){
-'use strict';
-
+"use strict";
 /* ---------- Helpers ---------- */
 const $=(s,r)=>(r||document).querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -245,11 +261,11 @@ const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const pad=n=>String(n).padStart(2,'0');
 const dkey=d=>{d=d||new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());};
 const wkey=d=>{d=d||new Date();const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return dkey(x);};
-const mins=t=>{const p=t.split(':');return (+p[0])*60+(+p[1]);};
+const mins=t=>{const p=String(t||'06:00').split(':');return (+p[0])*60+(+p[1]||0);};
 const nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes();};
 const fmtMin=m=>{m=((m%1440)+1440)%1440;const h=Math.floor(m/60);return (h%12||12)+':'+pad(m%60)+(h>=12?' pm':' am');};
 const fmtClock=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return pad(Math.floor(s/60))+':'+pad(s%60);};
-const clip=(s,n)=>s.length>n?s.slice(0,n-1).trimEnd()+'…':s;
+const clip=(s,n)=>String(s||'').length>n?String(s||'').slice(0,n-1).trimEnd()+'…':String(s||'');
 const timeAgo=ts=>{const m=Math.round((Date.now()-ts)/60000);if(m<1)return 'just now';if(m<60)return m+'m ago';const h=Math.round(m/60);if(h<24)return h+'h ago';return new Date(ts).toLocaleDateString('en-US',{month:'short',day:'numeric'});};
 const clockOf=ts=>new Date(ts).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
 
@@ -259,77 +275,85 @@ const AG={
   chief:{name:'Chief',role:'Chief of Staff & Orchestrator'},
   anchor:{
     name:'Anchor',role:'Structure, Calendar & Focus Shield',
-    owns:'Wake-to-bed Palm Springs schedule, Big 3, Focus Timer, Social Media Budget, and distraction Parking Lot.',
+    owns:'Wake-to-bed daily schedule, Big 3, Focus Timer, Social Media Budget, and distraction Parking Lot.',
     watches:'Steps skipped, social media drift, unscheduled rabbit holes, and evening wind-down.',
     style:'Calm, firm executive assistant. Break blocks into a 2-minute start.'
   },
   spark:{
     name:'Spark',role:'Morning Motivation, Reflection & Reaffirmation',
-    owns:'Forced morning wake-up ritual, daily reaffirmations, self-reflection journal, and ADHD ignition triggers.',
+    owns:'Forced morning wake-up ritual, daily reaffirmations, self-reflection journal, and focus ignition triggers.',
     watches:'Morning resistance, negative self-talk, task paralysis, and daily wins.',
-    style:'Grounded, energizing coach. Remind him of his kids, his Latvian wife, and his mission to build and help others.'
+    style:'Grounded, energizing coach. Remind the user of their family, core values, and mission.'
   },
   body:{
     name:'Body',role:'Workouts, High-Protein Meals & Grocery List',
-    owns:'Forced wellbeing exercises, desert workouts, protein-focused recipes, weekly meal plan, and aisle-sorted grocery list.',
-    watches:'Protein intake (180g+ target), hydration in Palm Springs heat, daily workout completion, and sleep.',
-    style:'Practical trainer & nutritionist. High-protein early, zero friction recipes, family-friendly dinners.'
+    owns:'Forced wellbeing exercises, tailored workouts, protein-focused recipes, weekly meal plan, and aisle-sorted grocery list.',
+    watches:'Daily protein target, hydration, workout completion, and sleep window.',
+    style:'Practical trainer & nutritionist. High-protein early, zero-friction recipes, family-friendly dinners.'
   },
   ticker:{
     name:'Ticker',role:'Morning Stock Market Insights & Trade Discipline',
-    owns:'West Coast morning market window (6:30–8:30 AM PT), watchlist catalysts, pre-trade ADHD impulse checklist, and trade journal.',
-    watches:'Overtrading past 8:30 AM PT, revenge/dopamine trades, position sizing, and daily P&L discipline.',
-    style:'Disciplined risk manager. Protect capital, enforce the 8:30 AM hard stop, demand a clear thesis before entry.'
+    owns:'Morning market window, watchlist catalysts, pre-trade impulse checklist, and trade P&L journal.',
+    watches:'Overtrading past the morning stop time, impulse trades, position sizing, and daily risk limits.',
+    style:'Disciplined risk manager. Protect capital, enforce the hard stop time, demand a clear thesis before entry.'
   },
   scout:{
     name:'Scout',role:'Deal Hunter, Reseller & Affiliate Engine',
-    owns:'Hunting Facebook Marketplace, OfferUp, eBay, wholesale liquidators, and Slickdeals; reseller ROI calculator and flip inventory.',
-    watches:'Target buy prices, profit margins after fees, unlisted inventory sitting in the garage, and time-box limits on deal hunting.',
-    style:'Sharp arbitrageur. Turn deal-hunting into structured profit with your reseller license—never mindless scrolling.'
+    owns:'Hunting Facebook Marketplace, OfferUp, eBay, wholesale liquidators, and Slickdeals; ROI calculator and flip inventory.',
+    watches:'Target buy prices, profit margins after fees, unlisted inventory, and time-box limits on deal hunting.',
+    style:'Sharp arbitrageur. Turn deal-hunting into structured savings or profit—never mindless scrolling.'
   },
   wrench:{
     name:'Wrench',role:'Home & Auto DIY Project Guide',
     owns:'Home and car maintenance projects, AI + YouTube step-by-step repair guides, tool/part lists, and sweat-equity savings.',
-    watches:'Half-finished house projects, missing parts before starting, and safety steps.',
+    watches:'Half-finished projects, missing parts before starting, and safety steps.',
     style:'Master DIY mechanic & contractor. Verify tools and parts first, link the exact YouTube search, finish one project before starting another.'
   },
   launch:{
-    name:'Launch',role:'Business Execution & Partnerships',
-    owns:'One active venture rule, leveraging Google BD/Sales/Partnerships network, weekly outreach, and reseller/consulting cashflow.',
-    watches:'Idea-hopping, outreach conversations completed, deliverables shipped, and monthly income.',
-    style:'VP of Business Development. Turn relationships into offers, pilot customers, and revenue.'
+    name:'Launch',role:'Business Execution & Career Momentum',
+    owns:'One active venture rule, professional outreach, weekly deliverables shipped, and consulting/side income.',
+    watches:'Idea-hopping, outreach conversations completed, deliverables shipped, and monthly cashflow.',
+    style:'VP of Business Development. Turn relationships and ideas into offers, pilot customers, and revenue.'
   },
   circle:{
-    name:'Circle',role:'Family Bonding & Sports Planner',
-    owns:'Quality time with your wife (from Latvia), son (12), and daughter (7); sports (golf, pickleball, tennis, football, bowling, basketball).',
-    watches:'Phone-free family dinners, daughter’s bedtime story, sports with your son, and weekly date night.',
-    style:'Warm family architect. Suggest specific Palm Springs activities, sports games, and meaningful questions.'
+    name:'Circle',role:'Family Bonding, Relationships & Sports Planner',
+    owns:'Quality time with partner, kids, friends, and favorite sports & bonding activities.',
+    watches:'Phone-free family dinners, bedtime routines, outdoor sports, and weekly connection rituals.',
+    style:'Warm family architect. Suggest specific activities, sports games, and meaningful conversations.'
   }
 };
 
-/* ---------- Daily Schedule (Palm Springs Rhythm) ---------- */
-const SLOTS=[
-  {id:'wake',t:'06:00',title:'Wake up, hydration & Morning Ignition Gate',detail:'No social feeds. Drink 16oz water + electrolytes. Complete Spark reaffirmation, reflection & 2-min breathing.',agent:'spark'},
-  {id:'market',t:'06:30',title:'Morning Market Open & Structured Trade Window',detail:'US Market opens 6:30 AM PT. Check Ticker watchlist, run pre-trade checklist, max 2 A+ setups. Hard stop at 8:00 AM.',agent:'ticker',deep:true},
-  {id:'workout',t:'07:45',title:'Forced Workout & Desert Morning Light',detail:'40-min strength, conditioning, or court movement before the Palm Springs heat rises.',agent:'body'},
-  {id:'breakfast',t:'08:30',title:'High-Protein Breakfast (50g+ protein) & Big 3',detail:'Eggs, cottage cheese, or protein shake. Lock in today’s Big 3 outcomes with Anchor.',agent:'body'},
-  {id:'deep1',t:'09:00',title:'Deep Block 1: Business Execution & Google BD Outreach',detail:'Phone out of reach. 5 high-value outreach messages or ship the next piece of your active venture.',agent:'launch',deep:true},
-  {id:'reset1',t:'10:45',title:'10-Minute Dopamine Reset & Mobility',detail:'Pushups, stretch, cold water, empty stray thoughts into the Parking Lot.',agent:'anchor'},
-  {id:'deals',t:'11:00',title:'Time-Boxed Deal Hunt / Reseller & Flip Ops',detail:'45-min cap: check Scout targets on FB Marketplace, OfferUp, eBay, Slickdeals, or list 2 items with your reseller license.',agent:'scout',deep:true},
-  {id:'lunch',t:'12:00',title:'High-Protein Lunch (55g protein) — Screen-Free',detail:'Chicken, steak, or salmon bowl. Eat away from the desk.',agent:'body'},
-  {id:'deep2',t:'13:00',title:'Deep Block 2: Build, Partnership Calls or Client Work',detail:'Move your primary venture or consulting pipeline one stage forward.',agent:'launch',deep:true},
-  {id:'diy',t:'14:30',title:'Home / Auto DIY Maintenance or Admin Sprint',detail:'Tackle 1 Wrench checklist step (using AI + YouTube guide) or clear household admin.',agent:'wrench'},
-  {id:'scroll',t:'15:30',title:'Scheduled Social Media Window (Inside Budget)',detail:'Guilt-free scroll or sports highlights inside your Shield timer budget.',agent:'anchor'},
-  {id:'family_sport',t:'16:00',title:'Kids Pickup & Sports / Family Bonding',detail:'Golf, pickleball, basketball, football, or tennis with your 12yo son & 7yo daughter.',agent:'circle'},
-  {id:'dinner_prep',t:'17:45',title:'High-Protein Family Dinner Prep',detail:'Cook today’s Body recipe with your wife and kids. Phones go in the basket.',agent:'body'},
-  {id:'dinner',t:'18:30',title:'Family Dinner — Highs, Lows & Laughs',detail:'Ask everyone for one win and one funny moment from today.',agent:'circle'},
-  {id:'bed_daughter',t:'19:45',title:'7yo Daughter Bedtime & Story',detail:'Full presence—bath, reading, lights down.',agent:'circle'},
-  {id:'wife_son',t:'20:15',title:'Check-in with 12yo Son & Tea with Your Wife',detail:'1-on-1 chat with your son, then unwind and connect with your wife.',agent:'circle'},
-  {id:'debrief',t:'21:00',title:'Chief Evening Debrief & Tomorrow’s Lock',detail:'Log wins, review trade/deal discipline, clear Parking Lot, set tomorrow’s Big 3.',agent:'anchor'},
-  {id:'lights',t:'21:45',title:'Phone on Charger Outside Bedroom & Lights Out',detail:'Protect sleep so tomorrow’s 6:00 AM wake-up is automatic.',agent:'body'}
+/* ---------- Program Packs for Public / Multi-User Personalization ---------- */
+const PROGRAM_PACKS=[
+  {id:'ADHD Focus & Structure',desc:'High-structure wake-to-bed timeline, Morning Ignition Gate, 2-minute task triggers, social media shield, and single-venture focus.'},
+  {id:'Anxiety & Overwhelm Reset',desc:'Box breathing & grounding rituals, cognitive-offload parking lot, gentle micro-steps, and evening screen wind-down.'},
+  {id:'Career & Entrepreneur Launch',desc:'Daily outreach blocks, venture stage tracker, morning market/deal discipline, and monthly cashflow scoreboard.'},
+  {id:'Health, High-Protein & Family Balance',desc:'Automated high-protein meal planning, aisle-sorted weekly grocery list, daily workouts, and family sports scheduling.'}
 ];
 
-/* ---------- High-Protein Recipes & Meal Plan Data ---------- */
+/* ---------- Daily Schedule Template ---------- */
+const SLOTS=[
+  {id:'wake',t:'06:00',title:'Wake up, hydration & Morning Ignition Gate',detail:'No social feeds. Drink 16oz water. Complete Spark reaffirmation, reflection & 60s breathing.',agent:'spark'},
+  {id:'market',t:'06:30',title:'Morning Market Open & Structured Trade Window',detail:'Check Ticker watchlist, run pre-trade checklist, max 2 A+ setups. Hard stop at 8:00 AM.',agent:'ticker',deep:true},
+  {id:'workout',t:'07:45',title:'Forced Workout & Morning Sunlight',detail:'40-min strength, conditioning, or court movement to prime energy and focus.',agent:'body'},
+  {id:'breakfast',t:'08:30',title:'High-Protein Breakfast (50g+ protein) & Big 3',detail:'Eggs, cottage cheese, Greek yogurt, or shake. Lock in today’s Big 3 outcomes with Anchor.',agent:'body'},
+  {id:'deep1',t:'09:00',title:'Deep Block 1: #1 Venture / Career Revenue Action',detail:'Phone out of reach. Send 5 high-value outreach messages or ship the next piece of your active venture.',agent:'launch',deep:true},
+  {id:'reset1',t:'10:45',title:'10-Minute Movement & Dopamine Reset',detail:'Pushups, walk, cold water, empty stray thoughts into the Parking Lot.',agent:'anchor'},
+  {id:'deals',t:'11:00',title:'Time-Boxed Deal Hunt / Reseller & Flip Ops',detail:'45-min cap: check Scout targets on FB Marketplace, OfferUp, eBay, Slickdeals, or list inventory.',agent:'scout',deep:true},
+  {id:'lunch',t:'12:00',title:'High-Protein Lunch (55g protein) — Screen-Free',detail:'Chicken, steak, salmon, or tuna bowl. Eat away from the desk.',agent:'body'},
+  {id:'deep2',t:'13:00',title:'Deep Block 2: Build, Partnership Calls or Execution',detail:'Move your primary venture or project one tangible stage forward.',agent:'launch',deep:true},
+  {id:'diy',t:'14:30',title:'Home / Auto DIY Project or Household Sprint',detail:'Tackle 1 Wrench checklist step (using AI + YouTube guide) or clear household admin.',agent:'wrench'},
+  {id:'scroll',t:'15:30',title:'Scheduled Social Media Window (Inside Budget)',detail:'Guilt-free scroll or sports highlights inside your daily social budget.',agent:'anchor'},
+  {id:'family_sport',t:'16:00',title:'Family Bonding & Sports Block',detail:'Play your favorite sports or outdoor activities with family and kids.',agent:'circle'},
+  {id:'dinner_prep',t:'17:45',title:'High-Protein Dinner Prep Together',detail:'Cook tonight’s selected Body recipe. Phones go in the basket.',agent:'body'},
+  {id:'dinner',t:'18:30',title:'Family Dinner — Highs, Lows & Gratitude',detail:'Ask everyone for one win and one highlight from today.',agent:'circle'},
+  {id:'bed_daughter',t:'19:45',title:'Kids Evening Routine & Story / Family Wind-Down',detail:'Full presence—reading, conversation, lights down.',agent:'circle'},
+  {id:'wife_son',t:'20:15',title:'Partner Connection & Evening Tea',detail:'Unwind and connect 1-on-1 without screens.',agent:'circle'},
+  {id:'debrief',t:'21:00',title:'Chief Evening Debrief & Tomorrow’s Lock',detail:'Log wins, review discipline, clear Parking Lot, set tomorrow’s Big 3.',agent:'anchor'},
+  {id:'lights',t:'21:45',title:'Phone on Charger Outside Bedroom & Lights Out',detail:'Protect sleep so tomorrow’s wake-up is automatic.',agent:'body'}
+];
+
+/* ---------- Master Catalog of High-Protein Recipes ---------- */
 const RECIPES=[
   {
     id:'r1',name:'Desert Power Steak & Egg Skillet',slot:'Breakfast / Post-Workout',protein:58,cals:610,prep:'12 min',
@@ -353,7 +377,7 @@ const RECIPES=[
       {item:'Plain Greek yogurt 0% (1/2 cup topping)',cat:'Dairy & Eggs'},
       {item:'Fresh berries (1 cup)',cat:'Produce'}
     ],
-    steps:'Mash cottage cheese with eggs, protein powder, and oat flour. Pan-fry golden patties in a light brush of butter/oil 3 min per side. Top with Greek yogurt and berries—a hit with your wife and kids.'
+    steps:'Mash cottage cheese with eggs, protein powder, and oat flour. Pan-fry golden patties 3 min per side. Top with Greek yogurt and berries.'
   },
   {
     id:'r3',name:'Chipotle Lime Grilled Chicken & Quinoa Power Bowl',slot:'Lunch',protein:62,cals:640,prep:'18 min',
@@ -370,55 +394,75 @@ const RECIPES=[
   {
     id:'r4',name:'Wild Salmon, Crispy Potatoes & Lemon-Dill Asparagus',slot:'Family Dinner',protein:54,cals:630,prep:'22 min',
     ingredients:[
-      {item:'Wild salmon fillets (4 x 6 oz for family)',cat:'Meat & Seafood'},
+      {item:'Wild salmon fillets (4 x 6 oz)',cat:'Meat & Seafood'},
       {item:'Baby gold potatoes (1.5 lbs halved)',cat:'Produce'},
       {item:'Fresh asparagus spears (2 bunches)',cat:'Produce'},
       {item:'Fresh dill & lemons (1 bunch / 2 lemons)',cat:'Produce'},
       {item:'Extra virgin olive oil & garlic',cat:'Pantry'}
     ],
-    steps:'Roast halved baby potatoes at 425°F for 15 min, add salmon and asparagus seasoned with lemon, garlic, and plenty of fresh dill for 10–12 min until flaky.'
+    steps:'Roast halved baby potatoes at 425°F for 15 min, add salmon and asparagus seasoned with lemon, garlic, and fresh dill for 10–12 min until flaky.'
   },
   {
     id:'r5',name:'Baltic Herb Chicken Shashlik Skewers & Cucumber Salad',slot:'Family Grill Dinner',protein:64,cals:580,prep:'25 min',
     ingredients:[
-      {item:'Chicken breast & thigh chunks (2 lbs family pack)',cat:'Meat & Seafood'},
+      {item:'Chicken breast & thigh chunks (2 lbs)',cat:'Meat & Seafood'},
       {item:'Kefir or Greek yogurt marinade (1 cup)',cat:'Dairy & Eggs'},
       {item:'English cucumbers (2 large)',cat:'Produce'},
       {item:'Fresh dill & green onions (1 bunch each)',cat:'Produce'},
       {item:'Pita flatbreads or rice (4 count)',cat:'Pantry'}
     ],
-    steps:'Marinate chicken in kefir/yogurt, garlic, onion, and black pepper. Grill skewers outdoors in the evening, serve with creamy dill-cucumber salad.'
+    steps:'Marinate chicken in kefir/yogurt, garlic, onion, and black pepper. Grill skewers outdoors, serve with creamy dill-cucumber salad.'
   },
   {
     id:'r6',name:'Double-Protein Smash Burger Bowls',slot:'Quick Dinner / Post-Sports',protein:60,cals:660,prep:'15 min',
     ingredients:[
-      {item:'93/7 Lean ground beef (2 lbs family pack)',cat:'Meat & Seafood'},
+      {item:'93/7 Lean ground beef (2 lbs)',cat:'Meat & Seafood'},
       {item:'Reduced-fat sharp cheddar slices (4 slices)',cat:'Dairy & Eggs'},
       {item:'Shredded iceberg lettuce & pickles (1 bag / 1 jar)',cat:'Produce'},
       {item:'Sweet potato fries (1 frozen bag)',cat:'Produce'},
       {item:'Sugar-free burger sauce / mustard',cat:'Pantry'}
     ],
     steps:'Crisp lean beef patties on hot griddle, melt cheddar, serve over chopped lettuce, tomatoes, and pickles with air-fried sweet potato wedges.'
+  },
+  {
+    id:'r7',name:'Mediterranean Grilled Shrimp & Feta Orzo Skillet',slot:'Light Dinner',protein:52,cals:540,prep:'16 min',
+    ingredients:[
+      {item:'Jumbo peeled shrimp (1.5 lbs)',cat:'Meat & Seafood'},
+      {item:'Chickpea or high-protein orzo pasta (1 box)',cat:'Pantry'},
+      {item:'Crumbled feta cheese (1/2 cup)',cat:'Dairy & Eggs'},
+      {item:'Baby spinach, cherry tomatoes & cucumber',cat:'Produce'}
+    ],
+    steps:'Sauté garlic shrimp 4 min with lemon and oregano, toss with cooked high-protein chickpea orzo, spinach, tomatoes, and feta.'
+  },
+  {
+    id:'r8',name:'Turkey Taco Lettuce Boats & Guacamole Fiesta',slot:'Family Taco Night',protein:56,cals:570,prep:'15 min',
+    ingredients:[
+      {item:'99% Lean ground turkey breast (2 lbs)',cat:'Meat & Seafood'},
+      {item:'Romaine hearts & taco shells (2 heads / 1 box)',cat:'Produce'},
+      {item:'Avocados, salsa & lime (3 avocados)',cat:'Produce'},
+      {item:'Shredded Mexican cheese & 0% Greek yogurt',cat:'Dairy & Eggs'}
+    ],
+    steps:'Brown ground turkey with taco seasoning, spoon into crisp romaine boats or shells, top with fresh guacamole, salsa, and Greek yogurt.'
   }
 ];
 
 const WORKOUTS=[
-  {id:'w1',name:'Desert Morning Strength & Core (40 min)',focus:'Compound lifts + ADHD dopamine primer',blocks:['5 min brisk outdoor walk + arm circles','4x10 Dumbbell Goblet Squats + Pushups superset','4x10 Dumbbell Rows + Overhead Press','3x45s Plank + Farmer Carries','2 min cold water face splash / shower finish']},
-  {id:'w2',name:'Court Agility & Pickleball / Tennis Footwork (35 min)',focus:'Lateral speed, shoulder health, cardio',blocks:['5 min jump rope or light jog','6x20 yd lateral court shuffles + split-step drills','3x12 Resistance band external rotations (shoulder saver)','3x15 Walking lunges + medicine ball twists','10 min shadow serves or wall volleys']},
-  {id:'w3',name:'10-Minute ADHD Emergency Reset',focus:'Instant blood-flow when stuck or pulled into phone',blocks:['Drink 12oz water immediately','30 Air squats + 20 Pushups','60-second dead hang or doorway chest stretch','Box breathing (4-4-4-4) for 4 cycles']}
+  {id:'w1',name:'Morning Strength & Core Conditioning (40 min)',focus:'Compound lifts + focus dopamine primer',blocks:['5 min brisk outdoor walk + arm circles','4x10 Dumbbell Goblet Squats + Pushups superset','4x10 Dumbbell Rows + Overhead Press','3x45s Plank + Farmer Carries','2 min cold water face splash / shower finish']},
+  {id:'w2',name:'Court Agility & Pickleball / Tennis Footwork (35 min)',focus:'Lateral speed, shoulder health, cardio',blocks:['5 min jump rope or light jog','6x20 yd lateral court shuffles + split-step drills','3x12 Resistance band external rotations (shoulder saver)','3x15 Walking lunges + torso twists','10 min shadow serves or wall volleys']},
+  {id:'w3',name:'10-Minute Focus & Dopamine Emergency Reset',focus:'Instant blood-flow when stuck or pulled into phone',blocks:['Drink 12oz water immediately','30 Air squats + 20 Pushups','60-second dead hang or doorway chest stretch','Box breathing (4-4-4-4) for 4 cycles']}
 ];
 
 const AFFIRMATIONS=[
-  'I am a builder, a present father and husband, and I finish what I start today.',
-  'My Google partnerships experience is an unfair advantage—every conversation creates momentum.',
+  'I am a builder, a present partner and parent, and I finish what I start today.',
+  'My experience and relationships are an unfair advantage—every conversation creates momentum.',
   'Structure is not a cage; structure is what gives me freedom to enjoy my family and sports.',
-  'I do not chase dopamine in bad trades or endless feeds; I earn it by shipping real value.',
-  'My 12-year-old son and 7-year-old daughter learn resilience by watching how I show up today.'
+  'I do not chase cheap dopamine in impulse trades or endless feeds; I earn it by shipping real value.',
+  'The people I love learn resilience by watching how I show up today.'
 ];
 
 const REFLECTIONS=[
-  'What is the ONE outcome today that would make tonight’s family dinner feel completely earned?',
-  'Where did my attention leak yesterday, and what rule will Anchor & Shield enforce today?',
+  'What is the ONE outcome today that would make tonight’s dinner feel completely earned?',
+  'Where did my attention leak yesterday, and what boundary will Anchor & Shield enforce today?',
   'Who is one person from my network I can genuinely help or reconnect with before noon?',
   'If I try to do 10 things today I will do zero. What am I consciously saying NO to today?'
 ];
@@ -426,19 +470,22 @@ const REFLECTIONS=[
 const TRIGGERS=[
   'Set a 2-minute timer and only open the document. Starting is 80% of the battle.',
   'Stand up, drink a full glass of water, do 15 pushups, then do the smallest next step.',
-  'Put your phone on the kitchen counter and bring only your laptop for 25 minutes.',
-  'Tell your son or wife what you are finishing in the next 45 minutes so you have accountability.',
+  'Put your phone on the counter in another room and bring only your laptop for 25 minutes.',
+  'Tell your partner or family what you are finishing in the next 45 minutes for instant accountability.',
   'Write the rough, ugly version in 10 minutes. You can polish it after it exists.'
 ];
 
+const ALL_SPORTS=['Pickleball','Golf','Tennis','Football','Bowling','Basketball','Hiking & Outdoors','Board Games & Cooking','Swimming & Pool','Cycling'];
+
 const FAMILY_IDEAS=[
-  {id:'f1',title:'Sunset Pickleball Doubles at Demuth or Ruth Hardy Park',who:'Whole Family',sport:'Pickleball',time:'60 min',note:'You + 12yo son vs. Wife + 7yo daughter (with fun handicap rules for your 7yo).'},
-  {id:'f2',title:'9-Hole Twilight Executive Golf / Driving Range Challenge',who:'Son (12)',sport:'Golf',time:'90 min',note:'Closest-to-the-pin chipping contest + talk about his week, school, and friends.'},
-  {id:'f3',title:'Backyard / Park Football Route Tree & Catch',who:'Son (12) & Daughter (7)',sport:'Football',time:'45 min',note:'Draw 3 plays in the dirt, run routes, and keep track of consecutive catches.'},
-  {id:'f4',title:'Palm Springs Family Bowling Night (Spare Time)',who:'Whole Family',sport:'Bowling',time:'90 min',note:'Beat the desert heat indoors; winner picks the music on the drive home.'},
-  {id:'f5',title:'Driveway / Park Basketball HORSE & Free-Throw Streak',who:'Son (12) & Daughter (7)',sport:'Basketball',time:'40 min',note:'Lower hoop or close spots for your 7yo daughter; team goal of 25 made shots.'},
-  {id:'f6',title:'Morning Tennis Rally & Serve Target Game',who:'Wife / Son (12)',sport:'Tennis',time:'60 min',note:'Set cones or towels in the service box and play first to 21 points.'},
-  {id:'f7',title:'Latvian Pancake & Board Game Evening',who:'Whole Family',sport:'Family Bonding',time:'75 min',note:'Cook Biezpiena Plācenīši together, put all phones in a basket, and play a fast board/card game.'}
+  {id:'f1',title:'Sunset Pickleball Doubles Match',who:'Whole Family',sport:'Pickleball',time:'60 min',note:'Fun doubles match with handicap rules for younger kids.'},
+  {id:'f2',title:'9-Hole Twilight Executive Golf / Driving Range Challenge',who:'Family / Kids',sport:'Golf',time:'90 min',note:'Closest-to-the-pin chipping contest + catch up on life and school.'},
+  {id:'f3',title:'Park Football Route Tree & Catch Streak',who:'Kids & Family',sport:'Football',time:'45 min',note:'Draw 3 plays, run routes, and track consecutive catches.'},
+  {id:'f4',title:'Family Bowling Night Challenge',who:'Whole Family',sport:'Bowling',time:'90 min',note:'Beat the heat indoors; winner picks the music on the drive home.'},
+  {id:'f5',title:'Driveway / Park Basketball HORSE & Free-Throw Streak',who:'Kids & Family',sport:'Basketball',time:'40 min',note:'Team goal of 25 made shots + friendly game of HORSE.'},
+  {id:'f6',title:'Morning or Twilight Tennis Rally & Serve Target Game',who:'Partner / Kids',sport:'Tennis',time:'60 min',note:'Set targets in the service box and play first to 21 points.'},
+  {id:'f7',title:'High-Protein Pancake & Board Game Evening',who:'Whole Family',sport:'Board Games & Cooking',time:'75 min',note:'Cook together, put all phones in a basket, and play a fast board or card game.'},
+  {id:'f8',title:'Morning Trail Hike & Smoothie Stop',who:'Whole Family',sport:'Hiking & Outdoors',time:'75 min',note:'Early outdoor trail walk before the heat + high-protein smoothies.'}
 ];
 
 /* ---------- External App Integrations & Agent Permissions Catalog ---------- */
@@ -464,7 +511,7 @@ const INTEGRATIONS=[
   {
     id:'gdocs',name:'Google Docs',cat:'Google Workspace',
     agents:['launch','spark','wrench','chief'],
-    desc:'Read venture playbooks; write ex-Google BD partnership proposals, morning self-reflections, and DIY project guides.',
+    desc:'Read venture playbooks; write partnership proposals, morning self-reflections, and DIY project guides.',
     placeholder:'Google Docs Workspace Email or Folder URL',
     readDesc:'Read venture notes, partner templates & DIY repair checklists',
     writeDesc:'Create partnership 1-pagers, reflection logs & Chief summaries',
@@ -476,32 +523,32 @@ const INTEGRATIONS=[
     desc:'Read partner replies, Slickdeals/liquidator alerts & eBay receipts; draft and send warm BD outreach emails.',
     placeholder:'Connected Gmail address (e.g. founder@gmail.com)',
     readDesc:'Scan partner replies, deal alerts & reseller purchase receipts',
-    writeDesc:'Draft & send warm outreach emails to ex-Google BD contacts',
+    writeDesc:'Draft & send warm outreach emails to partners and leads',
     modDesc:'Tag, archive processed deal alerts & schedule follow-up nudges'
   },
   {
     id:'imessage',name:'Apple Messages (iMessage / SMS)',cat:'Apple & Messaging',
     agents:['chief','circle','anchor','launch'],
-    desc:'Send morning wake-up nudges, quick texts to your wife and 12yo son, sports invites to friends, and partner follow-ups on iPhone & Mac.',
-    placeholder:'Wife / Primary Contact Phone (e.g. +17605550199)',
+    desc:'Send morning wake-up nudges, quick texts to your partner and kids, sports invites to friends, and partner follow-ups on iPhone & Mac.',
+    placeholder:'Partner / Primary Contact Phone (e.g. +17605550199)',
     readDesc:'Read quick check-in replies via iOS Shortcuts bridge',
-    writeDesc:'Launch pre-filled iMessages to wife, family, friends & partners',
+    writeDesc:'Launch pre-filled iMessages to partner, family, friends & leads',
     modDesc:'Update task & habit status from quick SMS/iMessage responses'
   },
   {
     id:'whatsapp',name:'WhatsApp',cat:'Messaging & Social',
     agents:['circle','launch','scout'],
-    desc:'Message family (including your wife’s family in Latvia), coordinate Palm Springs pickleball/golf groups, and chat with international founders.',
+    desc:'Message family abroad, coordinate local pickleball/golf/tennis groups, and chat with international contacts.',
     placeholder:'WhatsApp phone number with country code (e.g. 17605550199)',
     readDesc:'Read family thread updates & local sports group times',
-    writeDesc:'Send WhatsApp messages to wife, Latvian family & sports groups',
+    writeDesc:'Send WhatsApp messages to family & sports groups',
     modDesc:'Confirm reseller pickup times & update family activity plans'
   },
   {
     id:'facebook',name:'Facebook & Marketplace',cat:'Marketplaces & Social',
     agents:['scout','anchor'],
-    desc:'Hunt Palm Springs / Coachella Valley Marketplace deals, message sellers with cash/reseller offers, cross-post inventory, and cap scroll time.',
-    placeholder:'Marketplace Zip / Radius (e.g. Palm Springs 92262 · 25 mi)',
+    desc:'Hunt local Marketplace deals, message sellers with cash/reseller offers, cross-post inventory, and cap scroll time.',
+    placeholder:'Marketplace City / Zip & Radius (e.g. 92262 · 25 mi)',
     readDesc:'Read local Marketplace listings matching Scout max-buy targets',
     writeDesc:'Publish reseller flip listings & send instant buyer offer messages',
     modDesc:'Mark items Sold, adjust listing prices & enforce Shield scroll cap'
@@ -527,25 +574,53 @@ const VIEWS=[
   {id:'launch',label:'Ventures',icon:'<path d="M7 17L17 7M9 7h8v8"/>'},
   {id:'family',label:'Family & Sports',icon:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'},
   {id:'connect',label:'Integrations',icon:'<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>'},
+  {id:'prefs',label:'Preferences',icon:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'},
   {id:'team',label:'Agents & App',icon:'<circle cx="12" cy="6.5" r="3"/><circle cx="5.5" cy="17" r="3"/><circle cx="18.5" cy="17" r="3"/>'}
 ];
 
 const QUICK={
-  morning:{label:'Morning Brief',text:'Give me my Palm Springs morning brief across schedule, markets, workout, and my #1 revenue move.'},
+  morning:{label:'Morning Brief',text:'Give me my personalized morning brief across schedule, markets, workout, and my #1 revenue move.'},
   trade:{label:'Pre-Trade Check',text:'Market is open. Keep me disciplined—review my watchlist and remind me of my trading rules.'},
-  stuck:{label:'I’m Stuck (ADHD Reset)',text:'I’m stuck in task paralysis right now. Give me a 2-minute physical + action reset.'},
+  stuck:{label:'I’m Stuck (Focus Reset)',text:'I’m stuck in task paralysis right now. Give me a 2-minute physical + action reset.'},
   phone:{label:'Phone Pulled Me In',text:'I got sucked into scrolling/deal-hunting. Interrupt the loop and put me back on rail.'},
-  deals:{label:'Deal / Flip Idea',text:'Help me evaluate a marketplace flip or affiliate product fast without losing my afternoon.'},
+  deals:{label:'Deal / Flip Idea',text:'Help me evaluate a marketplace flip or deal fast without losing my afternoon.'},
   diy:{label:'Home/Car DIY Guide',text:'Break down my active home/auto DIY project into safe, fast steps.'},
-  family:{label:'Family & Sports Tonight',text:'Suggest a great activity or sport for my wife, 12yo son, and 7yo daughter this afternoon.'},
+  family:{label:'Family & Sports Tonight',text:'Suggest a great activity or sport for my family this afternoon.'},
   evening:{label:'Evening Debrief',text:'Review my day across all 8 agents, log what worked, and lock tomorrow’s Big 3.'}
 };
 
-/* ---------- State Management ---------- */
-function defaults(){
+/* ---------- State Factories (Founder Preset vs. Fresh New User Account) ---------- */
+function founderPreset(email,name){
   return {
-    v:2,updatedAt:0,shift:0,budget:30,
-    morningDone:{}, // dkey -> {aff:true,ref:'...',breath:true}
+    v:3,updatedAt:0,shift:0,budget:30,
+    profile:{
+      name:name||'Matt',
+      email:email||'mrmattbennett@gmail.com',
+      age:41,
+      gender:'Male',
+      city:'Palm Springs, CA',
+      wakeTime:'06:00',
+      bedTime:'21:45',
+      programPack:'ADHD Focus & Structure',
+      weightLbs:190,
+      goalWeightLbs:180,
+      proteinTarget:180,
+      waterTarget:10,
+      workoutStyle:'Desert Strength & Court Conditioning',
+      dietStyle:'High-Protein Whole Foods',
+      favoriteDishes:['r1','r2','r3','r4','r5','r6'],
+      customDishes:[],
+      careerBackground:'Ex-Google Business Development, Sales & Strategic Partnerships',
+      resellerLicense:true,
+      morningTrader:true,
+      spouseName:'Wife (from Latvia)',
+      kidsDesc:'Son (12) & Daughter (7)',
+      favoriteSports:['Golf','Pickleball','Tennis','Football','Bowling','Basketball'],
+      affirmation:'I am a builder, a present father and husband, and I finish what I start today.',
+      onboarded:true,
+      showGuide:false
+    },
+    morningDone:{},
     big3:{},checks:{},social:{},focus:{},week:{},nudges:{},
     wins:[],parking:[],messages:[],tasks:[],
     whys:[
@@ -554,14 +629,9 @@ function defaults(){
       {id:'w3',t:'Build Steady for myself first, then open it to help millions living with ADHD.'},
       {id:'w4',t:'Financial independence for my wife and family in Palm Springs.'}
     ],whyIdx:0,
-    // Body & Meals
     water:{},protein:{},workoutDone:{},
-    mealPlan:{
-      Mon:'r1',Tue:'r3',Wed:'r4',Thu:'r5',Fri:'r6',Sat:'r2',Sun:'r4'
-    },
-    groceryChecked:{},
-    customGroceries:[],
-    // Markets & Trading
+    mealPlan:{Mon:'r1',Tue:'r3',Wed:'r4',Thu:'r5',Fri:'r6',Sat:'r2',Sun:'r4'},
+    groceryChecked:{},customGroceries:[],
     tradeRules:{maxTrades:2,maxLoss:250,stopTime:'08:00',checklist:[false,false,false]},
     watchlist:[
       {id:'tk1',sym:'GOOGL',bias:'Long',level:'Break above pre-market high',note:'Cloud & AI partnership momentum; wait for 5-min opening range.'},
@@ -571,7 +641,6 @@ function defaults(){
     trades:[
       {id:'tr1',date:dkey(),sym:'GOOGL',side:'Long',pnl:185,setup:'Opening range breakout + volume, closed before 7:30 AM PT'}
     ],
-    // Deals, Reseller & Affiliate
     hunts:[
       {id:'h1',item:'Commercial Espresso Machine / Breville Dual Boiler',maxBuy:450,estSell:850,purpose:'Resell Flip',source:'FB Marketplace / OfferUp'},
       {id:'h2',item:'Junior Golf Iron Set (Age 12) + Pickleball Paddles',maxBuy:120,estSell:0,purpose:'Family Gear',source:'OfferUp / eBay'},
@@ -581,7 +650,6 @@ function defaults(){
       {id:'fl1',item:'Sonos Arc Soundbar (Open Box Deal)',buy:420,fees:55,sell:680,status:'Listed (FB + eBay)'},
       {id:'fl2',item:'DeWalt Brushless Combo Kit (Slickdeals Arbitrage)',buy:199,fees:28,sell:320,status:'Sold'}
     ],
-    // Home & Auto DIY
     projects:[
       {
         id:'p1',title:'SUV 5,000-Mile Synthetic Oil, Cabin & Engine Air Filter Service',cat:'Auto Maintenance',
@@ -614,7 +682,6 @@ function defaults(){
         ]
       }
     ],
-    // Business Ventures
     ventures:[
       {id:'v1',name:'Steady — AI Chief of Staff for ADHD & Mental Health',stage:1,next:'Run 14-day self-dogfooding in Palm Springs + interview 5 ADHD founders.',active:true},
       {id:'v2',name:'Fractional BD & Strategic Partnerships Advisory (Ex-Google)',stage:2,next:'Send 5 warm outreach messages to Series A/B founders needing tech partnerships.',active:false},
@@ -622,11 +689,9 @@ function defaults(){
     ],
     targets:{convos:10,shipped:3,flipsListed:5},
     bridge:{goal:'8000',earned:'2450'},
-    // Family & Sports
     familyLog:[
       {id:'fl_1',date:dkey(),who:'Son (12) & Daughter (7)',activity:'Twilight Pickleball + Ice Cream',note:'Son hit 12 rally shots in a row; daughter loved keeping score.'}
     ],
-    // External Service Connections & Granular Agent Permissions (read / write / modify)
     connections:{
       gcalendar:{linked:false,account:'',read:true,write:true,modify:true,lastSync:0},
       gsheets:{linked:false,account:'',read:true,write:true,modify:true,lastSync:0},
@@ -643,8 +708,81 @@ function defaults(){
   };
 }
 
-function normalize(s){
-  const d=defaults(),o=Object.assign({},d,s||{});
+function freshUserDefaults(email,name){
+  return {
+    v:3,updatedAt:Date.now(),shift:0,budget:30,
+    profile:{
+      name:name||(email?email.split('@')[0]:'Friend'),
+      email:email||'',
+      age:'',
+      gender:'',
+      city:'',
+      wakeTime:'06:30',
+      bedTime:'22:00',
+      programPack:'ADHD Focus & Structure',
+      weightLbs:'',
+      goalWeightLbs:'',
+      proteinTarget:150,
+      waterTarget:8,
+      workoutStyle:'Strength & Conditioning',
+      dietStyle:'High-Protein Balanced',
+      favoriteDishes:['r1','r3','r4','r6'],
+      customDishes:[],
+      careerBackground:'',
+      resellerLicense:false,
+      morningTrader:true,
+      spouseName:'',
+      kidsDesc:'',
+      favoriteSports:['Pickleball','Golf','Hiking & Outdoors'],
+      affirmation:'I focus on one meaningful action at a time and build momentum every day.',
+      onboarded:false,
+      showGuide:true
+    },
+    morningDone:{},
+    big3:{},checks:{},social:{},focus:{},week:{},nudges:{},
+    wins:[],parking:[],messages:[],tasks:[],
+    whys:[
+      {id:'w1',t:'Show up with focus, energy, and presence for the people I love.'},
+      {id:'w2',t:'Turn my ideas into real, shipped outcomes one block at a time.'}
+    ],whyIdx:0,
+    water:{},protein:{},workoutDone:{},
+    mealPlan:{Mon:'r1',Tue:'r3',Wed:'r4',Thu:'r6',Fri:'r3',Sat:'r1',Sun:'r4'},
+    groceryChecked:{},customGroceries:[],
+    tradeRules:{maxTrades:2,maxLoss:200,stopTime:'08:00',checklist:[false,false,false]},
+    watchlist:[
+      {id:'tk1',sym:'SPY',bias:'Watch',level:'Opening 15-min range',note:'Check market trend before any trade.'}
+    ],
+    trades:[],
+    hunts:[],
+    flips:[],
+    projects:[],
+    ventures:[],
+    targets:{convos:5,shipped:2,flipsListed:3},
+    bridge:{goal:'5000',earned:'0'},
+    familyLog:[],
+    connections:{
+      gcalendar:{linked:false,account:email||'',read:true,write:true,modify:true,lastSync:0},
+      gsheets:{linked:false,account:email||'',read:true,write:true,modify:true,lastSync:0},
+      gdocs:{linked:false,account:email||'',read:true,write:true,modify:true,lastSync:0},
+      gmail:{linked:false,account:email||'',read:true,write:true,modify:false,lastSync:0},
+      imessage:{linked:false,account:'',read:true,write:true,modify:true,lastSync:0},
+      whatsapp:{linked:false,account:'',read:true,write:true,modify:true,lastSync:0},
+      facebook:{linked:false,account:'',read:true,write:true,modify:true,lastSync:0},
+      youtube_ios:{linked:false,account:'Steady Groceries & DIY',read:true,write:true,modify:true,lastSync:0}
+    },
+    syncLog:[
+      {id:'sl1',ts:Date.now(),agent:'chief',svc:'gcalendar',op:'READ',detail:'New account initialized. Link your services anytime in the Integrations tab.'}
+    ]
+  };
+}
+
+function normalize(s,isFresh,email,name){
+  const d=isFresh?freshUserDefaults(email,name):founderPreset(email,name);
+  const o=Object.assign({},d,s||{});
+  o.profile=Object.assign({},d.profile,(s&&s.profile)||{});
+  if(!Array.isArray(o.profile.favoriteDishes))o.profile.favoriteDishes=d.profile.favoriteDishes;
+  if(!Array.isArray(o.profile.customDishes))o.profile.customDishes=[];
+  if(!Array.isArray(o.profile.favoriteSports))o.profile.favoriteSports=d.profile.favoriteSports;
   ['morningDone','big3','checks','social','focus','week','nudges','water','protein','workoutDone','mealPlan','groceryChecked','tradeRules','targets','bridge','connections'].forEach(k=>{
     if(!o[k]||typeof o[k]!=='object'||Array.isArray(o[k]))o[k]=d[k];
   });
@@ -660,11 +798,102 @@ function normalize(s){
   return o;
 }
 
-let state=normalize(loadLocal());
-function loadLocal(){try{const r=localStorage.getItem('steady.v2')||localStorage.getItem('steady.v1');return r?JSON.parse(r):null;}catch(e){return null;}}
-function saveLocal(){try{localStorage.setItem('steady.v2',JSON.stringify(state));}catch(e){}}
-function save(){state.updatedAt=Date.now();saveLocal();setSync();}
-function setSync(){const el=$('#sync');if(el)el.textContent='Saved · '+new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});}
+/* ---------- Multi-User Auth & Per-User Isolated Storage ---------- */
+const ACC_KEY='steady.accounts.v1';
+const SESS_KEY='steady.session.v1';
+const RESET_KEY='steady.resets.v1';
+
+function simpleHash(str){
+  let h=2166136261>>>0;
+  for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}
+  return 'h_'+h.toString(16);
+}
+
+function loadAccounts(){
+  try{
+    const r=localStorage.getItem(ACC_KEY);
+    const accs=r?JSON.parse(r):{};
+    // Always ensure Matt's Founder account is available and seeded with existing steady.v2 data if present
+    if(!accs['mrmattbennett@gmail.com']){
+      accs['mrmattbennett@gmail.com']={
+        email:'mrmattbennett@gmail.com',
+        name:'Matt (Palm Springs Founder)',
+        passHash:simpleHash('steady2026'),
+        isFounder:true,
+        createdAt:Date.now()
+      };
+      localStorage.setItem(ACC_KEY,JSON.stringify(accs));
+      const legacy=localStorage.getItem('steady.v2')||localStorage.getItem('steady.v1');
+      if(legacy&&!localStorage.getItem('steady.user.mrmattbennett@gmail.com')){
+        localStorage.setItem('steady.user.mrmattbennett@gmail.com',legacy);
+      }
+    }
+    return accs;
+  }catch(e){return {};}
+}
+
+function saveAccounts(accs){
+  try{localStorage.setItem(ACC_KEY,JSON.stringify(accs));}catch(e){}
+}
+
+let currentUser=null;
+let state=founderPreset('mrmattbennett@gmail.com','Matt');
+
+function loadSessionUser(){
+  try{
+    const email=localStorage.getItem(SESS_KEY);
+    if(!email)return null;
+    const accs=loadAccounts();
+    return accs[email]||null;
+  }catch(e){return null;}
+}
+
+function loadUserData(user){
+  const key='steady.user.'+user.email;
+  try{
+    const raw=localStorage.getItem(key);
+    const parsed=raw?JSON.parse(raw):null;
+    state=normalize(parsed,!user.isFounder,user.email,user.name);
+  }catch(e){
+    state=normalize(null,!user.isFounder,user.email,user.name);
+  }
+}
+
+function saveLocal(){
+  if(!currentUser)return;
+  try{
+    localStorage.setItem('steady.user.'+currentUser.email,JSON.stringify(state));
+  }catch(e){}
+}
+
+function save(){
+  state.updatedAt=Date.now();
+  saveLocal();
+  setSync();
+}
+
+function setSync(){
+  const el=$('#sync');
+  if(el&&currentUser){
+    el.textContent='Private ('+currentUser.email.split('@')[0]+') · '+new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+  }
+}
+
+function activeRecipes(){
+  const p=state.profile||{};
+  const favIds=Array.isArray(p.favoriteDishes)&&p.favoriteDishes.length?p.favoriteDishes:RECIPES.map(r=>r.id);
+  const base=RECIPES.filter(r=>favIds.indexOf(r.id)>=0);
+  const custom=Array.isArray(p.customDishes)?p.customDishes:[];
+  const combined=base.concat(custom);
+  return combined.length?combined:RECIPES.slice(0,4);
+}
+
+function activeFamilyIdeas(){
+  const p=state.profile||{};
+  const sports=Array.isArray(p.favoriteSports)&&p.favoriteSports.length?p.favoriteSports:ALL_SPORTS;
+  const filtered=FAMILY_IDEAS.filter(f=>sports.indexOf(f.sport)>=0);
+  return filtered.length?filtered:FAMILY_IDEAS;
+}
 
 /* ---------- Schedule & Helpers ---------- */
 const slotMin=s=>mins(s.t)+(state.shift||0);
@@ -840,6 +1069,7 @@ function copyText(txt,msg){
 
 function executeAgentAction(svcId,agentId,op,actionKey){
   const k=dkey(),n=slotNow(),c=getConn(svcId),actV=state.ventures.find(v=>v.active)||state.ventures[0];
+  const prof=state.profile||{},city=prof.city||'your city',recs=activeRecipes();
   switch(actionKey){
     case 'gcal_push_now':{
       const cur=n.cur,st=slotMin(cur),en=st+45;
@@ -858,7 +1088,7 @@ function executeAgentAction(svcId,agentId,op,actionKey){
       break;
     }
     case 'gcal_family_sport':{
-      const f=FAMILY_IDEAS[0];
+      const f=activeFamilyIdeas()[0]||FAMILY_IDEAS[0];
       const d=new Date(),ymd=d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate());
       const url=`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent('[Circle] '+f.title)}&details=${encodeURIComponent(f.note+' ('+f.who+')')}&dates=${ymd}T160000/${ymd}T171500`;
       logSync('circle','gcalendar','WRITE',`Circle scheduled "${f.title}" at 4:00 PM on Google Calendar.`);
@@ -871,10 +1101,12 @@ function executeAgentAction(svcId,agentId,op,actionKey){
       const rows=[['Category','Ingredient','Status','Meal Plan Week']];
       const seen={};
       days.forEach(d=>{
-        const r=RECIPES.find(x=>x.id===state.mealPlan[d])||RECIPES[0];
-        r.ingredients.forEach(i=>{
-          if(!seen[i.item]){seen[i.item]=true;rows.push([i.cat,i.item,state.groceryChecked[i.item]?'Checked':'Need',wkey()]);}
-        });
+        const r=recs.find(x=>x.id===state.mealPlan[d])||RECIPES.find(x=>x.id===state.mealPlan[d])||recs[0];
+        if(r&&r.ingredients){
+          r.ingredients.forEach(i=>{
+            if(!seen[i.item]){seen[i.item]=true;rows.push([i.cat,i.item,state.groceryChecked[i.item]?'Checked':'Need',wkey()]);}
+          });
+        }
       });
       state.customGroceries.forEach(g=>rows.push(['Custom',g,state.groceryChecked[g]?'Checked':'Need',wkey()]));
       const tsv=rows.map(r=>r.join('\t')).join('\n');
@@ -906,7 +1138,7 @@ function executeAgentAction(svcId,agentId,op,actionKey){
     }
     case 'gdocs_reflection':{
       const m=state.morningDone[k]||{},b=getBig3(k);
-      const doc=`# Steady Daily Reflection & Executive Brief (${k})\n`+
+      const doc=`# Steady Daily Reflection & Executive Brief (${k} · ${prof.name||'Owner'})\n`+
         `Reaffirmation Completed: ${m.aff?'Yes':'Pending'}\n`+
         `Morning Self-Reflection: ${m.ref||'(Not entered yet)'}\n`+
         `Big 3 Outcomes:\n1. ${b[0].t||'Unset'}\n2. ${b[1].t||'Unset'}\n3. ${b[2].t||'Unset'}\n`+
@@ -918,13 +1150,13 @@ function executeAgentAction(svcId,agentId,op,actionKey){
       break;
     }
     case 'gdocs_venture_pitch':{
-      const doc=`# Partnership & Venture Brief: ${actV?actV.name:'Steady'}\n`+
-        `Founder Background: Ex-Google Business Development, Sales & Strategic Partnerships (Palm Springs, CA)\n`+
+      const doc=`# Partnership & Venture Brief: ${actV?actV.name:'Primary Venture'}\n`+
+        `Founder: ${prof.name||'Founder'} (${prof.careerBackground||'Entrepreneur'} · ${city})\n`+
         `Current Stage: ${['Idea','Validate','Offer','Launch','Revenue'][actV?actV.stage:1]}\n`+
         `Immediate Next Milestone: ${actV?actV.next:''}\n`+
         `Weekly Scoreboard: ${week().convos} partner convos · ${week().shipped} deliverables shipped.\n`;
       copyText(doc,'Launch drafted your Venture One-Pager to clipboard for Google Docs!');
-      logSync('launch','gdocs','WRITE',`Launch generated ex-Google BD One-Pager for "${actV?actV.name:'Steady'}" in Google Docs.`);
+      logSync('launch','gdocs','WRITE',`Launch generated Venture One-Pager for "${actV?actV.name:'Primary Venture'}" in Google Docs.`);
       if(c.account&&c.account.startsWith('http'))window.open(c.account,'_blank','noopener');
       render();
       break;
@@ -941,64 +1173,65 @@ function executeAgentAction(svcId,agentId,op,actionKey){
       break;
     }
     case 'gmail_bd_outreach':{
-      const subj=`Quick BD / Partnership question — ${actV?actV.name:'Steady'}`;
-      const body=`Hi [Name],\n\nHope you're doing well! Coming from my time in Business Development & Partnerships at Google, I'm currently building ${actV?actV.name:'a new venture'} here in Palm Springs.\n\nNext milestone I'm executing this week: ${actV?actV.next:'validating with 5 leaders'}.\n\nWould love 12 minutes this week to get your perspective or explore a partnership angle.\n\nBest,\n[Your Name]`;
+      const subj=`Quick Partnership / Venture question — ${actV?actV.name:'New Venture'}`;
+      const body=`Hi [Name],\n\nHope you're doing well! ${prof.careerBackground?'Coming from my background in '+prof.careerBackground+', ':''}I'm currently building ${actV?actV.name:'a new venture'}${prof.city?' here in '+prof.city:''}.\n\nNext milestone I'm executing this week: ${actV?actV.next:'validating with 5 leaders'}.\n\nWould love 12 minutes this week to get your perspective or explore a partnership angle.\n\nBest,\n${prof.name||'[Your Name]'}`;
       const url=`https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
-      logSync('launch','gmail','WRITE',`Launch drafted warm ex-Google BD outreach email in Gmail for "${actV?actV.name:'Steady'}".`);
+      logSync('launch','gmail','WRITE',`Launch drafted warm outreach email in Gmail for "${actV?actV.name:'Active Venture'}".`);
       window.open(url,'_blank','noopener');
       render();
       break;
     }
     case 'gmail_read_deals':{
-      logSync('scout','gmail','READ',`Scout scanned Gmail (${c.account}) for Slickdeals price alerts, B-Stock liquidator manifests & eBay sold receipts.`);
-      state.tasks.push({id:rid(),agent:'scout',title:'Review Gmail Slickdeals & Liquidator manifest digest (2 high-ROI matches)',done:false,ts:Date.now()});
+      logSync('scout','gmail','READ',`Scout scanned Gmail (${c.account}) for Slickdeals price alerts, liquidator manifests & eBay sold receipts.`);
+      state.tasks.push({id:rid(),agent:'scout',title:'Review Gmail Slickdeals & Liquidator manifest digest',done:false,ts:Date.now()});
       save();render();
       toast('Scout scanned Gmail alerts and added a task.');
       break;
     }
     case 'imessage_wife':{
       const phone=(c.account||'').replace(/[^\d+]/g,'');
-      const r=RECIPES.find(x=>x.id===state.mealPlan[['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date().getDay()]])||RECIPES[0];
-      const txt=`Hey love ❤️ Checking in from my Steady dashboard — planning ${r.name} (${r.protein}g protein) for dinner tonight and 4:00 PM sports with the kids. Need anything while I'm out?`;
-      logSync('circle','imessage','WRITE',`Circle prepared iMessage check-in to your wife with tonight's dinner (${r.name}) & 4pm kids plan.`);
+      const r=recs.find(x=>x.id===state.mealPlan[['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date().getDay()]])||recs[0];
+      const txt=`Hey ❤️ Checking in from my Steady dashboard — planning ${r.name} (${r.protein}g protein) for dinner tonight and 4:00 PM family time. Need anything while I'm out?`;
+      logSync('circle','imessage','WRITE',`Circle prepared iMessage check-in to ${prof.spouseName||'partner'} with tonight's dinner (${r.name}).`);
       window.location.href=`sms:${phone}?&body=${encodeURIComponent(txt)}`;
       render();
       break;
     }
     case 'imessage_sports':{
       const phone=(c.account||'').replace(/[^\d+]/g,'');
-      const txt=`Hey! Up for 9 holes of twilight golf or pickleball in Palm Springs at 4:00 PM today? Bringing my 12yo son too.`;
-      logSync('circle','imessage','WRITE',`Circle launched Apple Messages sports invite (Golf / Pickleball).`);
+      const sp=(prof.favoriteSports&&prof.favoriteSports[0])||'Pickleball / Golf';
+      const txt=`Hey! Up for ${sp}${prof.city?' in '+prof.city:''} at 4:00 PM today?`;
+      logSync('circle','imessage','WRITE',`Circle launched Apple Messages sports invite (${sp}).`);
       window.location.href=`sms:${phone}?&body=${encodeURIComponent(txt)}`;
       render();
       break;
     }
     case 'whatsapp_family':{
       const phone=(c.account||'').replace(/[^\d]/g,'');
-      const txt=`Sveiki! Family update from Palm Springs 🌴 Making Biezpiena Plācenīši with the kids (12 and 7) and playing pickleball at 4pm!`;
-      logSync('circle','whatsapp','WRITE',`Circle launched WhatsApp message for wife & family in Latvia.`);
+      const txt=`Family update${prof.city?' from '+prof.city:''}! Cooking a high-protein dinner together tonight and getting outdoors at 4pm!`;
+      logSync('circle','whatsapp','WRITE',`Circle launched WhatsApp message for family thread.`);
       window.open(`https://wa.me/${phone}?text=${encodeURIComponent(txt)}`,'_blank','noopener');
       render();
       break;
     }
     case 'whatsapp_bd':{
       const phone=(c.account||'').replace(/[^\d]/g,'');
-      const txt=`Hey! Following up on our partnership chat — moving ${actV?actV.name:'our pilot'} forward today. Free for a quick 10-min call?`;
+      const txt=`Hey! Following up on our partnership chat — moving ${actV?actV.name:'our project'} forward today. Free for a quick 10-min call?`;
       logSync('launch','whatsapp','WRITE',`Launch opened WhatsApp partner follow-up thread.`);
       window.open(`https://wa.me/${phone}?text=${encodeURIComponent(txt)}`,'_blank','noopener');
       render();
       break;
     }
     case 'fb_listing_write':{
-      const f=state.flips[0]||{item:'Brand New / Open Box Gear',sell:350};
-      const copy=`🌴 PALM SPRINGS LOCAL PICKUP OR FAST SHIP 🌴\nItem: ${f.item}\nPrice: $${f.sell} (Cash / Venmo / Verified Reseller)\nCondition: Tested & ready. Message for quick pickup in Palm Springs (92262).`;
+      const f=state.flips[0]||{item:'Open Box Gear',sell:350};
+      const copy=`LOCAL PICKUP OR FAST SHIP (${city.toUpperCase()})\nItem: ${f.item}\nPrice: $${f.sell}\nCondition: Tested & ready. Message for quick pickup.`;
       copyText(copy,'Scout copied Facebook Marketplace listing & seller script to clipboard!');
       logSync('scout','facebook','WRITE',`Scout generated & copied FB Marketplace listing for "${f.item}" ($${f.sell}).`);
       render();
       break;
     }
     case 'fb_marketplace_read':{
-      const h=state.hunts[0]||{item:'Breville Espresso',maxBuy:400};
+      const h=state.hunts[0]||{item:'Espresso Machine',maxBuy:400};
       logSync('scout','facebook','READ',`Scout scanned Facebook Marketplace (${c.account}) for "${h.item}" under $${h.maxBuy}.`);
       window.open(`https://www.facebook.com/marketplace/search/?query=${encodeURIComponent(h.item)}`,'_blank','noopener');
       render();
@@ -1024,7 +1257,7 @@ function domainIntegrationsBar(agentId,items){
     </div>
     <div class="row" style="margin-top:4px">
       ${items.map(x=>{
-        const c=getConn(x.svc),svc=getSvc(x.svc);
+        const c=getConn(x.svc);
         return `<button class="btn sm ${c.linked?'':'sun'}" type="button" data-act="agent-int" data-svc="${x.svc}" data-agent="${agentId}" data-op="${x.op}" data-key="${x.key}">
           ${c.linked?'✓':'⚡ Link &'} ${esc(x.label)} <span class="mono small" style="opacity:.75">[${esc(x.op)}]</span>
         </button>`;
@@ -1035,7 +1268,8 @@ function domainIntegrationsBar(agentId,items){
 
 /* ---------- Chief of Staff Intelligence Engine ---------- */
 function buildChiefReply(qText){
-  const k=dkey(),n=slotNow(),b=getBig3(k),w=week();
+  const k=dkey(),n=slotNow(),b=getBig3(k);
+  const prof=state.profile||{},pTarget=prof.proteinTarget||180;
   const actV=state.ventures.find(v=>v.active)||state.ventures[0];
   const prot=state.protein[k]||0,soc=state.social[k]||0;
   const todayPnl=state.trades.filter(t=>t.date===k).reduce((a,x)=>a+(+x.pnl||0),0);
@@ -1044,57 +1278,56 @@ function buildChiefReply(qText){
 
   let reply='',issued=[];
   if(s.includes('morning')||s.includes('brief')){
-    reply=`Good morning in Palm Springs. Here is your Chief of Staff gameplan:\n\n`+
-      `1. **Mindset & Body (Spark + Body):** Complete your Morning Ignition Gate if you haven't yet. Target **180g+ protein** today (currently ${prot}g) and get your workout done before the desert heat climbs.\n`+
-      `2. **Morning Market Window (Ticker):** Market opens at 6:30 AM PT. You have a hard stop at **${state.tradeRules.stopTime} AM** and a max of ${state.tradeRules.maxTrades} A+ setups. Do not let chart-watching bleed into your 9:00 AM revenue block.\n`+
-      `3. **Income & Partnerships (Launch + Scout):** Active venture is **${actV?actV.name:'Steady'}**. Your #1 move at 9:00 AM: *${actV?actV.next:'Reach out to 3 Google BD contacts'}*. At 11:00 AM, Scout has a strict 45-min cap for reseller deal hunting.\n`+
-      `4. **Family & Sports (Circle):** 4:00 PM is locked for your 12yo son and 7yo daughter, followed by a phone-free family dinner with your wife.`;
+    reply=`Good morning${prof.name?', '+prof.name:''}${prof.city?' in '+prof.city:''}. Here is your Chief of Staff gameplan (${prof.programPack||'Steady OS'}):\n\n`+
+      `1. **Mindset & Body (Spark + Body):** Complete your Morning Ignition Gate if you haven't yet. Target **${pTarget}g+ protein** today (currently ${prot}g) and complete your **${prof.workoutStyle||'daily workout'}**.\n`+
+      `2. **Morning Market Window (Ticker):** You have a hard stop at **${state.tradeRules.stopTime} AM** and a max of ${state.tradeRules.maxTrades} setups. Protect your focus for your 9:00 AM revenue block.\n`+
+      `3. **Income & Ventures (Launch + Scout):** Active venture is **${actV?actV.name:'your primary project'}**. Your #1 move at 9:00 AM: *${actV?actV.next:'Complete 3 high-value outreach conversations'}*.\n`+
+      `4. **Family & Sports (Circle):** 4:00 PM is locked for ${prof.kidsDesc||prof.spouseName||'family bonding'} (${(prof.favoriteSports||[]).slice(0,3).join(', ')||'sports & outdoor play'}), followed by a phone-free dinner.`;
     issued=[
-      {agent:'spark',title:'Complete Morning Reaffirmation & 2-min Breathing Gate'},
-      {agent:'ticker',title:'Enforce 8:00 AM PT hard stop after morning trade window'},
-      {agent:'launch',title:'Send 3 warm outreach messages using Google BD background'}
+      {agent:'spark',title:'Complete Morning Reaffirmation & 60s Breathing Gate'},
+      {agent:'body',title:'Hit '+pTarget+'g protein target & '+clip(prof.workoutStyle||'Morning Workout',35)},
+      {agent:'launch',title:clip(actV&&actV.next?actV.next:'Send 3 high-value outreach messages',65)}
     ];
   } else if(s.includes('trade')||s.includes('market')||s.includes('stock')){
     reply=`**Ticker Risk Desk Check-In:**\n`+
       `• Today's Net P&L: **$${todayPnl}** (Max daily loss guardrail: -$${state.tradeRules.maxLoss}).\n`+
-      `• Watchlist focus: ${state.watchlist.map(w=>w.sym+' ('+w.bias+')').join(', ')}.\n`+
-      `• **ADHD Trading Rule:** Boredom is not a signal. Verify all 3 Pre-Trade Checklist boxes on the Markets tab before clicking buy, and close your brokerage tab at **${state.tradeRules.stopTime} AM PT** sharp so you can build your business.`;
-    issued=[{agent:'ticker',title:'Log opening setup thesis and close brokerage at 8:00 AM PT'}];
+      `• Watchlist focus: ${state.watchlist.length?state.watchlist.map(w=>w.sym+' ('+w.bias+')').join(', '):'No tickers added yet'}.\n`+
+      `• **Trading Discipline Rule:** Boredom is not a signal. Verify all 3 Pre-Trade Checklist boxes on the Markets tab before entry, and close your charts at **${state.tradeRules.stopTime} AM** sharp.`;
+    issued=[{agent:'ticker',title:'Log opening setup thesis and close charts at '+state.tradeRules.stopTime+' AM'}];
   } else if(s.includes('stuck')||s.includes('paralysis')||s.includes('phone')||s.includes('scroll')){
     const trig=TRIGGERS[Math.floor(Math.random()*TRIGGERS.length)];
     reply=`**Pattern Interrupt (Anchor + Shield + Spark):**\n`+
-      `Zero guilt—your ADHD brain is just looking for cheap dopamine. Let's flip the switch in 90 seconds:\n\n`+
+      `Zero guilt—your brain is just looking for quick dopamine. Let's flip the switch in 90 seconds:\n\n`+
       `1. **Physical Reset:** Stand up right now, drink a glass of water, and do 15 pushups or air squats.\n`+
       `2. **Action Trigger:** ${trig}\n`+
       `3. **Right Now Block:** *${n.cur.title}*. Start a 25-minute Focus Timer on the Today tab and park every stray idea in the Parking Lot.`;
     issued=[{agent:'anchor',title:'Run a 25-minute single-task Focus Timer right now'}];
   } else if(s.includes('deal')||s.includes('flip')||s.includes('resell')||s.includes('marketplace')){
-    reply=`**Scout Arbitrage & Reseller Brief:**\n`+
+    reply=`**Scout Arbitrage & Deal Brief:**\n`+
       `Your active flip pipeline has **$${netFlip} in projected net profit** across ${state.flips.length} items.\n\n`+
-      `• **Rule #1:** Deal hunting on FB Marketplace, OfferUp, eBay, and Slickdeals happens inside a **45-minute timer** so it stays a profit center, not a 3-hour distraction.\n`+
-      `• **Rule #2:** Before buying anything with your reseller license, plug the Buy Price + Fees into the Scout ROI Calculator and aim for **40%+ ROI** or **$75+ net profit per item**.\n`+
-      `• **Next Step:** Photograph and list any item sitting in your garage before hunting for new inventory.`;
+      `• **Rule #1:** Deal hunting on FB Marketplace, OfferUp, eBay, and Slickdeals happens inside a **45-minute timer**.\n`+
+      `• **Rule #2:** Plug Buy Price + Fees into the Scout ROI Calculator and aim for **40%+ ROI** or **$75+ net profit**.`;
     issued=[{agent:'scout',title:'List 1 item in inventory or run a 25-min timed deal sweep'}];
   } else if(s.includes('diy')||s.includes('home')||s.includes('car')||s.includes('project')){
     const p=state.projects[0];
     reply=`**Wrench DIY Project Guide:**\n`+
-      `Active Project: **${p?p.title:'Home & Auto Maintenance'}** (Estimated savings vs. shop quote: **$${p?p.estSave:150}**).\n\n`+
-      `• **Before picking up a tool:** Confirm every item in the Parts & Tools list is on the workbench so you don't lose 2 hours driving to the hardware/auto store mid-job.\n`+
-      `• Open the Home & Auto tab to launch the exact YouTube tutorial and check off the next step.`;
-    issued=[{agent:'wrench',title:'Verify parts/tools and complete the next step on '+(p?p.title:'active DIY project')}];
+      `Active Project: **${p?p.title:'Home & Auto Maintenance'}** (Estimated savings vs. pro quote: **$${p?p.estSave:150}**).\n\n`+
+      `• Confirm every item in the Parts & Tools list is ready before starting, and use the 1-click YouTube walkthrough on the Home & Auto tab.`;
+    issued=[{agent:'wrench',title:'Complete next step on '+(p?p.title:'active DIY project')}];
   } else if(s.includes('family')||s.includes('sport')||s.includes('kid')||s.includes('wife')){
-    const idea=FAMILY_IDEAS[Math.floor(Math.random()*FAMILY_IDEAS.length)];
+    const ideas=activeFamilyIdeas();
+    const idea=ideas[Math.floor(Math.random()*ideas.length)];
     reply=`**Circle Family & Sports Plan:**\n`+
       `Tonight's recommended bonding activity: **${idea.title}** (${idea.sport} · ${idea.time}).\n`+
       `• *How to run it:* ${idea.note}\n`+
-      `• *With your wife:* Ask her what she's most looking forward to this week over evening tea, and put all phones in the basket at 6:30 PM dinner.`;
+      `• Put all phones in a basket at 6:30 PM dinner.`;
     issued=[{agent:'circle',title:idea.title+' at 4:00 PM'}];
   } else {
     const doneSteps=SLOTS.filter(x=>(state.checks[k]||{})[x.id]).length;
     reply=`**Chief Status Check (${fmtMin(nowMin())}):**\n`+
       `• **Schedule:** ${doneSteps} of ${SLOTS.length} daily blocks completed. Current block: **${n.cur.title}**.\n`+
       `• **Big 3:** ${b.filter(x=>x.t).length?b.map((x,i)=>`#${i+1} ${x.t||'unset'}${x.done?' (Done)':''}`).join(' · '):'Not locked yet—fill in your Big 3 on Today.'}\n`+
-      `• **Discipline:** ${state.focus[k]||0} focus mins logged · ${soc}/${state.budget}m social media budget · ${prot}g protein logged.\n`+
+      `• **Discipline:** ${state.focus[k]||0} focus mins logged · ${soc}/${state.budget}m social budget · ${prot}g/${pTarget}g protein.\n`+
       `• **Next 10 Minutes:** Do the first 5 minutes of *${n.cur.title}* right now.`;
     issued=[{agent:n.cur.agent,title:'Complete current block: '+clip(n.cur.title,55)}];
   }
@@ -1115,16 +1348,16 @@ function sendChief(text){
 }
 
 function triggerAgentNudge(id){
-  const k=dkey(),prot=state.protein[k]||0,actV=state.ventures.find(v=>v.active)||state.ventures[0];
+  const k=dkey(),prot=state.protein[k]||0,prof=state.profile||{},pTarget=prof.proteinTarget||180;
   const nudges={
     anchor:`Right now is "${slotNow().cur.title}". Set a 25-minute timer, close extra browser tabs, and put your phone face-down across the room.`,
-    spark:`Read this out loud: "${AFFIRMATIONS[Math.floor(Math.random()*AFFIRMATIONS.length)]}" Now take 3 deep breaths and start for just 120 seconds.`,
-    body:`You are at ${prot}g of your 180g protein goal today. Grab 40g of protein (Greek yogurt, cottage cheese, eggs, or shake) and 16oz of water right now.`,
-    ticker:`Check the clock: if it's past ${state.tradeRules.stopTime} AM PT, your edge is gone for the day. Log your morning setups and shift to building your business.`,
-    scout:`Stick to high-margin flips (40%+ ROI). Spend 15 minutes photographing and cross-posting 1 item to FB Marketplace, OfferUp, and eBay before browsing new deals.`,
-    wrench:`Check your active DIY project parts list first. Watch the 5-minute YouTube walkthrough before turning the first wrench so the job finishes clean.`,
-    launch:`Your Google BD superpower is relationship velocity. Message 2 former partners or founders right now with a specific, helpful question.`,
-    circle:`Lock in 4:00 PM sports with your 12yo son and 7yo daughter, and surprise your wife by prepping tonight's high-protein dinner early.`
+    spark:`Read your reaffirmation out loud: "${prof.affirmation||AFFIRMATIONS[0]}" Now take 3 deep breaths and start for just 120 seconds.`,
+    body:`You are at ${prot}g of your ${pTarget}g protein goal today. Grab 40g of protein (Greek yogurt, cottage cheese, eggs, or shake) and 16oz of water right now.`,
+    ticker:`Check the clock: if it's past ${state.tradeRules.stopTime} AM, your morning trade window is closed. Log your setups and shift to building your venture.`,
+    scout:`Stick to high-margin deals (40%+ ROI). Spend 15 minutes photographing and listing 1 item before browsing new deals.`,
+    wrench:`Check your active DIY project parts list first. Watch the 5-minute YouTube walkthrough before turning the first wrench.`,
+    launch:`Leverage your background (${prof.careerBackground||'your network'}). Message 2 contacts or leads right now with a specific, helpful offer.`,
+    circle:`Lock in 4:00 PM (${(prof.favoriteSports||['sports'])[0]}) with ${prof.kidsDesc||prof.spouseName||'your family'}, and prep tonight's high-protein dinner early.`
   };
   state.nudges[id]={t:nudges[id]||'Stay locked on your next 10-minute action.',ts:Date.now()};
   save();render();
@@ -1135,7 +1368,8 @@ function triggerAgentNudge(id){
 let breathInterval=null;
 function openMorningModal(){
   const k=dkey(),m=state.morningDone[k]||{aff:false,ref:'',breath:false};
-  const aff=AFFIRMATIONS[new Date().getDate()%AFFIRMATIONS.length];
+  const prof=state.profile||{};
+  const aff=prof.affirmation||AFFIRMATIONS[new Date().getDate()%AFFIRMATIONS.length];
   const refQ=REFLECTIONS[new Date().getDate()%REFLECTIONS.length];
   const b=getBig3(k);
   const root=$('#modalRoot');
@@ -1145,7 +1379,7 @@ function openMorningModal(){
         <div class="hd">
           <div>
             <p class="eyebrow">Spark · Forced Morning Ritual</p>
-            <h2 id="mTitle">Palm Springs Morning Ignition</h2>
+            <h2 id="mTitle">${esc(prof.name?prof.name+'’s ':'')}Morning Ignition</h2>
           </div>
           <button class="btn sm" data-act="close-modal">Close</button>
         </div>
@@ -1162,7 +1396,7 @@ function openMorningModal(){
           <div class="hd">
             <div>
               <p class="eyebrow">Step 2 · 60-Second Box Breathing &amp; Posture Reset</p>
-              <p class="hint small">Inhale 4s · Hold 4s · Exhale 4s — calm the ADHD nervous system.</p>
+              <p class="hint small">Inhale 4s · Hold 4s · Exhale 4s — calm the nervous system.</p>
             </div>
             <button class="btn sm solid" type="button" id="startBreathBtn">${m.breath?'Completed ✓':'Start 60s Breath'}</button>
           </div>
@@ -1175,7 +1409,7 @@ function openMorningModal(){
         </div>
         <div class="card">
           <label class="lab" for="mB1">Step 4 · Today’s #1 Income / Venture Priority (Big 3 #1)</label>
-          <input type="text" id="mB1" value="${esc(b[0].t)}" placeholder="e.g., Message 5 Google BD contacts &amp; list 2 reseller flips">
+          <input type="text" id="mB1" value="${esc(b[0].t)}" placeholder="e.g., Message 5 partners &amp; ship next milestone">
         </div>
         <div class="row" style="justify-content:flex-end">
           <button class="btn solid" type="button" id="lockMorningBtn">Lock In My Morning &amp; Start Day</button>
@@ -1222,15 +1456,663 @@ function openMorningModal(){
   };
 }
 
+/* ---------- 6-Module Onboarding & Personalization Wizard ---------- */
+let wizStep=1;
+let wizDraft=null;
+
+function openOnboardingModal(startAt){
+  wizStep=startAt||1;
+  const p=state.profile||{};
+  wizDraft={
+    name:p.name||'',
+    age:p.age||'',
+    gender:p.gender||'',
+    city:p.city||'',
+    wakeTime:p.wakeTime||'06:30',
+    bedTime:p.bedTime||'22:00',
+    programPack:p.programPack||'ADHD Focus & Structure',
+    weightLbs:p.weightLbs||'',
+    goalWeightLbs:p.goalWeightLbs||'',
+    proteinTarget:p.proteinTarget||160,
+    waterTarget:p.waterTarget||10,
+    workoutStyle:p.workoutStyle||'Strength & Conditioning',
+    dietStyle:p.dietStyle||'High-Protein Whole Foods',
+    favoriteDishes:Array.isArray(p.favoriteDishes)?p.favoriteDishes.slice():['r1','r3','r4','r6'],
+    customDishes:Array.isArray(p.customDishes)?JSON.parse(JSON.stringify(p.customDishes)):[],
+    careerBackground:p.careerBackground||'',
+    venture1:(state.ventures[0]&&state.ventures[0].name)||'',
+    venture1Next:(state.ventures[0]&&state.ventures[0].next)||'',
+    venture2:(state.ventures[1]&&state.ventures[1].name)||'',
+    morningTrader:p.morningTrader!==false,
+    tickers:state.watchlist.map(w=>w.sym).join(', ')||'SPY, NVDA, GOOGL',
+    resellerLicense:!!p.resellerLicense,
+    hunt1:(state.hunts[0]&&state.hunts[0].item)||'',
+    hunt1Max:(state.hunts[0]&&state.hunts[0].maxBuy)||'',
+    spouseName:p.spouseName||'',
+    kidsDesc:p.kidsDesc||'',
+    favoriteSports:Array.isArray(p.favoriteSports)?p.favoriteSports.slice():['Pickleball','Golf'],
+    diyTitle:(state.projects[0]&&state.projects[0].title)||'',
+    diyParts:(state.projects[0]&&state.projects[0].parts)||'',
+    affirmation:p.affirmation||AFFIRMATIONS[0]
+  };
+  paintOnboardingModal();
+}
+
+function captureWizInputs(){
+  if(!wizDraft)return;
+  const root=$('#modalRoot');if(!root)return;
+  root.querySelectorAll('[data-wiz]').forEach(el=>{
+    const k=el.dataset.wiz;
+    if(el.type==='checkbox')wizDraft[k]=el.checked;
+    else wizDraft[k]=el.value;
+  });
+}
+
+function paintOnboardingModal(){
+  const d=wizDraft,root=$('#modalRoot');
+  const stepsBar=[1,2,3,4,5,6].map(i=>`<i class="${i<wizStep?'done':i===wizStep?'on':''}"></i>`).join('');
+  let body='';
+
+  if(wizStep===1){
+    body=`
+      <p class="eyebrow">Module 1 of 6 · Demographics &amp; Focus Program</p>
+      <h2>Welcome! Let’s tailor Steady to your life</h2>
+      <p class="hint">Your answers configure your Chief of Staff, daily schedule, workouts, and agent guardrails. All data stays private to your account (${esc(currentUser?currentUser.email:'')}).</p>
+      <div class="grid-2 equal" style="gap:10px">
+        <div><label class="lab">Your First Name</label><input type="text" data-wiz="name" value="${esc(d.name)}" placeholder="e.g., Matt"></div>
+        <div><label class="lab">City / Location</label><input type="text" data-wiz="city" value="${esc(d.city)}" placeholder="e.g., Palm Springs, CA"></div>
+      </div>
+      <div class="grid-2 equal" style="gap:10px">
+        <div><label class="lab">Age</label><input type="number" data-wiz="age" value="${esc(d.age)}" placeholder="e.g., 41"></div>
+        <div><label class="lab">Gender</label><input type="text" data-wiz="gender" value="${esc(d.gender)}" placeholder="e.g., Male / Female"></div>
+      </div>
+      <div class="grid-2 equal" style="gap:10px">
+        <div><label class="lab">Target Wake Time</label><input type="time" data-wiz="wakeTime" value="${esc(d.wakeTime)}"></div>
+        <div><label class="lab">Target Bedtime</label><input type="time" data-wiz="bedTime" value="${esc(d.bedTime)}"></div>
+      </div>
+      <div>
+        <label class="lab">Primary Mental Health &amp; Life-Ops Program Pack</label>
+        <select data-wiz="programPack">
+          ${PROGRAM_PACKS.map(pk=>`<option value="${esc(pk.id)}" ${d.programPack===pk.id?'selected':''}>${esc(pk.id)} — ${esc(clip(pk.desc,65))}</option>`).join('')}
+        </select>
+      </div>`;
+  } else if(wizStep===2){
+    body=`
+      <p class="eyebrow">Module 2 of 6 · Body, Exercise &amp; Nutrition Targets</p>
+      <h2>Configure Your Body Agent</h2>
+      <p class="hint">Body uses your demographics to set your daily protein target, hydration goal, and daily forced workout routine.</p>
+      <div class="grid-2 equal" style="gap:10px">
+        <div><label class="lab">Current Weight (lbs)</label><input type="number" id="wizWeight" data-wiz="weightLbs" value="${esc(d.weightLbs)}" placeholder="e.g., 190"></div>
+        <div><label class="lab">Goal Weight (lbs)</label><input type="number" id="wizGoalWeight" data-wiz="goalWeightLbs" value="${esc(d.goalWeightLbs)}" placeholder="e.g., 180"></div>
+      </div>
+      <div class="grid-2 equal" style="gap:10px">
+        <div>
+          <label class="lab">Daily Protein Target (grams)</label>
+          <div class="inline">
+            <input type="number" id="wizProt" data-wiz="proteinTarget" value="${esc(d.proteinTarget)}">
+            <button class="btn sm" type="button" id="calcProtBtn">1g / lb Goal</button>
+          </div>
+        </div>
+        <div><label class="lab">Daily Water Target (Glasses)</label><input type="number" data-wiz="waterTarget" value="${esc(d.waterTarget)}"></div>
+      </div>
+      <div class="grid-2 equal" style="gap:10px">
+        <div>
+          <label class="lab">Preferred Workout Style</label>
+          <select data-wiz="workoutStyle">
+            ${['Desert Strength & Court Conditioning','Strength & Lifting (Gym / Dumbbells)','Court Sports & Cardio Agility','HIIT & Bodyweight Conditioning','Low-Impact Mobility & Walking'].map(s=>`<option ${d.workoutStyle===s?'selected':''}>${esc(s)}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="lab">Dietary Approach</label>
+          <select data-wiz="dietStyle">
+            ${['High-Protein Whole Foods','High-Protein Mediterranean','Low-Carb / Keto High-Protein',' Dairy-Light High-Protein','Family-Friendly High-Protein'].map(s=>`<option ${d.dietStyle===s?'selected':''}>${esc(s)}</option>`).join('')}
+          </select>
+        </div>
+      </div>`;
+  } else if(wizStep===3){
+    const allRecs=RECIPES.concat(d.customDishes||[]);
+    body=`
+      <p class="eyebrow">Module 3 of 6 · Favorite High-Protein Dishes &amp; Recipes</p>
+      <h2>Pick Your Favorite Dishes for Weekly Meal Plans</h2>
+      <p class="hint">Tap the dishes you love (or add your own below). Body will build your weekly meal plan and aisle-sorted grocery shopping list from these.</p>
+      <div class="chips">
+        ${allRecs.map(r=>{
+          const sel=d.favoriteDishes.indexOf(r.id)>=0;
+          return `<button type="button" class="chip ${sel?'sel':''}" data-wiz-dish="${r.id}">${sel?'✓ ':''}${esc(r.name)} (${r.protein}g)</button>`;
+        }).join('')}
+      </div>
+      <div class="card soft">
+        <span class="lab">Add Your Own Favorite Dish / Family Recipe</span>
+        <div class="grid-2 equal" style="gap:8px">
+          <input type="text" id="custDishName" placeholder="Dish name (e.g., Grilled Ribeye &amp; Asparagus)">
+          <input type="number" id="custDishProt" placeholder="Protein grams (e.g., 55)">
+        </div>
+        <div class="inline">
+          <input type="text" id="custDishIngs" placeholder="Ingredients (comma-separated: Ribeye steak, Asparagus, Garlic)">
+          <button class="btn sm solid" type="button" id="addCustDishBtn">Add Dish</button>
+        </div>
+      </div>`;
+  } else if(wizStep===4){
+    body=`
+      <p class="eyebrow">Module 4 of 6 · Business Ideas, Career, Markets &amp; Deals</p>
+      <h2>Configure Launch, Ticker &amp; Scout Agents</h2>
+      <div>
+        <label class="lab">Your Career Background / Unfair Advantage</label>
+        <input type="text" data-wiz="careerBackground" value="${esc(d.careerBackground)}" placeholder="e.g., Ex-Google Business Development, Sales &amp; Partnerships">
+      </div>
+      <div class="grid-2 equal" style="gap:10px">
+        <div><label class="lab">#1 Active Business Idea / Venture</label><input type="text" data-wiz="venture1" value="${esc(d.venture1)}" placeholder="e.g., AI Life-Ops App / Consulting"></div>
+        <div><label class="lab">First Next Action for #1 Venture</label><input type="text" data-wiz="venture1Next" value="${esc(d.venture1Next)}" placeholder="e.g., Message 5 warm contacts this week"></div>
+      </div>
+      <div>
+        <label class="lab">Secondary Business Idea (Parked until #1 launches)</label>
+        <input type="text" data-wiz="venture2" value="${esc(d.venture2)}" placeholder="e.g., Fractional BD Advisory or Reseller Brand">
+      </div>
+      <div class="grid-2 equal" style="gap:10px">
+        <div class="card soft">
+          <label class="row" style="cursor:pointer">
+            <input type="checkbox" data-wiz="morningTrader" ${d.morningTrader?'checked':''} style="width:18px;height:18px;accent-color:var(--accent)">
+            <span><b>I trade stocks in the morning</b></span>
+          </label>
+          <label class="lab">Watchlist Tickers (comma-separated)</label>
+          <input type="text" data-wiz="tickers" value="${esc(d.tickers)}" placeholder="GOOGL, NVDA, SPY">
+        </div>
+        <div class="card soft">
+          <label class="row" style="cursor:pointer">
+            <input type="checkbox" data-wiz="resellerLicense" ${d.resellerLicense?'checked':''} style="width:18px;height:18px;accent-color:var(--accent)">
+            <span><b>I hunt deals / resell products</b></span>
+          </label>
+          <label class="lab">First Product to Hunt on Marketplaces</label>
+          <div class="inline">
+            <input type="text" data-wiz="hunt1" value="${esc(d.hunt1)}" placeholder="e.g., Espresso Machine">
+            <input type="number" data-wiz="hunt1Max" value="${esc(d.hunt1Max)}" placeholder="Max $" style="max-width:95px">
+          </div>
+        </div>
+      </div>`;
+  } else if(wizStep===5){
+    body=`
+      <p class="eyebrow">Module 5 of 6 · Family, Relationships &amp; Favorite Activities</p>
+      <h2>Configure Your Circle Agent</h2>
+      <p class="hint">Circle helps you plan meaningful family bonding, partner connection, and sports sessions every afternoon and weekend.</p>
+      <div class="grid-2 equal" style="gap:10px">
+        <div><label class="lab">Partner / Spouse (Optional)</label><input type="text" data-wiz="spouseName" value="${esc(d.spouseName)}" placeholder="e.g., Wife (from Latvia)"></div>
+        <div><label class="lab">Kids / Family Members (Optional)</label><input type="text" data-wiz="kidsDesc" value="${esc(d.kidsDesc)}" placeholder="e.g., Son (12) &amp; Daughter (7)"></div>
+      </div>
+      <div>
+        <label class="lab">Tap Your Favorite Sports &amp; Bonding Activities</label>
+        <div class="chips">
+          ${ALL_SPORTS.map(sp=>{
+            const sel=d.favoriteSports.indexOf(sp)>=0;
+            return `<button type="button" class="chip ${sel?'sel':''}" data-wiz-sport="${esc(sp)}">${sel?'✓ ':''}${esc(sp)}</button>`;
+          }).join('')}
+        </div>
+      </div>`;
+  } else {
+    body=`
+      <p class="eyebrow">Module 6 of 6 · Home/Auto DIY, Reaffirmation &amp; App Connectors</p>
+      <h2>Final Touches: Wrench, Spark &amp; Connected Apps</h2>
+      <div class="grid-2 equal" style="gap:10px">
+        <div><label class="lab">Current Home or Auto DIY Project</label><input type="text" data-wiz="diyTitle" value="${esc(d.diyTitle)}" placeholder="e.g., SUV Oil &amp; Filter Service or AC Tune-Up"></div>
+        <div><label class="lab">Tools / Parts Needed</label><input type="text" data-wiz="diyParts" value="${esc(d.diyParts)}" placeholder="e.g., 6qt 0W-20 oil, filter, 14mm socket"></div>
+      </div>
+      <div>
+        <label class="lab">Your Personal Morning Reaffirmation (Read Aloud at Wake-Up)</label>
+        <input type="text" data-wiz="affirmation" value="${esc(d.affirmation)}" placeholder="I am a builder, a present parent and partner, and I finish what I start today.">
+      </div>
+      <div class="card soft">
+        <span class="lab">App Connectors (Google Calendar, Sheets, Docs, Gmail, Apple Messages, WhatsApp, Facebook)</span>
+        <p class="hint small">As a new user, your app connectors start clean and unlinked. Whenever an agent needs to read, write, or modify an external service—or inside the <b>Integrations</b> tab—you’ll be prompted to link your own account.</p>
+      </div>`;
+  }
+
+  root.innerHTML=`
+    <div class="modal-backdrop">
+      <div class="modal" role="dialog" aria-modal="true">
+        <div class="wiz-steps">${stepsBar}</div>
+        ${body}
+        <div class="row" style="justify-content:space-between;margin-top:6px">
+          <div>
+            ${wizStep>1?`<button class="btn" type="button" id="wizPrevBtn">← Back</button>`:`<button class="btn link" type="button" data-act="close-modal">Skip for now</button>`}
+          </div>
+          <div class="row">
+            ${wizStep<6?`<button class="btn solid" type="button" id="wizNextBtn">Next Module (${wizStep}/6) →</button>`:`<button class="btn solid" type="button" id="wizFinishBtn">Finish &amp; Launch My Steady OS ✓</button>`}
+          </div>
+        </div>
+      </div>
+    </div>`;
+
+  const prev=$('#wizPrevBtn');
+  if(prev)prev.onclick=()=>{captureWizInputs();wizStep--;paintOnboardingModal();};
+  const next=$('#wizNextBtn');
+  if(next)next.onclick=()=>{captureWizInputs();wizStep++;paintOnboardingModal();};
+  const fin=$('#wizFinishBtn');
+  if(fin)fin.onclick=()=>{captureWizInputs();applyOnboardingWizard();};
+
+  const calcBtn=$('#calcProtBtn');
+  if(calcBtn)calcBtn.onclick=()=>{
+    captureWizInputs();
+    const w=+(wizDraft.goalWeightLbs||wizDraft.weightLbs||175);
+    wizDraft.proteinTarget=Math.max(100,Math.min(300,Math.round(w)));
+    paintOnboardingModal();
+  };
+
+  root.querySelectorAll('[data-wiz-dish]').forEach(btn=>{
+    btn.onclick=()=>{
+      captureWizInputs();
+      const id=btn.dataset.wizDish;
+      const idx=wizDraft.favoriteDishes.indexOf(id);
+      if(idx>=0)wizDraft.favoriteDishes.splice(idx,1);
+      else wizDraft.favoriteDishes.push(id);
+      paintOnboardingModal();
+    };
+  });
+
+  const addDishBtn=$('#addCustDishBtn');
+  if(addDishBtn)addDishBtn.onclick=()=>{
+    captureWizInputs();
+    const nm=$('#custDishName').value.trim();
+    const pr=+$('#custDishProt').value||45;
+    const ingStr=$('#custDishIngs').value.trim();
+    if(!nm){toast('Enter a dish name first.');return;}
+    const id='cust_'+rid();
+    const ings=(ingStr?ingStr.split(','):[nm]).map(x=>({item:x.trim(),cat:'Meat & Seafood'})).filter(x=>x.item);
+    const dish={id,name:nm,slot:'Custom Favorite',protein:pr,cals:pr*10,prep:'15 min',ingredients:ings,steps:'Custom favorite high-protein recipe.'};
+    wizDraft.customDishes.push(dish);
+    wizDraft.favoriteDishes.push(id);
+    paintOnboardingModal();
+    toast('Added '+nm+' to your favorite dishes!');
+  };
+
+  root.querySelectorAll('[data-wiz-sport]').forEach(btn=>{
+    btn.onclick=()=>{
+      captureWizInputs();
+      const sp=btn.dataset.wizSport;
+      const idx=wizDraft.favoriteSports.indexOf(sp);
+      if(idx>=0)wizDraft.favoriteSports.splice(idx,1);
+      else wizDraft.favoriteSports.push(sp);
+      paintOnboardingModal();
+    };
+  });
+}
+
+function applyOnboardingWizard(){
+  const d=wizDraft;if(!d)return;
+  const p=state.profile;
+  p.name=d.name.trim()||(currentUser?currentUser.name:'Friend');
+  p.age=d.age;
+  p.gender=d.gender.trim();
+  p.city=d.city.trim();
+  p.wakeTime=d.wakeTime||'06:30';
+  p.bedTime=d.bedTime||'22:00';
+  p.programPack=d.programPack;
+  p.weightLbs=d.weightLbs;
+  p.goalWeightLbs=d.goalWeightLbs;
+  p.proteinTarget=+d.proteinTarget||160;
+  p.waterTarget=+d.waterTarget||8;
+  p.workoutStyle=d.workoutStyle;
+  p.dietStyle=d.dietStyle;
+  p.favoriteDishes=d.favoriteDishes.length?d.favoriteDishes:['r1','r3','r4'];
+  p.customDishes=d.customDishes||[];
+  p.careerBackground=d.careerBackground.trim();
+  p.morningTrader=!!d.morningTrader;
+  p.resellerLicense=!!d.resellerLicense;
+  p.spouseName=d.spouseName.trim();
+  p.kidsDesc=d.kidsDesc.trim();
+  p.favoriteSports=d.favoriteSports.length?d.favoriteSports:['Pickleball'];
+  p.affirmation=d.affirmation.trim()||AFFIRMATIONS[0];
+  p.onboarded=true;
+
+  // Adjust schedule shift from wakeTime vs default 06:00
+  state.shift=Math.max(-90,Math.min(180,mins(p.wakeTime)-mins('06:00')));
+
+  // Distribute favorite dishes across Mon-Sun meal plan
+  const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  days.forEach((day,i)=>{
+    state.mealPlan[day]=p.favoriteDishes[i%p.favoriteDishes.length];
+  });
+
+  // Seed ventures if provided
+  if(d.venture1.trim()){
+    if(state.ventures.length){
+      state.ventures[0].name=d.venture1.trim();
+      state.ventures[0].next=d.venture1Next.trim()||'Complete 3 validation conversations this week';
+      state.ventures[0].active=true;
+    } else {
+      state.ventures.push({id:rid(),name:d.venture1.trim(),stage:1,next:d.venture1Next.trim()||'Complete 3 validation conversations this week',active:true});
+    }
+  }
+  if(d.venture2.trim()&&state.ventures.length<2){
+    state.ventures.push({id:rid(),name:d.venture2.trim(),stage:0,next:'Parked until active venture reaches revenue',active:false});
+  }
+
+  // Seed watchlist tickers
+  if(d.tickers.trim()){
+    const syms=d.tickers.split(',').map(s=>s.trim().toUpperCase()).filter(Boolean);
+    if(syms.length){
+      state.watchlist=syms.map(sym=>({id:rid(),sym,bias:'Watch',level:'Opening 15-min range',note:'Added during personalization setup.'}));
+    }
+  }
+
+  // Seed deal hunt
+  if(d.hunt1.trim()&&!state.hunts.length){
+    state.hunts.push({id:rid(),item:d.hunt1.trim(),maxBuy:+d.hunt1Max||250,estSell:(+d.hunt1Max||250)*1.8,purpose:p.resellerLicense?'Resell Flip':'Personal Deal'});
+  }
+
+  // Seed DIY project
+  if(d.diyTitle.trim()&&!state.projects.length){
+    state.projects.push({
+      id:rid(),title:d.diyTitle.trim(),cat:'Home / Auto DIY',
+      ytQuery:d.diyTitle.trim()+' DIY step by step',estSave:175,
+      parts:d.diyParts.trim()||'Basic hand tools & replacement part',
+      steps:[
+        {t:'Verify all tools and replacement parts before starting',done:false},
+        {t:'Watch 5-minute YouTube tutorial walkthrough',done:false},
+        {t:'Complete installation & test operation',done:false}
+      ]
+    });
+  }
+
+  // Update account display name
+  if(currentUser){
+    currentUser.name=p.name;
+    const accs=loadAccounts();
+    if(accs[currentUser.email]){accs[currentUser.email].name=p.name;saveAccounts(accs);}
+  }
+
+  save();
+  $('#modalRoot').innerHTML='';
+  updateUserChip();
+  render();
+  toast('Your Steady OS is personalized and ready!');
+}
+
+/* ---------- Multi-User Auth Gate & Session Controller ---------- */
+let authMode='login';
+let resetState={email:'',code:'',sent:false};
+
+function updateUserChip(){
+  const nm=$('#userNameDisp'),em=$('#userEmailDisp');
+  if(nm&&currentUser)nm.textContent=(state.profile&&state.profile.name)||currentUser.name||'User';
+  if(em&&currentUser)em.textContent=currentUser.email;
+}
+
+function loginUser(user,isNewAccount){
+  currentUser=user;
+  try{localStorage.setItem(SESS_KEY,user.email);}catch(e){}
+  loadUserData(user);
+  $('#authRoot').hidden=true;
+  $('#appShell').hidden=false;
+  updateUserChip();
+  setSync();
+  route();
+  if(isNewAccount||!state.profile.onboarded){
+    openOnboardingModal(1);
+  }
+}
+
+function logoutUser(){
+  if(focus)finishFocus(false);
+  currentUser=null;
+  try{localStorage.removeItem(SESS_KEY);}catch(e){}
+  $('#modalRoot').innerHTML='';
+  $('#appShell').hidden=true;
+  $('#authRoot').hidden=false;
+  authMode='login';
+  renderAuthScreen();
+  toast('Logged out. Your data is safely stored in your private account.');
+}
+
+function renderAuthScreen(){
+  const root=$('#authRoot');if(!root)return;
+  const accs=Object.values(loadAccounts());
+  let formHtml='';
+
+  if(authMode==='login'){
+    formHtml=`
+      <div>
+        <p class="eyebrow">Private Multi-User Life OS</p>
+        <h1 style="margin-top:4px">Sign in to Steady</h1>
+        <p class="hint">Each account keeps its own private data, app integrations, meal plan, ventures, and preferences.</p>
+      </div>
+      <form class="stack" id="loginForm" style="gap:12px">
+        <div>
+          <label class="lab" for="authEmail">Username (Email Address)</label>
+          <input type="email" id="authEmail" placeholder="you@example.com" required autocomplete="username">
+        </div>
+        <div>
+          <div class="hd">
+            <label class="lab" for="authPass">Password</label>
+            <button class="btn sm link" type="button" id="goResetBtn">Forgot password?</button>
+          </div>
+          <input type="password" id="authPass" placeholder="Enter your password" required autocomplete="current-password">
+        </div>
+        <button class="btn solid" type="submit">Sign In to My Experience</button>
+      </form>
+      <div class="sec">
+        <div class="hd">
+          <span class="hint small">New to Steady? Start fresh with guided setup:</span>
+          <button class="btn sm sun" type="button" id="goSignupBtn">Create New Account</button>
+        </div>
+      </div>
+      ${accs.length?`
+        <div class="sec">
+          <span class="lab">Saved Profiles on This Device (Isolated Data)</span>
+          <div class="stack" style="gap:6px">
+            ${accs.map(a=>`
+              <div class="card soft" style="padding:10px 12px">
+                <div class="hd">
+                  <div>
+                    <b>${esc(a.name)}</b> ${a.isFounder?'<span class="tag sun">Founder Preset</span>':'<span class="tag">Personal</span>'}
+                    <p class="hint small mono">${esc(a.email)}</p>
+                  </div>
+                  <button class="btn sm" type="button" data-quick-email="${esc(a.email)}">${a.isFounder?'1-Click Founder Login':'Select'}</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `:''}`;
+  } else if(authMode==='signup'){
+    formHtml=`
+      <div>
+        <p class="eyebrow">Start From Scratch · Guided Personalization</p>
+        <h1 style="margin-top:4px">Create Your Account</h1>
+        <p class="hint">Your new account starts completely fresh with unlinked app connectors and launches a 6-module wizard to customize your dishes, workouts, business ideas, and activities.</p>
+      </div>
+      <form class="stack" id="signupForm" style="gap:12px">
+        <div>
+          <label class="lab" for="regName">Your First Name</label>
+          <input type="text" id="regName" placeholder="e.g., Alex" required>
+        </div>
+        <div>
+          <label class="lab" for="regEmail">Username (Email Address)</label>
+          <input type="email" id="regEmail" placeholder="alex@example.com" required autocomplete="username">
+        </div>
+        <div>
+          <label class="lab" for="regPass">Create Password (min 4 chars)</label>
+          <input type="password" id="regPass" placeholder="Create a password" required autocomplete="new-password">
+        </div>
+        <button class="btn solid" type="submit">Create Account &amp; Start Personalization →</button>
+      </form>
+      <div class="sec">
+        <button class="btn sm link" type="button" id="backLoginBtn">← Already have an account? Sign In</button>
+      </div>`;
+  } else {
+    formHtml=`
+      <div>
+        <p class="eyebrow">Account Recovery</p>
+        <h1 style="margin-top:4px">Reset Password via Email</h1>
+        <p class="hint">Enter your account email address to send a 6-digit recovery code to your email and set a new password.</p>
+      </div>
+      <form class="stack" id="resetReqForm" style="gap:10px">
+        <div>
+          <label class="lab" for="rstEmail">Account Email Address</label>
+          <div class="inline">
+            <input type="email" id="rstEmail" value="${esc(resetState.email)}" placeholder="you@example.com" required>
+            <button class="btn sm solid" type="submit">Send Reset Code</button>
+          </div>
+        </div>
+      </form>
+      ${resetState.sent?`
+        <div class="card sun">
+          <p class="small"><b>Recovery Email Prepared for ${esc(resetState.email)}</b></p>
+          <p class="hint small">In this browser-hosted app, your 6-digit recovery token is <b class="mono">${esc(resetState.code)}</b>. You can also dispatch it to your inbox below:</p>
+          <div class="row">
+            <a class="btn sm" href="mailto:${encodeURIComponent(resetState.email)}?subject=${encodeURIComponent('Steady Password Reset Code: '+resetState.code)}&body=${encodeURIComponent('Your Steady OS 6-digit password reset code is: '+resetState.code)}">Open in Apple Mail ↗</a>
+            <a class="btn sm" href="https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(resetState.email)}&su=${encodeURIComponent('Steady Password Reset Code: '+resetState.code)}&body=${encodeURIComponent('Your Steady OS 6-digit password reset code is: '+resetState.code)}" target="_blank" rel="noopener">Send via Gmail ↗</a>
+          </div>
+        </div>
+        <form class="stack" id="resetConfirmForm" style="gap:10px">
+          <div>
+            <label class="lab" for="rstCodeIn">Enter 6-Digit Recovery Code</label>
+            <input type="text" id="rstCodeIn" value="${esc(resetState.code)}" placeholder="6-digit code" required>
+          </div>
+          <div>
+            <label class="lab" for="rstNewPass">New Password</label>
+            <input type="password" id="rstNewPass" placeholder="Enter new password" required>
+          </div>
+          <button class="btn solid" type="submit">Verify Code &amp; Update Password</button>
+        </form>
+      `:''}
+      <div class="sec">
+        <button class="btn sm link" type="button" id="backLoginBtn">← Back to Sign In</button>
+      </div>`;
+  }
+
+  root.innerHTML=`
+    <div class="auth-wrap">
+      <div class="auth-card">
+        <div class="brand">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="13" r="8" fill="var(--sun)"/><rect x="3" y="21" width="26" height="3.5" rx="1.75" fill="var(--accent)"/><rect x="8" y="26.5" width="16" height="2.5" rx="1.25" fill="var(--accent)" opacity=".55"/></svg>
+          <div><b>Steady</b><small>Chief of Staff &amp; Life OS</small></div>
+        </div>
+        ${formHtml}
+      </div>
+    </div>`;
+
+  const goSignup=$('#goSignupBtn');
+  if(goSignup)goSignup.onclick=()=>{authMode='signup';renderAuthScreen();};
+  const goReset=$('#goResetBtn');
+  if(goReset)goReset.onclick=()=>{
+    const emEl=$('#authEmail');
+    if(emEl&&emEl.value)resetState.email=emEl.value.trim().toLowerCase();
+    authMode='reset';renderAuthScreen();
+  };
+  const backLogin=$('#backLoginBtn');
+  if(backLogin)backLogin.onclick=()=>{authMode='login';resetState.sent=false;renderAuthScreen();};
+
+  root.querySelectorAll('[data-quick-email]').forEach(btn=>{
+    btn.onclick=()=>{
+      const em=btn.dataset.quickEmail;
+      const acc=loadAccounts()[em];
+      if(!acc)return;
+      if(acc.isFounder){
+        loginUser(acc,false);
+        toast('Signed in to Matt’s Palm Springs Founder Account.');
+      } else {
+        const emIn=$('#authEmail'),pIn=$('#authPass');
+        if(emIn)emIn.value=em;
+        if(pIn)pIn.focus();
+        toast('Enter password for '+em+' (or click Forgot password).');
+      }
+    };
+  });
+
+  const loginForm=$('#loginForm');
+  if(loginForm)loginForm.onsubmit=e=>{
+    e.preventDefault();
+    const em=$('#authEmail').value.trim().toLowerCase();
+    const pw=$('#authPass').value;
+    const accs=loadAccounts();
+    const acc=accs[em];
+    if(!acc){toast('No account found for '+em+'. Click "Create New Account" below.');return;}
+    if(acc.passHash!==simpleHash(pw)&&!(acc.isFounder&&pw==='steady')){
+      toast('Incorrect password. Try again or click "Forgot password?".');
+      return;
+    }
+    loginUser(acc,false);
+    toast('Welcome back, '+acc.name+'!');
+  };
+
+  const signupForm=$('#signupForm');
+  if(signupForm)signupForm.onsubmit=e=>{
+    e.preventDefault();
+    const nm=$('#regName').value.trim();
+    const em=$('#regEmail').value.trim().toLowerCase();
+    const pw=$('#regPass').value;
+    if(pw.length<4){toast('Please choose a password with at least 4 characters.');return;}
+    const accs=loadAccounts();
+    if(accs[em]){toast('An account with '+em+' already exists. Please sign in.');authMode='login';renderAuthScreen();return;}
+    const newUser={email:em,name:nm||em.split('@')[0],passHash:simpleHash(pw),isFounder:false,createdAt:Date.now()};
+    accs[em]=newUser;
+    saveAccounts(accs);
+    // Initialize fresh state for this user
+    const fresh=freshUserDefaults(em,newUser.name);
+    localStorage.setItem('steady.user.'+em,JSON.stringify(fresh));
+    loginUser(newUser,true);
+    toast('Account created! Complete the 6 modules to personalize your Steady OS.');
+  };
+
+  const resetReqForm=$('#resetReqForm');
+  if(resetReqForm)resetReqForm.onsubmit=e=>{
+    e.preventDefault();
+    const em=$('#rstEmail').value.trim().toLowerCase();
+    const accs=loadAccounts();
+    if(!accs[em]){toast('No account registered under '+em+'.');return;}
+    resetState.email=em;
+    resetState.code=String(Math.floor(100000+Math.random()*900000));
+    resetState.sent=true;
+    renderAuthScreen();
+    toast('Recovery code generated for '+em+'.');
+  };
+
+  const resetConfirmForm=$('#resetConfirmForm');
+  if(resetConfirmForm)resetConfirmForm.onsubmit=e=>{
+    e.preventDefault();
+    const code=$('#rstCodeIn').value.trim();
+    const newPw=$('#rstNewPass').value;
+    if(code!==resetState.code){toast('Invalid 6-digit recovery code.');return;}
+    if(newPw.length<4){toast('New password must be at least 4 characters.');return;}
+    const accs=loadAccounts();
+    const acc=accs[resetState.email];
+    if(!acc)return;
+    acc.passHash=simpleHash(newPw);
+    saveAccounts(accs);
+    resetState={email:'',code:'',sent:false};
+    loginUser(acc,false);
+    toast('Password updated! You are now signed in.');
+  };
+}
+
 /* ---------- Views ---------- */
 let VIEW='today';
 
 function viewToday(){
   const k=dkey(),ck=state.checks[k]||{},doneN=SLOTS.filter(s=>ck[s.id]).length,pct=Math.round(doneN/SLOTS.length*100);
   const n=slotNow(),cur=n.cur,b=getBig3(k),mDone=(state.morningDone[k]||{}).done;
+  const prof=state.profile||{},pTarget=prof.proteinTarget||180,wTarget=prof.waterTarget||10;
   const prot=state.protein[k]||0,wat=state.water[k]||0,soc=state.social[k]||0;
   const lastMsg=state.messages.slice().reverse().find(m=>m.from!=='you');
   const ds=new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+
+  const guideBanner=prof.showGuide?`
+    <div class="card" style="margin-bottom:18px;border-color:var(--accent)">
+      <div class="hd">
+        <div>
+          <p class="eyebrow">App Guidance · Getting Started with Steady</p>
+          <h2>Welcome to your personal Chief of Staff${prof.name?', '+esc(prof.name):''}</h2>
+        </div>
+        <div class="row">
+          <button class="btn sm solid" data-act="open-wizard">Customize Modules (1–6)</button>
+          <button class="btn sm" data-act="dismiss-guide">Got It ✓</button>
+        </div>
+      </div>
+      <div class="grid-3" style="gap:10px">
+        <div class="card soft" style="padding:10px"><b>1. Morning Ignition</b><p class="hint small">Tap "Morning Ignition" every morning for your reaffirmation, 60s breathing, reflection &amp; #1 priority.</p></div>
+        <div class="card soft" style="padding:10px"><b>2. Link Your Apps</b><p class="hint small">Tap any integration button or visit <b>Integrations</b> to connect Google Calendar, Sheets, Docs, Gmail, iMessage &amp; WhatsApp.</p></div>
+        <div class="card soft" style="padding:10px"><b>3. Edit Preferences</b><p class="hint small">Visit <b>Preferences</b> anytime to update your favorite dishes, workouts, ventures, or sports.</p></div>
+      </div>
+    </div>`:'';
 
   const morningGateBanner=!mDone?`
     <div class="card sun" style="margin-bottom:18px">
@@ -1264,13 +2146,13 @@ function viewToday(){
     <section class="card">
       <div class="hd"><h3>Today’s Big 3 Outcomes</h3><span class="tag">Anchor + Launch</span></div>
       <ul class="big3">
-        ${b.map((x,i)=>`<li class="${x.done?'done':''}"><label class="chk"><input type="checkbox" data-field="big3d" data-i="${i}" ${x.done?'checked':''}></label><input type="text" data-field="big3" data-i="${i}" value="${esc(x.t)}" placeholder="${i===0?'#1 Revenue / Venture / Reseller move':'Outcome #'+(i+1)}"></li>`).join('')}
+        ${b.map((x,i)=>`<li class="${x.done?'done':''}"><label class="chk"><input type="checkbox" data-field="big3d" data-i="${i}" ${x.done?'checked':''}></label><input type="text" data-field="big3" data-i="${i}" value="${esc(x.t)}" placeholder="${i===0?'#1 Revenue / Venture / Career move':'Outcome #'+(i+1)}"></li>`).join('')}
       </ul>
     </section>`;
 
   const focusAndParking=`
     <section class="card">
-      <div class="hd"><h3>Focus Timer &amp; ADHD Parking Lot</h3><span class="tag">Shield</span></div>
+      <div class="hd"><h3>Focus Timer &amp; Distraction Parking Lot</h3><span class="tag">Shield</span></div>
       ${focus?`
         <div class="clock" id="clock">${fmtClock(focus.end-Date.now())}</div>
         <p class="hint">Single-task mode. Do not switch tabs—park stray thoughts below.</p>
@@ -1295,13 +2177,13 @@ function viewToday(){
       <div class="hd"><h3>Daily Discipline Pulse</h3><button class="btn sm link" data-act="open-morning">${mDone?'Morning Ritual ✓':'Morning Ritual'}</button></div>
       <div class="grid-3" style="gap:12px">
         <div class="card soft" style="padding:12px">
-          <span class="lab">Protein (Goal 180g)</span>
+          <span class="lab">Protein (Goal ${pTarget}g)</span>
           <p class="stat">${prot}g</p>
           <div class="row"><button class="btn sm" data-act="prot" data-n="30">+30g</button><button class="btn sm" data-act="prot" data-n="50">+50g</button></div>
         </div>
         <div class="card soft" style="padding:12px">
           <span class="lab">Hydration (Glasses)</span>
-          <p class="stat">${wat} <small>/ 10</small></p>
+          <p class="stat">${wat} <small>/ ${wTarget}</small></p>
           <div class="row"><button class="btn sm" data-act="water" data-n="1">+1 Glass</button><button class="btn sm" data-act="water" data-n="-1">−1</button></div>
         </div>
         <div class="card soft" style="padding:12px">
@@ -1330,7 +2212,7 @@ function viewToday(){
   const timelineCard=`
     <section class="card">
       <div class="hd">
-        <h3>Palm Springs Wake-to-Bed Schedule (${doneN}/${SLOTS.length})</h3>
+        <h3>Wake-to-Bed Schedule (${doneN}/${SLOTS.length})</h3>
         <div class="row">
           <button class="btn sm link" data-act="shift" data-n="-15">−15m</button>
           <button class="btn sm link" data-act="shift" data-n="15">+15m</button>
@@ -1370,21 +2252,22 @@ function viewToday(){
   return `
     <header class="page-head">
       <div>
-        <p class="eyebrow">${esc(ds)} · Palm Springs, CA</p>
-        <h1>Steady Command Center</h1>
+        <p class="eyebrow">${esc(ds)}${prof.city?' · '+esc(prof.city):''} · ${esc(prof.programPack||'Steady OS')}</p>
+        <h1>${esc(prof.name?prof.name+'’s ':'')}Steady Command Center</h1>
       </div>
       <div class="row">
         <button class="btn sun" data-act="open-morning">Morning Ignition</button>
-        <button class="btn" data-act="enable-notif">Enable Alerts</button>
-        <button class="btn" data-act="export-ics">Add to iPhone/Mac Calendar</button>
+        <button class="btn" data-act="open-wizard">Personalize</button>
+        <button class="btn" data-act="export-ics">Add to Calendar</button>
       </div>
     </header>
+    ${guideBanner}
     ${morningGateBanner}
     ${domainIntegrationsBar('anchor',[
       {svc:'gcalendar',op:'WRITE',key:'gcal_push_now',label:'Google Calendar: Push Current Block'},
       {svc:'gcalendar',op:'MODIFY',key:'gcal_modify_shift',label:'Google Calendar: Sync Shifted Schedule'},
       {svc:'gdocs',op:'WRITE',key:'gdocs_reflection',label:'Google Docs: Append Morning Reflection'},
-      {svc:'imessage',op:'WRITE',key:'imessage_wife',label:'Apple Messages: Wife & Dinner Check-In'}
+      {svc:'imessage',op:'WRITE',key:'imessage_wife',label:'Apple Messages: Partner & Dinner Check-In'}
     ])}
     <div class="grid-2">
       <div class="stack">${nowCard}${big3Card}${pulseMetrics}${timelineCard}</div>
@@ -1394,7 +2277,7 @@ function viewToday(){
 
 function viewChief(){
   const chips=Object.keys(QUICK).map(k=>`<button class="chip" data-act="quick" data-q="${k}">${esc(QUICK[k].label)}</button>`).join('');
-  const msgs=state.messages;
+  const msgs=state.messages,prof=state.profile||{};
   return `
     <header class="page-head">
       <div><p class="eyebrow">Chief of Staff · Central Orchestrator</p><h1>Command &amp; Daily Briefings</h1></div>
@@ -1402,7 +2285,7 @@ function viewChief(){
     </header>
     <div class="chips">${chips}</div>
     <div class="thread" id="thread">
-      ${!msgs.length?`<div class="msg bot"><p class="meta">Chief · Ready</p><p class="body">I am your Chief of Staff. I manage 8 specialist agents tailored to your life in Palm Springs:\n• Anchor (Structure & Shield) · Spark (Morning Mindset) · Body (Workouts & High-Protein Meals)\n• Ticker (Morning Stock Trades) · Scout (Deals & Reseller Flips) · Wrench (Home & Auto DIY)\n• Launch (Google BD & Ventures) · Circle (Latvian Wife, 12yo Son, 7yo Daughter & Sports)\n\nTap a command chip above or tell me what’s on your mind.</p></div>`:''}
+      ${!msgs.length?`<div class="msg bot"><p class="meta">Chief · Ready</p><p class="body">Hello ${esc(prof.name||'friend')}. I am your Chief of Staff (${esc(prof.programPack||'Steady OS')}). I coordinate your 8 specialist agents:\n• Anchor (Structure & Shield) · Spark (Morning Mindset) · Body (Workouts & ${prof.proteinTarget||180}g Protein Meals)\n• Ticker (Morning Stock Trades) · Scout (Deals & Reseller Flips) · Wrench (Home & Auto DIY)\n• Launch (Ventures & Outreach) · Circle (Family & ${(prof.favoriteSports||[]).slice(0,3).join(', ')||'Sports'})\n\nTap a command chip above or tell me what’s on your mind.</p></div>`:''}
       ${msgs.map(m=>{
         const you=m.from==='you',who=you?'You':'Chief of Staff';
         return `<div class="msg ${you?'you':'bot'}"><p class="meta">${esc(who)} · ${esc(clockOf(m.ts))}</p><div class="body">${esc(m.t)}</div>${m.tasks&&m.tasks.length?`<div class="issued"><b>Tasks Issued:</b> ${m.tasks.map(t=>`<span class="tag">${esc(AG[t.agent].name)}</span> ${esc(t.title)}`).join(' · ')}</div>`:''}</div>`;
@@ -1419,19 +2302,22 @@ function viewChief(){
 }
 
 function viewBody(){
-  const k=dkey(),prot=state.protein[k]||0,wDone=state.workoutDone[k]||{};
+  const k=dkey(),prof=state.profile||{},pTarget=prof.proteinTarget||180;
+  const prot=state.protein[k]||0,wDone=state.workoutDone[k]||{};
   const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
-  // Aggregate shopping list from selected weekly recipes + custom items
+  const recs=activeRecipes();
   const shopMap={'Meat & Seafood':[],'Dairy & Eggs':[],'Produce':[],'Pantry':[]};
   const seen={};
   days.forEach(d=>{
-    const r=RECIPES.find(x=>x.id===state.mealPlan[d])||RECIPES[0];
-    r.ingredients.forEach(ing=>{
-      if(!seen[ing.item]){
-        seen[ing.item]=true;
-        (shopMap[ing.cat]=shopMap[ing.cat]||[]).push(ing.item);
-      }
-    });
+    const r=recs.find(x=>x.id===state.mealPlan[d])||RECIPES.find(x=>x.id===state.mealPlan[d])||recs[0];
+    if(r&&r.ingredients){
+      r.ingredients.forEach(ing=>{
+        if(!seen[ing.item]){
+          seen[ing.item]=true;
+          (shopMap[ing.cat]=shopMap[ing.cat]||[]).push(ing.item);
+        }
+      });
+    }
   });
   state.customGroceries.forEach(g=>{
     if(!seen[g]){seen[g]=true;shopMap['Pantry'].push(g);}
@@ -1439,21 +2325,25 @@ function viewBody(){
 
   return `
     <header class="page-head">
-      <div><p class="eyebrow">Body Agent · Fitness, Nutrition &amp; Grocery Ops</p><h1>Workouts, High-Protein Meals &amp; Shopping List</h1></div>
+      <div>
+        <p class="eyebrow">Body Agent · ${esc(prof.workoutStyle||'Fitness')} &amp; ${esc(prof.dietStyle||'High-Protein Nutrition')}</p>
+        <h1>Workouts, High-Protein Meals &amp; Shopping List</h1>
+      </div>
       <div class="row">
-        <span class="tag good">Today’s Protein: ${prot}g / 180g</span>
+        <span class="tag good">Today’s Protein: ${prot}g / ${pTarget}g</span>
         <button class="btn sm solid" data-act="prot" data-n="40">+40g Protein Shake/Meal</button>
+        <a class="btn sm" href="#prefs">Edit Favorite Dishes</a>
       </div>
     </header>
     ${domainIntegrationsBar('body',[
       {svc:'gsheets',op:'WRITE',key:'gsheets_grocery',label:'Google Sheets: Sync Weekly Grocery List'},
       {svc:'youtube_ios',op:'WRITE',key:'ios_reminders_push',label:'Apple Reminders: Push Grocery Checklist'},
-      {svc:'imessage',op:'WRITE',key:'imessage_wife',label:'Apple Messages: Text Wife Tonight’s Recipe'}
+      {svc:'imessage',op:'WRITE',key:'imessage_wife',label:'Apple Messages: Text Partner Tonight’s Recipe'}
     ])}
     <div class="grid-2">
       <div class="stack">
         <section class="card">
-          <div class="hd"><h3>Forced Daily Workouts &amp; Wellbeing Resets</h3><span class="tag">Body</span></div>
+          <div class="hd"><h3>Forced Daily Workouts &amp; Wellbeing Resets</h3><span class="tag">${esc(prof.workoutStyle||'Body')}</span></div>
           ${WORKOUTS.map(w=>`
             <div class="card soft">
               <div class="hd">
@@ -1466,17 +2356,17 @@ function viewBody(){
         </section>
 
         <section class="card">
-          <div class="hd"><h3>Weekly High-Protein Meal Plan</h3><span class="hint small">Select dinner/anchor meal per day</span></div>
+          <div class="hd"><h3>Weekly High-Protein Meal Plan</h3><span class="hint small">Populated from your Favorite Dishes</span></div>
           <table class="tbl">
             <thead><tr><th>Day</th><th>Selected High-Protein Recipe</th><th>Protein</th></tr></thead>
             <tbody>
               ${days.map(d=>{
-                const curR=RECIPES.find(r=>r.id===state.mealPlan[d])||RECIPES[0];
+                const curR=recs.find(r=>r.id===state.mealPlan[d])||RECIPES.find(r=>r.id===state.mealPlan[d])||recs[0];
                 return `<tr>
                   <td><b>${d}</b></td>
                   <td>
                     <select data-field="meal-day" data-day="${d}">
-                      ${RECIPES.map(r=>`<option value="${r.id}" ${r.id===curR.id?'selected':''}>${esc(r.name)} (${r.protein}g)</option>`).join('')}
+                      ${recs.map(r=>`<option value="${r.id}" ${r.id===curR.id?'selected':''}>${esc(r.name)} (${r.protein}g)</option>`).join('')}
                     </select>
                   </td>
                   <td class="mono"><b>${curR.protein}g</b></td>
@@ -1487,12 +2377,12 @@ function viewBody(){
         </section>
 
         <section class="card">
-          <h3>Protein-Focused Recipes (${RECIPES.length})</h3>
-          ${RECIPES.map(r=>`
+          <div class="hd"><h3>Your Active High-Protein Recipes (${recs.length})</h3><a class="btn sm link" href="#prefs">+ Add/Manage Favorites</a></div>
+          ${recs.map(r=>`
             <details class="sec" style="padding-top:10px">
-              <summary style="cursor:pointer;font-weight:600">${esc(r.name)} — <span class="tag good">${r.protein}g protein</span> <span class="hint small">(${r.cals} kcal · ${r.prep})</span></summary>
-              <p class="hint" style="margin:8px 0">${esc(r.steps)}</p>
-              <p class="small"><b>Ingredients:</b> ${r.ingredients.map(i=>esc(i.item)).join(' · ')}</p>
+              <summary style="cursor:pointer;font-weight:600">${esc(r.name)} — <span class="tag good">${r.protein}g protein</span> <span class="hint small">(${r.cals||550} kcal · ${r.prep||'15 min'})</span></summary>
+              <p class="hint" style="margin:8px 0">${esc(r.steps||'')}</p>
+              <p class="small"><b>Ingredients:</b> ${(r.ingredients||[]).map(i=>esc(i.item)).join(' · ')}</p>
             </details>
           `).join('')}
         </section>
@@ -1537,7 +2427,7 @@ function viewMarkets(){
 
   return `
     <header class="page-head">
-      <div><p class="eyebrow">Ticker Agent · West Coast Morning Trading Desk (6:30–8:00 AM PT)</p><h1>Stock Market Insights &amp; Trade Discipline</h1></div>
+      <div><p class="eyebrow">Ticker Agent · Morning Trading Desk (Hard Stop: ${esc(rules.stopTime)} AM)</p><h1>Stock Market Insights &amp; Trade Discipline</h1></div>
       <div class="row">
         <span class="tag ${todayPnl>=0?'good':'crit'}">Today P&amp;L: $${todayPnl}</span>
         <span class="tag">Total Logged: $${totalPnl}</span>
@@ -1545,16 +2435,16 @@ function viewMarkets(){
     </header>
     ${domainIntegrationsBar('ticker',[
       {svc:'gsheets',op:'WRITE',key:'gsheets_trades',label:'Google Sheets: Sync Morning Trade Journal & P&L'},
-      {svc:'gcalendar',op:'WRITE',key:'gcal_push_now',label:'Google Calendar: Lock 6:30–8:00 AM PT Market Window'}
+      {svc:'gcalendar',op:'WRITE',key:'gcal_push_now',label:'Google Calendar: Lock Morning Market Window'}
     ])}
     <div class="grid-2">
       <div class="stack">
         <section class="card sun">
-          <div class="hd"><h3>ADHD Pre-Trade Impulse Gate</h3><span class="tag sun">Hard Stop: ${esc(rules.stopTime)} AM PT</span></div>
+          <div class="hd"><h3>Pre-Trade Impulse Gate</h3><span class="tag sun">Hard Stop: ${esc(rules.stopTime)} AM</span></div>
           <p class="hint">Check all 3 boxes before entering any morning trade so you trade setups—not dopamine:</p>
           <label class="row" style="cursor:pointer"><input type="checkbox" data-field="tr-chk" data-i="0" ${rules.checklist[0]?'checked':''}> <span><b>1. Setup &amp; Catalyst:</b> Clear support/resistance level + volume (not chasing green candles).</span></label>
           <label class="row" style="cursor:pointer"><input type="checkbox" data-field="tr-chk" data-i="1" ${rules.checklist[1]?'checked':''}> <span><b>2. Defined Risk:</b> Hard stop-loss is set inside my $${rules.maxLoss} daily max loss limit.</span></label>
-          <label class="row" style="cursor:pointer"><input type="checkbox" data-field="tr-chk" data-i="2" ${rules.checklist[2]?'checked':''}> <span><b>3. Time Window:</b> It is before ${esc(rules.stopTime)} AM PT and I have taken fewer than ${rules.maxTrades} trades today (${todayTrades.length}/${rules.maxTrades} used).</span></label>
+          <label class="row" style="cursor:pointer"><input type="checkbox" data-field="tr-chk" data-i="2" ${rules.checklist[2]?'checked':''}> <span><b>3. Time Window:</b> It is before ${esc(rules.stopTime)} AM and I have taken fewer than ${rules.maxTrades} trades today (${todayTrades.length}/${rules.maxTrades} used).</span></label>
           <p class="small"><b>Status:</b> ${allChecked?'<span class="tag good">Cleared to Execute A+ Setup</span>':'<span class="tag crit">DO NOT TRADE YET — Complete Checklist</span>'}</p>
         </section>
 
@@ -1610,9 +2500,10 @@ function viewMarkets(){
 
 function viewDeals(){
   const totalProfit=state.flips.reduce((a,f)=>a+((+f.sell||0)-(+f.buy||0)-(+f.fees||0)),0);
+  const city=(state.profile&&state.profile.city)||'Local';
   return `
     <header class="page-head">
-      <div><p class="eyebrow">Scout Agent · Reseller License, Arbitrage &amp; Deal Hunter</p><h1>Marketplaces, Liquidators &amp; Flip Tracker</h1></div>
+      <div><p class="eyebrow">Scout Agent · Deal Hunter, Arbitrage &amp; Reseller Engine</p><h1>Marketplaces, Liquidators &amp; Flip Tracker</h1></div>
       <div class="row">
         <span class="tag good">Pipeline Net Profit: $${totalProfit}</span>
         <button class="btn sm solid" data-act="focus-start" data-min="30">Start 30m Deal-Hunt Timer</button>
@@ -1627,9 +2518,9 @@ function viewDeals(){
     <div class="grid-2">
       <div class="stack">
         <section class="card">
-          <div class="hd"><h3>Target Deal Watchlist &amp; 1-Click Marketplace Launchers</h3><span class="tag">Palm Springs + Online</span></div>
+          <div class="hd"><h3>Target Deal Watchlist &amp; 1-Click Marketplace Launchers</h3><span class="tag">${esc(city)} + Online</span></div>
           <p class="hint small">Click any marketplace below a target item to search live listings immediately without mindless browsing.</p>
-          <ul class="list">
+          ${state.hunts.length?`<ul class="list">
             ${state.hunts.map(h=>{
               const q=encodeURIComponent(h.item);
               const estMargin=h.estSell>0?(h.estSell-h.maxBuy):0;
@@ -1647,9 +2538,9 @@ function viewDeals(){
                 </div>
               </li>`;
             }).join('')}
-          </ul>
+          </ul>`:'<p class="hint small">Add your first product to hunt below.</p>'}
           <form class="grid-3" data-form="hunt" style="gap:8px;margin-top:8px">
-            <input type="text" name="item" placeholder="Product to hunt (e.g. Peloton, Golf Cart, Dyson)" required>
+            <input type="text" name="item" placeholder="Product to hunt (e.g. Espresso Machine, Golf Cart)" required>
             <input type="number" name="maxBuy" placeholder="Max buy price ($)" required>
             <div class="inline"><input type="number" name="estSell" placeholder="Est resale $ (0 if personal)"><button class="btn sm solid" type="submit">Add Target</button></div>
           </form>
@@ -1710,9 +2601,8 @@ function viewDiy(){
     ])}
     <div class="grid-2">
       <div class="stack">
-        ${state.projects.map(p=>{
-          const doneC=p.steps.filter(s=>s.done).length;
-          return `<section class="card">
+        ${state.projects.length?state.projects.map(p=>`
+          <section class="card">
             <div class="hd">
               <div><span class="tag">${esc(p.cat)}</span> <span class="tag good">Saves ~$${p.estSave}</span><h2 style="margin-top:6px">${esc(p.title)}</h2></div>
               <a class="btn sm solid" href="https://www.youtube.com/results?search_query=${encodeURIComponent(p.ytQuery||p.title)}" target="_blank" rel="noopener">Watch YouTube Guide ↗</a>
@@ -1730,8 +2620,7 @@ function viewDiy(){
               <input type="text" placeholder="Add next repair/maintenance step…" autocomplete="off">
               <button class="btn sm" type="submit">Add Step</button>
             </form>
-          </section>`;
-        }).join('')}
+          </section>`).join(''):'<section class="card"><p class="hint">No DIY projects yet. Create your first home or car maintenance guide on the right.</p></section>'}
       </div>
       <div class="stack">
         <section class="card">
@@ -1740,7 +2629,7 @@ function viewDiy(){
           <form class="stack" data-form="diy-new" style="gap:10px">
             <div><label class="lab">Project Title</label><input type="text" name="title" placeholder="e.g., Replace Kitchen Disposal or Brake Pads" required></div>
             <div class="grid-2 equal" style="gap:10px">
-              <div><label class="lab">Category</label><select name="cat"><option>Home Maintenance</option><option>Auto Maintenance</option><option>Desert Yard / Pool</option><option>Garage / Build</option></select></div>
+              <div><label class="lab">Category</label><select name="cat"><option>Home Maintenance</option><option>Auto Maintenance</option><option>Yard / Pool</option><option>Garage / Build</option></select></div>
               <div><label class="lab">Est. Savings vs. Pro ($)</label><input type="number" name="save" placeholder="200" required></div>
             </div>
             <div><label class="lab">Tools &amp; Parts Required</label><input type="text" name="parts" placeholder="List sockets, replacement parts, sealant…" required></div>
@@ -1755,17 +2644,18 @@ function viewDiy(){
 function viewLaunch(){
   const w=week(),g=+state.bridge.goal||0,e=+state.bridge.earned||0,pct=g?Math.min(100,Math.round(e/g*100)):0;
   const stages=['Idea','Validate','Offer','Launch','Revenue'];
+  const prof=state.profile||{};
   return `
     <header class="page-head">
-      <div><p class="eyebrow">Launch Agent · Business Execution &amp; Google BD Advantage</p><h1>Ventures, Partnerships &amp; Income Scoreboard</h1></div>
+      <div><p class="eyebrow">Launch Agent · Business Execution${prof.careerBackground?' ('+esc(prof.careerBackground)+')':''}</p><h1>Ventures, Partnerships &amp; Income Scoreboard</h1></div>
     </header>
     ${domainIntegrationsBar('launch',[
-      {svc:'gmail',op:'WRITE',key:'gmail_bd_outreach',label:'Gmail: Draft Warm Ex-Google BD Outreach Email'},
+      {svc:'gmail',op:'WRITE',key:'gmail_bd_outreach',label:'Gmail: Draft Warm Partnership / BD Outreach Email'},
       {svc:'gdocs',op:'WRITE',key:'gdocs_venture_pitch',label:'Google Docs: Draft Venture Partnership 1-Pager'},
       {svc:'whatsapp',op:'WRITE',key:'whatsapp_bd',label:'WhatsApp: Message Partner / Founder Contact'}
     ])}
     <div class="card sun" style="margin-bottom:20px">
-      <b>The ADHD Founder Rule: One Active Venture at a Time.</b> Your Google Business Development, Sales &amp; Partnerships background works best when focused on a single offer until it generates revenue.
+      <b>The Founder Focus Rule: One Active Venture at a Time.</b> Park secondary business ideas below so you can drive your active venture all the way to revenue.
     </div>
     <div class="grid-2">
       <div class="stack">
@@ -1799,7 +2689,7 @@ function viewLaunch(){
           <h3>Weekly Execution Scoreboard</h3>
           <div class="grid-3" style="gap:12px">
             <div class="card soft">
-              <span class="lab">BD / Partner Convos</span>
+              <span class="lab">Partner / Lead Convos</span>
               <p class="stat">${w.convos||0} <small>/ ${state.targets.convos}</small></p>
               <div class="row"><button class="btn sm" data-act="wk" data-k="convos" data-n="1">+1</button><button class="btn sm" data-act="wk" data-k="convos" data-n="-1">−1</button></div>
             </div>
@@ -1809,8 +2699,8 @@ function viewLaunch(){
               <div class="row"><button class="btn sm" data-act="wk" data-k="shipped" data-n="1">+1</button><button class="btn sm" data-act="wk" data-k="shipped" data-n="-1">−1</button></div>
             </div>
             <div class="card soft">
-              <span class="lab">Reseller Flips Listed</span>
-              <p class="stat">${w.flipsListed||0} <small>/ 5</small></p>
+              <span class="lab">Deals / Flips Listed</span>
+              <p class="stat">${w.flipsListed||0} <small>/ ${state.targets.flipsListed||5}</small></p>
               <div class="row"><button class="btn sm" data-act="wk" data-k="flipsListed" data-n="1">+1</button><button class="btn sm" data-act="wk" data-k="flipsListed" data-n="-1">−1</button></div>
             </div>
           </div>
@@ -1830,23 +2720,25 @@ function viewLaunch(){
 }
 
 function viewFamily(){
+  const prof=state.profile||{},ideas=activeFamilyIdeas();
+  const famHeader=[prof.spouseName,prof.kidsDesc].filter(Boolean).join(' · ')||'Family & Friends';
   return `
     <header class="page-head">
-      <div><p class="eyebrow">Circle Agent · Wife (Latvia), Son (12), Daughter (7) &amp; Sports</p><h1>Family Bonding &amp; Palm Springs Sports Planner</h1></div>
+      <div><p class="eyebrow">Circle Agent · ${esc(famHeader)}</p><h1>Family Bonding &amp; Favorite Sports Planner</h1></div>
+      <a class="btn sm" href="#prefs">Edit Favorite Sports</a>
     </header>
     ${domainIntegrationsBar('circle',[
-      {svc:'imessage',op:'WRITE',key:'imessage_wife',label:'Apple Messages: Text Wife Dinner & Kids Plan'},
-      {svc:'imessage',op:'WRITE',key:'imessage_sports',label:'Apple Messages: Invite Friend/Son to Golf or Pickleball'},
-      {svc:'whatsapp',op:'WRITE',key:'whatsapp_family',label:'WhatsApp: Update Wife & Family in Latvia'},
-      {svc:'gcalendar',op:'WRITE',key:'gcal_family_sport',label:'Google Calendar: Lock 4:00 PM Family Sports Block'}
+      {svc:'imessage',op:'WRITE',key:'imessage_wife',label:'Apple Messages: Text Partner Dinner & Family Plan'},
+      {svc:'imessage',op:'WRITE',key:'imessage_sports',label:'Apple Messages: Send Sports Invite'},
+      {svc:'whatsapp',op:'WRITE',key:'whatsapp_family',label:'WhatsApp: Send Family Update'},
+      {svc:'gcalendar',op:'WRITE',key:'gcal_family_sport',label:'Google Calendar: Lock 4:00 PM Family Block'}
     ])}
     <div class="grid-2">
       <div class="stack">
         <section class="card">
-          <h3>Ready-to-Play Family &amp; Sports Activities</h3>
-          <p class="hint small">Tailored to golf, pickleball, tennis, football, bowling, basketball, and family evenings.</p>
+          <div class="hd"><h3>Tailored Family &amp; Sports Activities</h3><span class="hint small">${esc((prof.favoriteSports||[]).join(', '))}</span></div>
           <ul class="list">
-            ${FAMILY_IDEAS.map(f=>`
+            ${ideas.map(f=>`
               <li>
                 <div>
                   <span class="tag">${esc(f.sport)}</span> <span class="tag sun">${esc(f.who)}</span> · <span class="mono small">${esc(f.time)}</span>
@@ -1864,8 +2756,8 @@ function viewFamily(){
           <h3>Family Connection &amp; Sports Memory Log</h3>
           <form class="stack" data-form="family-log" style="gap:8px">
             <div class="grid-2 equal" style="gap:8px">
-              <input type="text" name="who" placeholder="Who (e.g. Wife, Son 12, Daughter 7)" required>
-              <input type="text" name="activity" placeholder="Sport or activity (e.g. Pickleball, Latvian dinner)" required>
+              <input type="text" name="who" placeholder="Who (e.g. Partner, Kids, Friends)" required>
+              <input type="text" name="activity" placeholder="Sport or activity (e.g. Pickleball, Golf, Dinner)" required>
             </div>
             <div class="inline"><input type="text" name="note" placeholder="Highlight or memory from today…" required><button class="btn sm solid" type="submit">Save</button></div>
           </form>
@@ -1954,6 +2846,122 @@ function viewConnect(){
     </div>`;
 }
 
+function viewPrefs(){
+  const p=state.profile||{};
+  const allRecs=RECIPES.concat(p.customDishes||[]);
+  return `
+    <header class="page-head">
+      <div>
+        <p class="eyebrow">Personalization &amp; Account Settings · ${esc(currentUser?currentUser.email:'')}</p>
+        <h1>Preferences &amp; Custom Modules</h1>
+      </div>
+      <div class="row">
+        <button class="btn sun" data-act="open-wizard">Launch 6-Module Setup Wizard</button>
+        <button class="btn" data-act="export-json">Export My Private Data</button>
+      </div>
+    </header>
+    <div class="grid-2">
+      <div class="stack">
+        <section class="card">
+          <h3>Module 1 · Demographics, Location &amp; Daily Rhythm</h3>
+          <div class="grid-2 equal" style="gap:10px">
+            <div><label class="lab">Display Name</label><input type="text" data-field="prof" data-k="name" value="${esc(p.name||'')}"></div>
+            <div><label class="lab">City / Location</label><input type="text" data-field="prof" data-k="city" value="${esc(p.city||'')}"></div>
+          </div>
+          <div class="grid-2 equal" style="gap:10px">
+            <div><label class="lab">Age</label><input type="number" data-field="prof" data-k="age" value="${esc(p.age||'')}"></div>
+            <div><label class="lab">Gender</label><input type="text" data-field="prof" data-k="gender" value="${esc(p.gender||'')}"></div>
+          </div>
+          <div class="grid-2 equal" style="gap:10px">
+            <div><label class="lab">Wake Time</label><input type="time" data-field="prof" data-k="wakeTime" value="${esc(p.wakeTime||'06:00')}"></div>
+            <div><label class="lab">Bedtime</label><input type="time" data-field="prof" data-k="bedTime" value="${esc(p.bedTime||'22:00')}"></div>
+          </div>
+          <div>
+            <label class="lab">Active Mental Health &amp; Life-Ops Program Pack</label>
+            <select data-field="prof" data-k="programPack">
+              ${PROGRAM_PACKS.map(pk=>`<option value="${esc(pk.id)}" ${p.programPack===pk.id?'selected':''}>${esc(pk.id)}</option>`).join('')}
+            </select>
+          </div>
+        </section>
+
+        <section class="card">
+          <h3>Module 2 &amp; 3 · Exercise, Nutrition &amp; Favorite Dishes</h3>
+          <div class="grid-2 equal" style="gap:10px">
+            <div><label class="lab">Current Weight (lbs)</label><input type="number" data-field="prof" data-k="weightLbs" value="${esc(p.weightLbs||'')}"></div>
+            <div><label class="lab">Goal Weight (lbs)</label><input type="number" data-field="prof" data-k="goalWeightLbs" value="${esc(p.goalWeightLbs||'')}"></div>
+          </div>
+          <div class="grid-2 equal" style="gap:10px">
+            <div><label class="lab">Daily Protein Target (g)</label><input type="number" data-field="prof-num" data-k="proteinTarget" value="${esc(p.proteinTarget||180)}"></div>
+            <div><label class="lab">Daily Water Target (Glasses)</label><input type="number" data-field="prof-num" data-k="waterTarget" value="${esc(p.waterTarget||10)}"></div>
+          </div>
+          <div class="grid-2 equal" style="gap:10px">
+            <div><label class="lab">Workout Style</label><input type="text" data-field="prof" data-k="workoutStyle" value="${esc(p.workoutStyle||'')}"></div>
+            <div><label class="lab">Dietary Approach</label><input type="text" data-field="prof" data-k="dietStyle" value="${esc(p.dietStyle||'')}"></div>
+          </div>
+          <div>
+            <label class="lab">Favorite High-Protein Dishes (Tap to toggle in your Meal Plan)</label>
+            <div class="chips">
+              ${allRecs.map(r=>{
+                const sel=(p.favoriteDishes||[]).indexOf(r.id)>=0;
+                return `<button type="button" class="chip ${sel?'sel':''}" data-act="pref-dish" data-id="${r.id}">${sel?'✓ ':''}${esc(r.name)} (${r.protein}g)</button>`;
+              }).join('')}
+            </div>
+          </div>
+          <form class="card soft" data-form="pref-custom-dish">
+            <span class="lab">Add a New Custom Favorite Dish</span>
+            <div class="grid-2 equal" style="gap:8px">
+              <input type="text" name="name" placeholder="Dish name (e.g., Grilled Salmon &amp; Rice)" required>
+              <input type="number" name="protein" placeholder="Protein (g)" required>
+            </div>
+            <div class="inline">
+              <input type="text" name="ings" placeholder="Ingredients (comma-separated for shopping list)" required>
+              <button class="btn sm solid" type="submit">Add Dish</button>
+            </div>
+          </form>
+        </section>
+      </div>
+
+      <div class="stack">
+        <section class="card">
+          <h3>Module 4 &amp; 5 · Career, Family &amp; Favorite Activities</h3>
+          <div>
+            <label class="lab">Career Background / Superpower</label>
+            <input type="text" data-field="prof" data-k="careerBackground" value="${esc(p.careerBackground||'')}">
+          </div>
+          <div class="grid-2 equal" style="gap:10px">
+            <div><label class="lab">Partner / Spouse</label><input type="text" data-field="prof" data-k="spouseName" value="${esc(p.spouseName||'')}"></div>
+            <div><label class="lab">Kids / Family Members</label><input type="text" data-field="prof" data-k="kidsDesc" value="${esc(p.kidsDesc||'')}"></div>
+          </div>
+          <div>
+            <label class="lab">Favorite Sports &amp; Bonding Activities (Tap to toggle)</label>
+            <div class="chips">
+              ${ALL_SPORTS.map(sp=>{
+                const sel=(p.favoriteSports||[]).indexOf(sp)>=0;
+                return `<button type="button" class="chip ${sel?'sel':''}" data-act="pref-sport" data-sport="${esc(sp)}">${sel?'✓ ':''}${esc(sp)}</button>`;
+              }).join('')}
+            </div>
+          </div>
+          <div>
+            <label class="lab">Personal Morning Reaffirmation</label>
+            <input type="text" data-field="prof" data-k="affirmation" value="${esc(p.affirmation||'')}">
+          </div>
+        </section>
+
+        <section class="card">
+          <h3>Account Security &amp; Session (${esc(currentUser?currentUser.email:'')})</h3>
+          <form class="inline" data-form="change-pass">
+            <input type="password" name="newpass" placeholder="Enter new password to update…" required>
+            <button class="btn sm solid" type="submit">Update Password</button>
+          </form>
+          <div class="row" style="justify-content:space-between;margin-top:8px">
+            <button class="btn sm" type="button" data-act="show-guide">Show App Guidance Banner</button>
+            <button class="btn sm" type="button" data-act="logout">Log Out / Switch User</button>
+          </div>
+        </section>
+      </div>
+    </div>`;
+}
+
 function hubSvg(){
   const cx=190,cy=165,R=118,r=28,open={};
   state.tasks.forEach(t=>{if(!t.done)open[t.agent]=(open[t.agent]||0)+1;});
@@ -1970,7 +2978,7 @@ function hubSvg(){
 function viewTeam(){
   return `
     <header class="page-head">
-      <div><p class="eyebrow">Multi-Agent Backbone &amp; Public SaaS Blueprint</p><h1>Chief of Staff + 8 Specialist Agents</h1></div>
+      <div><p class="eyebrow">Multi-Agent Backbone &amp; Public SaaS Architecture</p><h1>Chief of Staff + 8 Specialist Agents</h1></div>
       <div class="row">
         <button class="btn sm" data-act="export-json">Backup Data (.json)</button>
       </div>
@@ -1983,13 +2991,10 @@ function viewTeam(){
           <p class="hint small">iOS &amp; Desktop Install Tip: On iPhone Safari, tap <b>Share → Add to Home Screen</b> to run Steady full-screen like a native iOS app.</p>
         </section>
         <section class="card">
-          <h3>Public Launch Blueprint (Helping Others with Mental Health &amp; Life Ops)</h3>
-          <p class="hint">Steady’s Chief-of-Staff + Specialist Agent architecture is modular. When you launch publicly, new users complete a 3-minute intake that swaps the Program Pack:</p>
+          <h3>Multi-User Privacy &amp; Program Packs</h3>
+          <p class="hint">Every user who creates an account gets their own isolated data store, custom 6-module onboarding, and selectable Program Pack:</p>
           <ul class="list">
-            <li><div><b>Pack 1: ADHD Focus, Structure &amp; Entrepreneur Momentum (Live Now)</b><p class="hint small">Morning Ignition Gate, Focus Shield, Impulse Guardrails, High-Protein Meals, Venture Focus.</p></div></li>
-            <li><div><b>Pack 2: Anxiety, Overwhelm &amp; Decision Fatigue</b><p class="hint small">Grounding exercises, cognitive offload parking lot, gentle micro-steps, sleep protection.</p></div></li>
-            <li><div><b>Pack 3: Career Transition &amp; Job-Loss Recovery</b><p class="hint small">Daily identity reaffirmation, structured networking CRM, bridge income &amp; skill blocks.</p></div></li>
-            <li><div><b>Pack 4: Family, Health &amp; Habit Rebuild</b><p class="hint small">Meal/grocery automation, movement streaks, screen-free family rituals.</p></div></li>
+            ${PROGRAM_PACKS.map(pk=>`<li><div><b>${esc(pk.id)}</b><p class="hint small">${esc(pk.desc)}</p></div></li>`).join('')}
           </ul>
         </section>
       </div>
@@ -2010,8 +3015,9 @@ function viewTeam(){
 }
 
 function foot(){
+  const prof=state.profile||{};
   return `<footer class="foot">
-    <span><b>Steady OS</b> · Tailored for Palm Springs, CA · Coaching &amp; productivity architecture (not medical or financial advice; in a US crisis call/text 988).</span>
+    <span><b>Steady OS</b> · Private Account: ${esc(currentUser?currentUser.email:'Guest')}${prof.city?' · '+esc(prof.city):''} · Coaching &amp; productivity architecture (not medical or financial advice; in a US crisis call/text 988).</span>
     <span>iOS &amp; Desktop Ready</span>
   </footer>`;
 }
@@ -2020,7 +3026,16 @@ function foot(){
 const main=$('#main');
 function isTyping(){const a=document.activeElement;return !!a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.type!=='checkbox';}
 function render(){
-  const fn={today:viewToday,chief:viewChief,body:viewBody,markets:viewMarkets,deals:viewDeals,diy:viewDiy,launch:viewLaunch,family:viewFamily,connect:viewConnect,team:viewTeam}[VIEW]||viewToday;
+  if(!currentUser){
+    $('#appShell').hidden=true;
+    $('#authRoot').hidden=false;
+    renderAuthScreen();
+    return;
+  }
+  $('#authRoot').hidden=true;
+  $('#appShell').hidden=false;
+  updateUserChip();
+  const fn={today:viewToday,chief:viewChief,body:viewBody,markets:viewMarkets,deals:viewDeals,diy:viewDiy,launch:viewLaunch,family:viewFamily,connect:viewConnect,prefs:viewPrefs,team:viewTeam}[VIEW]||viewToday;
   main.innerHTML=fn()+foot();
   const openTasks=state.tasks.filter(t=>!t.done).length;
   const linkedCount=INTEGRATIONS.filter(x=>getConn(x.id).linked).length;
@@ -2029,6 +3044,7 @@ function render(){
 }
 function renderIfIdle(force){if(force||!isTyping())render();}
 function route(){
+  if(!currentUser){render();return;}
   const h=location.hash.replace('#','');
   const v=VIEWS.some(x=>x.id===h)?h:'today';
   const changed=v!==VIEW;VIEW=v;render();
@@ -2036,12 +3052,18 @@ function route(){
 }
 window.addEventListener('hashchange',route);
 $('#wakeBtn').addEventListener('click',openMorningModal);
+const lBtn=$('#logoutBtn');
+if(lBtn)lBtn.addEventListener('click',logoutUser);
 
 /* ---------- Interactive Events ---------- */
 function act(a,el){
   const d=el.dataset,k=dkey();
   switch(a){
+    case 'logout':logoutUser();break;
     case 'open-morning':openMorningModal();break;
+    case 'open-wizard':openOnboardingModal(1);break;
+    case 'dismiss-guide':state.profile.showGuide=false;save();render();break;
+    case 'show-guide':state.profile.showGuide=true;save();location.hash='today';render();break;
     case 'close-modal':clearInterval(breathInterval);$('#modalRoot').innerHTML='';break;
     case 'slot':{const c=state.checks[k]=state.checks[k]||{};c[d.id]=!c[d.id];save();render();break;}
     case 'focus-start':startFocus(+d.min);break;
@@ -2050,7 +3072,7 @@ function act(a,el){
     case 'prot':state.protein[k]=Math.max(0,(state.protein[k]||0)+(+d.n));save();render();toast('Protein updated: '+state.protein[k]+'g');break;
     case 'water':state.water[k]=Math.max(0,(state.water[k]||0)+(+d.n));save();render();break;
     case 'social':state.social[k]=Math.max(0,(state.social[k]||0)+(+d.n));save();render();break;
-    case 'shift':state.shift=Math.max(-90,Math.min(120,(state.shift||0)+(+d.n)));save();render();toast('Schedule shifted to start at '+fmtMin(mins(SLOTS[0].t)+state.shift));break;
+    case 'shift':state.shift=Math.max(-90,Math.min(180,(state.shift||0)+(+d.n)));save();render();toast('Schedule shifted to start at '+fmtMin(mins(SLOTS[0].t)+state.shift));break;
     case 'export-ics':exportIcs();break;
     case 'enable-notif':
       if(!('Notification' in window))toast('Browser notifications not supported in this view.');
@@ -2097,16 +3119,32 @@ function act(a,el){
         c.linked=true;c.read=true;c.write=true;c.modify=true;
         if(!c.account)c.account=it.placeholder.split('(')[0].trim();
       });
-      logSync('chief','gcalendar','AUTH','Authorized all 8 external app integrations (Google Calendar, Sheets, Docs, Gmail, Apple Messages, WhatsApp, Facebook & YouTube/iOS) with READ/WRITE/MODIFY permissions.');
+      logSync('chief','gcalendar','AUTH','Authorized all 8 external app integrations with READ/WRITE/MODIFY permissions.');
       render();
       toast('All 8 services linked with Read/Write/Modify permissions!');
       break;
     }
     case 'clear-synclog':state.syncLog=[];save();render();break;
+    case 'pref-dish':{
+      const list=state.profile.favoriteDishes=state.profile.favoriteDishes||[];
+      const idx=list.indexOf(d.id);
+      if(idx>=0){if(list.length>1)list.splice(idx,1);else toast('Keep at least 1 favorite dish selected.');}
+      else list.push(d.id);
+      save();render();
+      break;
+    }
+    case 'pref-sport':{
+      const list=state.profile.favoriteSports=state.profile.favoriteSports||[];
+      const idx=list.indexOf(d.sport);
+      if(idx>=0)list.splice(idx,1);
+      else list.push(d.sport);
+      save();render();
+      break;
+    }
     case 'export-json':{
       const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
-      const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='steady-backup-'+dkey()+'.json';a.click();
-      toast('Backup JSON downloaded.');
+      const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='steady-'+(currentUser?currentUser.email.split('@')[0]:'backup')+'-'+dkey()+'.json';a.click();
+      toast('Private account backup downloaded.');
       break;
     }
   }
@@ -2127,6 +3165,25 @@ function field(f,el){
     case 'v-next':{const v=state.ventures.find(x=>x.id===d.id);if(v){v.next=el.value.trim();save();}break;}
     case 'bridge-goal':state.bridge.goal=el.value.replace(/[^\d]/g,'');save();render();break;
     case 'bridge-earned':state.bridge.earned=el.value.replace(/[^\d]/g,'');save();render();break;
+    case 'prof':{
+      state.profile[d.k]=el.value.trim();
+      if(d.k==='wakeTime')state.shift=Math.max(-90,Math.min(180,mins(el.value)-mins('06:00')));
+      if(d.k==='name'&&currentUser){
+        currentUser.name=state.profile.name;
+        const accs=loadAccounts();
+        if(accs[currentUser.email]){accs[currentUser.email].name=state.profile.name;saveAccounts(accs);}
+        updateUserChip();
+      }
+      save();
+      toast('Preference saved.');
+      break;
+    }
+    case 'prof-num':{
+      state.profile[d.k]=+el.value||0;
+      save();render();
+      toast('Target updated.');
+      break;
+    }
   }
 }
 
@@ -2171,7 +3228,7 @@ function form(f,el){
     }
     case 'venture':{
       const inp=el.querySelector('input'),v=inp.value.trim();
-      if(v){state.ventures.push({id:rid(),name:v,stage:0,next:'Define first validation conversation',active:false});save();render();}
+      if(v){state.ventures.push({id:rid(),name:v,stage:0,next:'Define first validation conversation',active:!state.ventures.length});save();render();}
       break;
     }
     case 'family-log':{
@@ -2179,15 +3236,50 @@ function form(f,el){
       if(activity){state.familyLog.push({id:rid(),date:k,who,activity,note});save();render();toast('Family moment saved!');}
       break;
     }
+    case 'pref-custom-dish':{
+      const nm=el.name.value.trim(),pr=+el.protein.value||45,ings=el.ings.value.split(',').map(x=>({item:x.trim(),cat:'Meat & Seafood'})).filter(x=>x.item);
+      if(nm){
+        const id='cust_'+rid();
+        state.profile.customDishes=state.profile.customDishes||[];
+        state.profile.customDishes.push({id,name:nm,slot:'Custom Favorite',protein:pr,cals:pr*10,prep:'15 min',ingredients:ings,steps:'Custom favorite high-protein recipe.'});
+        state.profile.favoriteDishes=state.profile.favoriteDishes||[];
+        state.profile.favoriteDishes.push(id);
+        save();render();
+        toast('Added '+nm+' to your favorite dishes!');
+      }
+      break;
+    }
+    case 'change-pass':{
+      const pw=el.newpass.value;
+      if(pw.length<4){toast('Password must be at least 4 characters.');return;}
+      if(currentUser){
+        const accs=loadAccounts();
+        if(accs[currentUser.email]){
+          accs[currentUser.email].passHash=simpleHash(pw);
+          saveAccounts(accs);
+          el.reset();
+          toast('Password updated for '+currentUser.email+'!');
+        }
+      }
+      break;
+    }
   }
 }
 
-document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b){if(b.tagName==='A')return;act(b.dataset.act,b);}});
-document.addEventListener('change',e=>{const f=e.target.closest('[data-field]');if(f)field(f.dataset.field,f);});
-document.addEventListener('submit',e=>{const f=e.target.closest('form[data-form]');if(f){e.preventDefault();form(f.dataset.form,f);}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&main.contains(b)){if(b.tagName==='A')return;act(b.dataset.act,b);}else if(b&&$('#modalRoot').contains(b)){act(b.dataset.act,b);}});
+document.addEventListener('change',e=>{const f=e.target.closest('[data-field]');if(f&&main.contains(f))field(f.dataset.field,f);});
+document.addEventListener('submit',e=>{const f=e.target.closest('form[data-form]');if(f&&main.contains(f)){e.preventDefault();form(f.dataset.form,f);}});
 
-setSync();
-route();
+/* ---------- Boot Session or Prompt Login ---------- */
+(function initApp(){
+  const sessUser=loadSessionUser();
+  if(sessUser){
+    loginUser(sessUser,false);
+  } else {
+    render();
+  }
+})();
+
 })();
 </script>
 </body>
