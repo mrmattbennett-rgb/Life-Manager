@@ -151,13 +151,22 @@ textarea{resize:vertical;min-height:64px}
 .stat small{font-size:13px;color:var(--ink-2);font-weight:400}
 
 /* Timeline & Lists */
-.tl li{display:grid;grid-template-columns:64px minmax(0,1fr) 40px;gap:8px;align-items:start;padding:9px 0;border-bottom:1px solid var(--line)}
+.tl li{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:8px;align-items:start;padding:10px 0;border-bottom:1px solid var(--line);position:relative}
 .tl .t{font:500 12.5px/1.4 var(--font-mono);color:var(--ink-2);padding-top:8px}
-.tl .ttl{font-weight:600;padding-top:6px}
-.tl .det{color:var(--ink-2);font-size:13px;margin-top:2px}
+.tl .ttl{font-weight:600;padding-top:5px;display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.tl .det{color:var(--ink-2);font-size:13px;margin-top:3px}
+.tl .freq-pill{font:500 10px/1 var(--font-mono);color:var(--ink-2);background:var(--surface-2);border:1px solid var(--line);border-radius:4px;padding:2px 5px}
 .tl li.done .ttl{text-decoration:line-through;color:var(--ink-2)}
-.tl li.cur{background:color-mix(in srgb,var(--accent-soft) 45%,transparent);margin:0 -8px;padding:9px 8px;border-radius:8px}
-.flag{display:inline-block;margin-left:6px;background:var(--sun);color:var(--sun-ink);font:600 9.5px/1 var(--font-mono);letter-spacing:.08em;padding:3px 6px;border-radius:4px;vertical-align:middle}
+.tl li.cur{background:color-mix(in srgb,var(--accent-soft) 45%,transparent);margin:0 -8px;padding:10px 8px;border-radius:8px}
+.tl li.ob{background:color-mix(in srgb,var(--sun-soft) 65%,transparent);border-left:3px solid var(--sun);margin:0 -8px;padding:10px 8px;border-radius:6px}
+.tl li.autofill{background:color-mix(in srgb,var(--good-soft) 40%,transparent);border-left:3px dashed var(--good);margin:0 -8px;padding:10px 8px;border-radius:6px}
+.tl-ctrl{display:flex;align-items:center;gap:2px}
+.dots-btn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--ink-2);cursor:pointer;font-size:18px;line-height:1;font-weight:700}
+.dots-btn:hover,.dots-btn:focus-visible{background:var(--surface-2);border-color:var(--line);color:var(--ink)}
+.day-bar{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 4px}
+.day-bar button{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:5px 9px;font:600 11.5px/1 var(--font-mono);cursor:pointer;color:var(--ink-2)}
+.day-bar button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.flag{display:inline-block;background:var(--sun);color:var(--sun-ink);font:600 9.5px/1 var(--font-mono);letter-spacing:.08em;padding:3px 6px;border-radius:4px;vertical-align:middle}
 
 .big3 li{display:grid;grid-template-columns:38px minmax(0,1fr);align-items:center;gap:6px;margin-bottom:6px}
 .big3 li.done input[type=text]{text-decoration:line-through;color:var(--ink-2)}
@@ -320,6 +329,12 @@ const AG={
     owns:'Quality time with partner, kids, friends, and favorite sports & bonding activities.',
     watches:'Phone-free family dinners, bedtime routines, outdoor sports, and weekly connection rituals.',
     style:'Warm family architect. Suggest specific activities, sports games, and meaningful conversations.'
+  },
+  personal:{
+    name:'Blocked Time',role:'Personal Obligation (Outside App)',
+    owns:'External appointments, kids school events, errands, doctor visits, and off-grid personal commitments.',
+    watches:'Protecting blocked personal obligations from work or agent interruptions.',
+    style:'Strict calendar guardian.'
   }
 };
 
@@ -331,26 +346,57 @@ const PROGRAM_PACKS=[
   {id:'Health, High-Protein & Family Balance',desc:'Automated high-protein meal planning, aisle-sorted weekly grocery list, daily workouts, and family sports scheduling.'}
 ];
 
+const DAY_NAMES=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+/* ---------- Logical Gap-Filler Pool (Auto-Fills Vacated or Off-Day Time Slots) ---------- */
+const GAP_POOL=[
+  {id:'gf_weekend_morn',minStart:360,minEnd:510,title:'Weekend Morning Mobility, Coffee & Family Slow Start',detail:'Markets are closed—enjoy a screen-free morning walk, stretch, and coffee with your partner and kids.',agent:'circle'},
+  {id:'gf_morn_strategy',minStart:360,minEnd:540,title:'Venture Strategy, Weekly Review & Deep Reading',detail:'Use this open morning window for high-leverage thinking, book/industry reading, or refining your #1 venture offer.',agent:'launch'},
+  {id:'gf_mid_outreach',minStart:540,minEnd:750,title:'Warm Network Follow-Ups & Pipeline Builder',detail:'Send 3 quick voice notes or messages to partners, founders, or clients and log them on the Ventures tab.',agent:'launch'},
+  {id:'gf_aft_recovery',minStart:750,minEnd:990,title:'Active Recovery, Practice Drill or Parking Lot Sprint',detail:'No DIY scheduled today—get 30 mins of pickleball/golf/court practice or clear 3 items from your distraction Parking Lot.',agent:'body'},
+  {id:'gf_eve_connect',minStart:990,minEnd:1350,title:'Unplugged Family & Personal Recharge Window',detail:'Phones away—board games, evening walk, or 1-on-1 conversation at home.',agent:'circle'}
+];
+
 /* ---------- Daily Schedule Template ---------- */
 const SLOTS=[
-  {id:'wake',t:'06:00',title:'Wake up, hydration & Morning Ignition Gate',detail:'No social feeds. Drink 16oz water. Complete Spark reaffirmation, reflection & 60s breathing.',agent:'spark'},
-  {id:'market',t:'06:30',title:'Morning Market Open & Structured Trade Window',detail:'Check Ticker watchlist, run pre-trade checklist, max 2 A+ setups. Hard stop at 8:00 AM.',agent:'ticker',deep:true},
-  {id:'workout',t:'07:45',title:'Forced Workout & Morning Sunlight',detail:'40-min strength, conditioning, or court movement to prime energy and focus.',agent:'body'},
-  {id:'breakfast',t:'08:30',title:'High-Protein Breakfast (50g+ protein) & Big 3',detail:'Eggs, cottage cheese, Greek yogurt, or shake. Lock in today’s Big 3 outcomes with Anchor.',agent:'body'},
-  {id:'deep1',t:'09:00',title:'Deep Block 1: #1 Venture / Career Revenue Action',detail:'Phone out of reach. Send 5 high-value outreach messages or ship the next piece of your active venture.',agent:'launch',deep:true},
-  {id:'reset1',t:'10:45',title:'10-Minute Movement & Dopamine Reset',detail:'Pushups, walk, cold water, empty stray thoughts into the Parking Lot.',agent:'anchor'},
-  {id:'deals',t:'11:00',title:'Time-Boxed Deal Hunt / Reseller & Flip Ops',detail:'45-min cap: check Scout targets on FB Marketplace, OfferUp, eBay, Slickdeals, or list inventory.',agent:'scout',deep:true},
-  {id:'lunch',t:'12:00',title:'High-Protein Lunch (55g protein) — Screen-Free',detail:'Chicken, steak, salmon, or tuna bowl. Eat away from the desk.',agent:'body'},
-  {id:'deep2',t:'13:00',title:'Deep Block 2: Build, Partnership Calls or Execution',detail:'Move your primary venture or project one tangible stage forward.',agent:'launch',deep:true},
-  {id:'diy',t:'14:30',title:'Home / Auto DIY Project or Household Sprint',detail:'Tackle 1 Wrench checklist step (using AI + YouTube guide) or clear household admin.',agent:'wrench'},
-  {id:'scroll',t:'15:30',title:'Scheduled Social Media Window (Inside Budget)',detail:'Guilt-free scroll or sports highlights inside your daily social budget.',agent:'anchor'},
-  {id:'family_sport',t:'16:00',title:'Family Bonding & Sports Block',detail:'Play your favorite sports or outdoor activities with family and kids.',agent:'circle'},
-  {id:'dinner_prep',t:'17:45',title:'High-Protein Dinner Prep Together',detail:'Cook tonight’s selected Body recipe. Phones go in the basket.',agent:'body'},
-  {id:'dinner',t:'18:30',title:'Family Dinner — Highs, Lows & Gratitude',detail:'Ask everyone for one win and one highlight from today.',agent:'circle'},
-  {id:'bed_daughter',t:'19:45',title:'Kids Evening Routine & Story / Family Wind-Down',detail:'Full presence—reading, conversation, lights down.',agent:'circle'},
-  {id:'wife_son',t:'20:15',title:'Partner Connection & Evening Tea',detail:'Unwind and connect 1-on-1 without screens.',agent:'circle'},
-  {id:'debrief',t:'21:00',title:'Chief Evening Debrief & Tomorrow’s Lock',detail:'Log wins, review discipline, clear Parking Lot, set tomorrow’s Big 3.',agent:'anchor'},
-  {id:'lights',t:'21:45',title:'Phone on Charger Outside Bedroom & Lights Out',detail:'Protect sleep so tomorrow’s wake-up is automatic.',agent:'body'}
+  {id:'wake',t:'06:00',dur:30,days:[0,1,2,3,4,5,6],title:'Wake up, hydration & Morning Ignition Gate',detail:'No social feeds. Drink 16oz water. Complete Spark reaffirmation, reflection & 60s breathing.',agent:'spark'},
+  {
+    id:'market',t:'06:30',dur:75,days:[1,2,3,4,5],
+    title:'Morning Market Open & Structured Trade Window',
+    detail:'Weekdays only (Mon–Fri). Check Ticker watchlist, run pre-trade checklist, max 2 A+ setups. Hard stop at 8:00 AM.',
+    agent:'ticker',deep:true,
+    fallback:{title:'Weekend Morning Mobility, Coffee & Family Slow Start',detail:'Stock market is closed on weekends—enjoy morning light, mobility, and coffee with family.',agent:'circle'}
+  },
+  {id:'workout',t:'07:45',dur:45,days:[0,1,2,3,4,5,6],title:'Forced Workout & Morning Sunlight',detail:'40-min strength, conditioning, or court movement to prime energy and focus.',agent:'body'},
+  {id:'breakfast',t:'08:30',dur:30,days:[0,1,2,3,4,5,6],title:'High-Protein Breakfast (50g+ protein) & Big 3',detail:'Eggs, cottage cheese, Greek yogurt, or shake. Lock in today’s Big 3 outcomes with Anchor.',agent:'body'},
+  {id:'deep1',t:'09:00',dur:105,days:[0,1,2,3,4,5,6],title:'Deep Block 1: #1 Venture / Career Revenue Action',detail:'Phone out of reach. Send 5 high-value outreach messages or ship the next piece of your active venture.',agent:'launch',deep:true},
+  {id:'reset1',t:'10:45',dur:15,days:[0,1,2,3,4,5,6],title:'10-Minute Movement & Dopamine Reset',detail:'Pushups, walk, cold water, empty stray thoughts into the Parking Lot.',agent:'anchor'},
+  {
+    id:'deals',t:'11:00',dur:60,days:[1,2,3,4,5,6],
+    title:'Time-Boxed Deal Hunt / Reseller & Flip Ops',
+    detail:'45-min cap: check Scout targets on FB Marketplace, OfferUp, eBay, Slickdeals, or list inventory.',
+    agent:'scout',deep:true,
+    fallback:{title:'Sunday Family Outing Prep & Weekly Meal/Grocery Lock',detail:'Review Body weekly meal plan and prep for an unplugged Sunday afternoon with family.',agent:'body'}
+  },
+  {id:'lunch',t:'12:00',dur:60,days:[0,1,2,3,4,5,6],title:'High-Protein Lunch (55g protein) — Screen-Free',detail:'Chicken, steak, salmon, or tuna bowl. Eat away from the desk.',agent:'body'},
+  {id:'deep2',t:'13:00',dur:90,days:[1,2,3,4,5],title:'Deep Block 2: Build, Partnership Calls or Execution',detail:'Move your primary venture or project one tangible stage forward.',agent:'launch',deep:true,
+    fallback:{title:'Weekend Family Adventure / Sports Match',detail:'Extended weekend window for golf, pickleball, desert hike, or pool time with the family.',agent:'circle'}
+  },
+  {
+    id:'diy',t:'14:30',dur:60,days:[2,4,6],
+    title:'Home / Auto DIY Project or Household Sprint',
+    detail:'Scheduled Tue / Thu / Sat: tackle 1 Wrench checklist step (using AI + YouTube guide).',
+    agent:'wrench',
+    fallback:{title:'Active Recovery, Sports Practice or Pipeline Follow-Up',detail:'Non-DIY day: hit the pickleball/tennis court, practice golf chipping, or clear 3 items from your Parking Lot.',agent:'body'}
+  },
+  {id:'scroll',t:'15:30',dur:30,days:[0,1,2,3,4,5,6],title:'Scheduled Social Media Window (Inside Budget)',detail:'Guilt-free scroll or sports highlights inside your daily social budget.',agent:'anchor'},
+  {id:'family_sport',t:'16:00',dur:105,days:[0,1,2,3,4,5,6],title:'Family Bonding & Sports Block',detail:'Play your favorite sports or outdoor activities with family and kids.',agent:'circle'},
+  {id:'dinner_prep',t:'17:45',dur:45,days:[0,1,2,3,4,5,6],title:'High-Protein Dinner Prep Together',detail:'Cook tonight’s selected Body recipe. Phones go in the basket.',agent:'body'},
+  {id:'dinner',t:'18:30',dur:75,days:[0,1,2,3,4,5,6],title:'Family Dinner — Highs, Lows & Gratitude',detail:'Ask everyone for one win and one highlight from today.',agent:'circle'},
+  {id:'bed_daughter',t:'19:45',dur:30,days:[0,1,2,3,4,5,6],title:'Kids Evening Routine & Story / Family Wind-Down',detail:'Full presence—reading, conversation, lights down.',agent:'circle'},
+  {id:'wife_son',t:'20:15',dur:45,days:[0,1,2,3,4,5,6],title:'Partner Connection & Evening Tea',detail:'Unwind and connect 1-on-1 without screens.',agent:'circle'},
+  {id:'debrief',t:'21:00',dur:45,days:[0,1,2,3,4,5,6],title:'Chief Evening Debrief & Tomorrow’s Lock',detail:'Log wins, review discipline, clear Parking Lot, set tomorrow’s Big 3.',agent:'anchor'},
+  {id:'lights',t:'21:45',dur:30,days:[0,1,2,3,4,5,6],title:'Phone on Charger Outside Bedroom & Lights Out',detail:'Protect sleep so tomorrow’s wake-up is automatic.',agent:'body'}
 ];
 
 /* ---------- Master Catalog of High-Protein Recipes ---------- */
@@ -692,6 +738,7 @@ function founderPreset(email,name){
     familyLog:[
       {id:'fl_1',date:dkey(),who:'Son (12) & Daughter (7)',activity:'Twilight Pickleball + Ice Cream',note:'Son hit 12 rally shots in a row; daughter loved keeping score.'}
     ],
+    customSlots:JSON.parse(JSON.stringify(SLOTS)),
     connections:{
       gcalendar:{linked:false,account:'',read:true,write:true,modify:true,lastSync:0},
       gsheets:{linked:false,account:'',read:true,write:true,modify:true,lastSync:0},
@@ -760,6 +807,7 @@ function freshUserDefaults(email,name){
     targets:{convos:5,shipped:2,flipsListed:3},
     bridge:{goal:'5000',earned:'0'},
     familyLog:[],
+    customSlots:JSON.parse(JSON.stringify(SLOTS)),
     connections:{
       gcalendar:{linked:false,account:email||'',read:true,write:true,modify:true,lastSync:0},
       gsheets:{linked:false,account:email||'',read:true,write:true,modify:true,lastSync:0},
@@ -794,6 +842,14 @@ function normalize(s,isFresh,email,name){
   ['wins','parking','messages','tasks','whys','customGroceries','watchlist','trades','hunts','flips','projects','ventures','familyLog','syncLog'].forEach(k=>{
     if(!Array.isArray(o[k]))o[k]=d[k];
   });
+  if(!Array.isArray(o.customSlots)||!o.customSlots.length){
+    o.customSlots=JSON.parse(JSON.stringify(SLOTS));
+  } else {
+    o.customSlots=o.customSlots.map(sl=>{
+      const def=SLOTS.find(x=>x.id===sl.id)||{};
+      return Object.assign({dur:def.dur||45,days:def.days||[0,1,2,3,4,5,6],fallback:def.fallback||null},sl);
+    });
+  }
   if(!Array.isArray(o.tradeRules.checklist))o.tradeRules.checklist=[false,false,false];
   return o;
 }
@@ -895,16 +951,478 @@ function activeFamilyIdeas(){
   return filtered.length?filtered:FAMILY_IDEAS;
 }
 
-/* ---------- Schedule & Helpers ---------- */
-const slotMin=s=>mins(s.t)+(state.shift||0);
-function slotNow(){
-  const n=nowMin();let idx=-1;
-  SLOTS.forEach((s,i)=>{if(slotMin(s)<=n)idx=i;});
-  return {cur:SLOTS[idx<0?0:idx],next:SLOTS[idx+1]||null,idx:idx,before:idx<0};
+/* ---------- Dynamic Schedule, Frequency, Gap Auto-Refill & Personal Obligations ---------- */
+let selectedDayIdx=new Date().getDay(); // 0=Sun .. 6=Sat
+
+const slotMin=s=>mins(s.t)+(s.isObligation?0:(state.shift||0));
+const minToHHMM=m=>{m=((m%1440)+1440)%1440;return pad(Math.floor(m/60))+':'+pad(m%60);};
+
+function fmtFreq(days,specificDate){
+  if(specificDate)return 'Once ('+specificDate.slice(5)+')';
+  const d=Array.isArray(days)?days.slice().sort():[0,1,2,3,4,5,6];
+  if(d.length>=7)return 'Daily';
+  const s=d.join(',');
+  if(s==='1,2,3,4,5')return 'Weekdays (Mon–Fri)';
+  if(s==='0,6')return 'Weekends (Sat–Sun)';
+  if(s==='1,3,5')return 'Mon · Wed · Fri';
+  if(s==='2,4,6')return 'Tue · Thu · Sat';
+  if(s==='2,4')return 'Tue · Thu';
+  return d.map(i=>DAY_NAMES[i]).join(', ');
 }
+
+function pickLogicalFill(mTime,origSlot){
+  if(origSlot&&origSlot.fallback){
+    return {
+      title:origSlot.fallback.title,
+      detail:origSlot.fallback.detail,
+      agent:origSlot.fallback.agent||'anchor'
+    };
+  }
+  const match=GAP_POOL.find(g=>mTime>=g.minStart&&mTime<g.minEnd)||GAP_POOL[2];
+  return {title:match.title,detail:match.detail,agent:match.agent};
+}
+
+function buildDaySchedule(dayIdx){
+  const dIdx=typeof dayIdx==='number'?dayIdx:selectedDayIdx;
+  const slots=Array.isArray(state.customSlots)&&state.customSlots.length?state.customSlots:SLOTS;
+  const todayStr=dkey();
+
+  // 1. Separate Personal Obligations active on this day vs regular/custom agent blocks
+  const obligations=[];
+  const activeRegular=[];
+
+  slots.forEach(s=>{
+    const days=Array.isArray(s.days)?s.days:[0,1,2,3,4,5,6];
+    const dateMatch=s.specificDate?(s.specificDate===todayStr && dIdx===new Date().getDay()):days.indexOf(dIdx)>=0;
+    if(s.isObligation){
+      if(dateMatch)obligations.push(Object.assign({},s));
+    } else if(dateMatch){
+      activeRegular.push(Object.assign({},s));
+    } else {
+      // Off-day for a recurring slot (e.g., No Stock Market on Weekend, or No DIY today):
+      // Auto-refill this time window with a logical substitute activity!
+      const fill=pickLogicalFill(mins(s.t),s);
+      activeRegular.push({
+        id:s.id,
+        t:s.t,
+        dur:s.dur||45,
+        days:s.days,
+        title:fill.title,
+        detail:fill.detail+' (Auto-filled on '+DAY_NAMES[dIdx]+' while "'+s.title+'" is off)',
+        agent:fill.agent,
+        isAutoFill:true,
+        origTitle:s.title
+      });
+    }
+  });
+
+  // 2. If any Personal Obligation overlaps a regular block, let the Personal Obligation claim the time window
+  //    and shift or trim the overlapped block so there are no collisions
+  const resolved=[];
+  obligations.forEach(ob=>resolved.push(ob));
+
+  activeRegular.forEach(reg=>{
+    const rStart=slotMin(reg),rEnd=rStart+(reg.dur||45);
+    const conflict=obligations.find(ob=>{
+      const oStart=slotMin(ob),oEnd=oStart+(ob.dur||60);
+      return rStart<oEnd && (rStart+15)>oStart;
+    });
+    if(!conflict){
+      resolved.push(reg);
+    } else {
+      // Shift displaced block to right after the personal obligation if there's room before the next block
+      const afterMin=slotMin(conflict)+(conflict.dur||60);
+      const nextSame=activeRegular.some(other=>other.id!==reg.id && Math.abs(slotMin(other)-afterMin)<25);
+      if(!nextSame && afterMin<1320){
+        const shifted=Object.assign({},reg,{
+          t:minToHHMM(afterMin-(state.shift||0)),
+          detail:reg.detail+' (Shifted around "'+conflict.title+'")',
+          wasShifted:true
+        });
+        resolved.push(shifted);
+      }
+    }
+  });
+
+  resolved.sort((a,b)=>slotMin(a)-slotMin(b));
+
+  // 3. Detect any large unscheduled gap (>= 50 mins) created when a block was moved to another time
+  //    and automatically insert a logical gap-filler activity
+  const withGaps=[];
+  for(let i=0;i<resolved.length;i++){
+    const cur=resolved[i];
+    withGaps.push(cur);
+    if(i<resolved.length-1){
+      const curEnd=slotMin(cur)+(cur.dur||45);
+      const nxtStart=slotMin(resolved[i+1]);
+      if(nxtStart-curEnd>=50 && curEnd>=360 && curEnd<=1230){
+        const gapStartRaw=curEnd-(state.shift||0);
+        const fill=pickLogicalFill(curEnd,null);
+        withGaps.push({
+          id:'autofill_'+gapStartRaw,
+          t:minToHHMM(gapStartRaw),
+          dur:nxtStart-curEnd,
+          days:[0,1,2,3,4,5,6],
+          title:fill.title,
+          detail:fill.detail+' (Logical activity auto-filled into open '+Math.round(nxtStart-curEnd)+'m window)',
+          agent:fill.agent,
+          isAutoFill:true,
+          isGapInsert:true
+        });
+      }
+    }
+  }
+  return withGaps;
+}
+
+function slotNow(){
+  const list=buildDaySchedule(new Date().getDay());
+  const n=nowMin();let idx=-1;
+  list.forEach((s,i)=>{if(slotMin(s)<=n)idx=i;});
+  return {cur:list[idx<0?0:idx]||SLOTS[0],next:list[idx+1]||null,idx:idx,before:idx<0,list:list};
+}
+
 function getBig3(k){const b=state.big3[k];return b&&b.length===3?b:[{t:'',done:false},{t:'',done:false},{t:'',done:false}];}
 function ensureBig3(k){if(!state.big3[k]||state.big3[k].length!==3)state.big3[k]=[{t:'',done:false},{t:'',done:false},{t:'',done:false}];return state.big3[k];}
 function week(){const k=wkey();return state.week[k]||{convos:0,shipped:0,flipsListed:0};}
+
+/* ---------- 3-Dot Activity Block Menu Modal (Edit Content, Day/Frequency, Move & Share) ---------- */
+function openSlotMenuModal(slotId){
+  const dayList=buildDaySchedule(selectedDayIdx);
+  const rendered=dayList.find(x=>x.id===slotId);
+  let raw=state.customSlots.find(x=>x.id===slotId);
+
+  // If user clicked 3-dots on an auto-generated gap filler, let them customize & promote it into customSlots
+  if(!raw && rendered){
+    raw={
+      id:rendered.id,
+      t:rendered.t,
+      dur:rendered.dur||45,
+      days:[0,1,2,3,4,5,6],
+      title:rendered.title,
+      detail:rendered.detail,
+      agent:rendered.agent||'anchor',
+      isAutoFill:true
+    };
+  }
+  if(!raw)return;
+
+  let draftDays=Array.isArray(raw.days)?raw.days.slice():[0,1,2,3,4,5,6];
+  const stMin=slotMin(rendered||raw);
+  const d=new Date(),ymd=d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate());
+  const enMin=stMin+(raw.dur||45);
+  const gcalDates=`${ymd}T${pad(Math.floor(stMin/60))}${pad(stMin%60)}00/${ymd}T${pad(Math.floor(enMin/60))}${pad(enMin%60)}00`;
+  const shareTitle=(rendered?rendered.title:raw.title);
+  const shareDetail=(rendered?rendered.detail:raw.detail);
+  const shareSummary=`${shareTitle} (${fmtMin(stMin)} · ${fmtFreq(draftDays,raw.specificDate)}) — ${shareDetail}`;
+  const gcalUrl=`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent('[Steady] '+shareTitle)}&details=${encodeURIComponent(shareDetail)}&dates=${gcalDates}`;
+
+  function paintSlotModal(){
+    const root=$('#modalRoot');
+    root.innerHTML=`
+      <div class="modal-backdrop">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="slModalTitle">
+          <div class="hd">
+            <div>
+              <p class="eyebrow">Activity Block Options · ${esc(fmtMin(stMin))}</p>
+              <h2 id="slModalTitle">Edit, Frequency &amp; Share</h2>
+            </div>
+            <button class="btn sm" type="button" data-act="close-modal">Close</button>
+          </div>
+
+          ${rendered&&rendered.isAutoFill?`
+            <div class="card sun">
+              <div class="hd">
+                <div>
+                  <b>Auto-Filled Logical Activity</b>
+                  <p class="hint small">${raw.origTitle?`Filling in while "${esc(raw.origTitle)}" is off on ${DAY_NAMES[selectedDayIdx]}.`:'Automatically filling an open calendar window.'}</p>
+                </div>
+                <button class="btn sm" type="button" id="swapLogicalBtn">↻ Swap Activity</button>
+              </div>
+            </div>
+          `:''}
+
+          <div class="card">
+            <span class="lab">1. Edit Activity Content &amp; Time</span>
+            <div>
+              <label class="lab" for="slTitle">Activity Title</label>
+              <input type="text" id="slTitle" value="${esc(raw.title)}">
+            </div>
+            <div class="grid-3" style="gap:10px">
+              <div>
+                <label class="lab" for="slTime">Start Time</label>
+                <input type="time" id="slTime" value="${esc(raw.t)}">
+              </div>
+              <div>
+                <label class="lab" for="slDur">Duration (mins)</label>
+                <input type="number" id="slDur" value="${esc(raw.dur||45)}" min="10" max="360" step="5">
+              </div>
+              <div>
+                <label class="lab" for="slAgent">Domain / Agent</label>
+                <select id="slAgent">
+                  ${Object.keys(AG).filter(k=>k!=='chief').map(k=>`<option value="${k}" ${raw.agent===k?'selected':''}>${esc(AG[k].name)} (${esc(clip(AG[k].role,22))})</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="lab" for="slDetail">Details &amp; Coaching Notes</label>
+              <textarea id="slDetail" rows="2">${esc(raw.detail)}</textarea>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="hd">
+              <span class="lab" style="margin:0">2. Modify Day &amp; Frequency (${esc(fmtFreq(draftDays))})</span>
+              <span class="hint small">Unchecked days auto-fill with a logical activity</span>
+            </div>
+            <div class="row">
+              <button class="btn sm" type="button" data-freq-preset="0,1,2,3,4,5,6">Every Day</button>
+              <button class="btn sm" type="button" data-freq-preset="1,2,3,4,5">Weekdays (No Weekend Trading)</button>
+              <button class="btn sm" type="button" data-freq-preset="2,4,6">Tue / Thu / Sat (DIY)</button>
+              <button class="btn sm" type="button" data-freq-preset="1,3,5">Mon / Wed / Fri</button>
+              <button class="btn sm" type="button" data-freq-preset="0,6">Weekends Only</button>
+            </div>
+            <div class="day-bar">
+              ${DAY_NAMES.map((dn,i)=>{
+                const on=draftDays.indexOf(i)>=0;
+                return `<button type="button" class="${on?'on':''}" data-toggle-day="${i}">${on?'✓ ':''}${dn}</button>`;
+              }).join('')}
+            </div>
+            ${!raw.isObligation?`
+              <div>
+                <label class="lab" for="slFallback">Off-Day Logical Substitute Activity (Optional)</label>
+                <input type="text" id="slFallback" value="${esc((raw.fallback&&raw.fallback.title)||'')}" placeholder="Leave blank for Chief’s smart time-of-day activity">
+              </div>
+            `:''}
+          </div>
+
+          <div class="card soft">
+            <span class="lab">3. Share Event</span>
+            <div class="row">
+              <button class="btn sm solid" type="button" id="slNativeShareBtn">Share / Send Invite</button>
+              <a class="btn sm" href="${gcalUrl}" target="_blank" rel="noopener">Google Calendar ↗</a>
+              <a class="btn sm" href="sms:?&body=${encodeURIComponent(shareSummary)}">Apple Messages</a>
+              <a class="btn sm" href="https://wa.me/?text=${encodeURIComponent(shareSummary)}" target="_blank" rel="noopener">WhatsApp ↗</a>
+              <a class="btn sm" href="https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent('Event: '+shareTitle)}&body=${encodeURIComponent(shareSummary)}" target="_blank" rel="noopener">Gmail ↗</a>
+              <button class="btn sm" type="button" id="slCopyShareBtn">Copy Details</button>
+            </div>
+          </div>
+
+          <div class="row" style="justify-content:space-between">
+            <button class="btn sm" type="button" id="slDeleteBtn" style="color:var(--crit)">Remove Block</button>
+            <div class="row">
+              <button class="btn" type="button" data-act="close-modal">Cancel</button>
+              <button class="btn solid" type="button" id="slSaveBtn">Save &amp; Refresh Calendar</button>
+            </div>
+          </div>
+        </div>
+      </div>`;
+
+    const swapBtn=$('#swapLogicalBtn');
+    if(swapBtn)swapBtn.onclick=()=>{
+      const curIdx=GAP_POOL.findIndex(g=>g.title===$('#slTitle').value);
+      const nextG=GAP_POOL[(curIdx+1)%GAP_POOL.length];
+      $('#slTitle').value=nextG.title;
+      $('#slDetail').value=nextG.detail;
+      $('#slAgent').value=nextG.agent;
+      toast('Swapped to: '+nextG.title);
+    };
+
+    root.querySelectorAll('[data-freq-preset]').forEach(btn=>{
+      btn.onclick=()=>{
+        raw.title=$('#slTitle').value;
+        raw.t=$('#slTime').value;
+        raw.dur=+$('#slDur').value||45;
+        raw.agent=$('#slAgent').value;
+        raw.detail=$('#slDetail').value;
+        draftDays=btn.dataset.freqPreset.split(',').map(Number);
+        paintSlotModal();
+      };
+    });
+
+    root.querySelectorAll('[data-toggle-day]').forEach(btn=>{
+      btn.onclick=()=>{
+        raw.title=$('#slTitle').value;
+        raw.t=$('#slTime').value;
+        raw.dur=+$('#slDur').value||45;
+        raw.agent=$('#slAgent').value;
+        raw.detail=$('#slDetail').value;
+        const dNum=+btn.dataset.toggleDay;
+        const idx=draftDays.indexOf(dNum);
+        if(idx>=0)draftDays.splice(idx,1);
+        else draftDays.push(dNum);
+        draftDays.sort();
+        paintSlotModal();
+      };
+    });
+
+    $('#slNativeShareBtn').onclick=()=>{
+      if(navigator.share){
+        navigator.share({title:shareTitle,text:shareSummary}).catch(()=>{});
+      } else {
+        copyText(shareSummary,'Event details copied to clipboard to share!');
+      }
+    };
+    $('#slCopyShareBtn').onclick=()=>copyText(shareSummary,'Copied event details to clipboard!');
+
+    $('#slDeleteBtn').onclick=()=>{
+      state.customSlots=state.customSlots.filter(x=>x.id!==raw.id);
+      save();
+      root.innerHTML='';
+      render();
+      toast('Block removed. Calendar refreshed to fill any open gap with a logical activity.');
+    };
+
+    $('#slSaveBtn').onclick=()=>{
+      const oldT=raw.t;
+      const newT=$('#slTime').value||raw.t;
+      const newTitle=$('#slTitle').value.trim()||raw.title;
+      const newDur=+$('#slDur').value||45;
+      const newAgent=$('#slAgent').value;
+      const newDetail=$('#slDetail').value.trim();
+      const fbEl=$('#slFallback');
+      const fbTitle=fbEl?fbEl.value.trim():'';
+
+      let target=state.customSlots.find(x=>x.id===raw.id);
+      if(!target){
+        target={id:'custom_'+rid()};
+        state.customSlots.push(target);
+      }
+      target.title=newTitle;
+      target.t=newT;
+      target.dur=newDur;
+      target.agent=newAgent;
+      target.detail=newDetail;
+      target.days=draftDays.slice();
+      target.isObligation=(newAgent==='personal')||!!raw.isObligation;
+      if(fbTitle){
+        target.fallback={title:fbTitle,detail:'Custom substitute activity when '+newTitle+' is off.',agent:'anchor'};
+      }
+
+      // If the block was moved to a new time (>= 35m difference), check if the old time slot is now empty
+      // and insert a logical gap-filler slot at oldT if no other block occupies oldT
+      let refilledMsg='';
+      if(oldT && oldT!==newT && Math.abs(mins(oldT)-mins(newT))>=30){
+        const occupied=state.customSlots.some(x=>x.id!==target.id && Math.abs(mins(x.t)-mins(oldT))<30);
+        if(!occupied){
+          const fill=pickLogicalFill(mins(oldT),target);
+          state.customSlots.push({
+            id:'refill_'+rid(),
+            t:oldT,
+            dur:45,
+            days:[0,1,2,3,4,5,6],
+            title:fill.title,
+            detail:fill.detail+' (Auto-filled after moving "'+newTitle+'" to '+fmtMin(mins(newT))+')',
+            agent:fill.agent
+          });
+          refilledMsg=' & filled '+fmtMin(mins(oldT))+' with "'+fill.title+'"';
+        }
+      }
+
+      state.customSlots.sort((a,b)=>mins(a.t)-mins(b.t));
+      save();
+      root.innerHTML='';
+      render();
+      toast('Saved "'+newTitle+'" ('+fmtFreq(target.days)+')'+refilledMsg+'!');
+    };
+  }
+
+  paintSlotModal();
+}
+
+/* ---------- Block Time for Personal Obligations Outside of App ---------- */
+function openBlockTimeModal(){
+  const root=$('#modalRoot');
+  let obDays=[selectedDayIdx];
+  function paintObModal(draft){
+    draft=draft||{title:'',t:'10:00',dur:60,detail:'External personal obligation — agent tasks paused during this window.',mode:'today'};
+    root.innerHTML=`
+      <div class="modal-backdrop">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="obModalTitle">
+          <div class="hd">
+            <div>
+              <p class="eyebrow">External Calendar Guardrail</p>
+              <h2 id="obModalTitle">Block Time for Personal Obligation</h2>
+            </div>
+            <button class="btn sm" type="button" data-act="close-modal">Close</button>
+          </div>
+          <p class="hint">Block out time for doctor appointments, kids’ school events, errands, golf tee times, or personal commitments outside the app. Steady will automatically shift overlapping blocks around your obligation.</p>
+          <div class="card sun">
+            <div>
+              <label class="lab" for="obTitle">Obligation / Appointment Name</label>
+              <input type="text" id="obTitle" value="${esc(draft.title)}" placeholder="e.g., Doctor Appointment, Son’s School Event, Errands">
+            </div>
+            <div class="grid-2 equal" style="gap:10px">
+              <div>
+                <label class="lab" for="obTime">Start Time</label>
+                <input type="time" id="obTime" value="${esc(draft.t)}">
+              </div>
+              <div>
+                <label class="lab" for="obDur">Duration (Minutes)</label>
+                <input type="number" id="obDur" value="${esc(draft.dur)}" min="15" max="480" step="15">
+              </div>
+            </div>
+            <div>
+              <label class="lab" for="obDetail">Location / Notes</label>
+              <input type="text" id="obDetail" value="${esc(draft.detail)}" placeholder="Location or reminder note…">
+            </div>
+            <div>
+              <label class="lab">Which Days?</label>
+              <div class="row" style="margin-bottom:6px">
+                <button class="btn sm" type="button" id="obTodayOnlyBtn">Selected Day (${DAY_NAMES[selectedDayIdx]})</button>
+                <button class="btn sm" type="button" id="obWeekdaysBtn">Weekdays (Mon–Fri)</button>
+                <button class="btn sm" type="button" id="obAllDaysBtn">Every Day</button>
+              </div>
+              <div class="day-bar">
+                ${DAY_NAMES.map((dn,i)=>{
+                  const on=obDays.indexOf(i)>=0;
+                  return `<button type="button" class="${on?'on':''}" data-ob-day="${i}">${on?'✓ ':''}${dn}</button>`;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+          <div class="row" style="justify-content:flex-end">
+            <button class="btn" type="button" data-act="close-modal">Cancel</button>
+            <button class="btn solid" type="button" id="obSaveBtn">Lock Personal Obligation &amp; Refresh Schedule</button>
+          </div>
+        </div>
+      </div>`;
+
+    const curDraft=()=>({title:$('#obTitle').value,t:$('#obTime').value,dur:+$('#obDur').value||60,detail:$('#obDetail').value});
+    $('#obTodayOnlyBtn').onclick=()=>{obDays=[selectedDayIdx];paintObModal(curDraft());};
+    $('#obWeekdaysBtn').onclick=()=>{obDays=[1,2,3,4,5];paintObModal(curDraft());};
+    $('#obAllDaysBtn').onclick=()=>{obDays=[0,1,2,3,4,5,6];paintObModal(curDraft());};
+    root.querySelectorAll('[data-ob-day]').forEach(btn=>{
+      btn.onclick=()=>{
+        const dNum=+btn.dataset.obDay,idx=obDays.indexOf(dNum);
+        if(idx>=0)obDays.splice(idx,1);else obDays.push(dNum);
+        obDays.sort();
+        paintObModal(curDraft());
+      };
+    });
+
+    $('#obSaveBtn').onclick=()=>{
+      const d=curDraft();
+      if(!d.title.trim()){toast('Please enter a title for your personal obligation.');return;}
+      state.customSlots.push({
+        id:'ob_'+rid(),
+        t:d.t||'10:00',
+        dur:d.dur||60,
+        days:obDays.length?obDays.slice():[selectedDayIdx],
+        title:d.title.trim(),
+        detail:d.detail.trim()||'Blocked personal obligation outside of app.',
+        agent:'personal',
+        isObligation:true
+      });
+      state.customSlots.sort((a,b)=>mins(a.t)-mins(b.t));
+      save();
+      root.innerHTML='';
+      render();
+      toast('Blocked '+fmtMin(mins(d.t))+' for "'+d.title.trim()+'" and adjusted overlapping blocks!');
+    };
+  }
+  paintObModal();
+}
 
 /* ---------- Toast & Notifications ---------- */
 let toastT=null;
@@ -949,18 +1467,20 @@ function finishFocus(done){
 function exportIcs(){
   const d=new Date(),ymd=d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate());
   let ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Steady//Chief of Staff OS//EN'];
-  SLOTS.forEach((s,i)=>{
-    const st=slotMin(s),en=i<SLOTS.length-1?slotMin(SLOTS[i+1]):st+30;
+  const list=buildDaySchedule(selectedDayIdx);
+  list.forEach((s,i)=>{
+    const st=slotMin(s),en=s.dur?(st+s.dur):(i<list.length-1?slotMin(list[i+1]):st+30);
     const sh=pad(Math.floor(st/60)),sm=pad(st%60),eh=pad(Math.floor(en/60)),em=pad(en%60);
-    ics.push('BEGIN:VEVENT','DTSTART:'+ymd+'T'+sh+sm+'00','DTEND:'+ymd+'T'+eh+em+'00','SUMMARY:['+AG[s.agent].name+'] '+s.title,'DESCRIPTION:'+s.detail.replace(/\n/g,' '),'END:VEVENT');
+    const agName=(AG[s.agent]&&AG[s.agent].name)||'Steady';
+    ics.push('BEGIN:VEVENT','DTSTART:'+ymd+'T'+sh+sm+'00','DTEND:'+ymd+'T'+eh+em+'00','SUMMARY:['+agName+'] '+s.title,'DESCRIPTION:'+s.detail.replace(/\n/g,' '),'END:VEVENT');
   });
   ics.push('END:VCALENDAR');
   const blob=new Blob([ics.join('\r\n')],{type:'text/calendar;charset=utf-8'});
   const a=document.createElement('a');
   a.href=URL.createObjectURL(blob);
-  a.download='steady-schedule-'+dkey()+'.ics';
+  a.download='steady-schedule-'+DAY_NAMES[selectedDayIdx]+'-'+dkey()+'.ics';
   a.click();
-  toast('Downloaded .ics file — opens directly in iPhone/Mac Calendar or Google Calendar.');
+  toast('Downloaded .ics file for '+DAY_NAMES[selectedDayIdx]+' — opens in iPhone/Mac or Google Calendar.');
 }
 
 /* ---------- External App Integrations & Agent Read/Write/Modify Engine ---------- */
@@ -2088,7 +2608,10 @@ function renderAuthScreen(){
 let VIEW='today';
 
 function viewToday(){
-  const k=dkey(),ck=state.checks[k]||{},doneN=SLOTS.filter(s=>ck[s.id]).length,pct=Math.round(doneN/SLOTS.length*100);
+  const k=dkey(),ck=state.checks[k]||{};
+  const todayDayIdx=new Date().getDay();
+  const dayList=buildDaySchedule(selectedDayIdx);
+  const doneN=dayList.filter(s=>ck[s.id]).length,pct=dayList.length?Math.round(doneN/dayList.length*100):0;
   const n=slotNow(),cur=n.cur,b=getBig3(k),mDone=(state.morningDone[k]||{}).done;
   const prof=state.profile||{},pTarget=prof.proteinTarget||180,wTarget=prof.waterTarget||10;
   const prot=state.protein[k]||0,wat=state.water[k]||0,soc=state.social[k]||0;
@@ -2109,7 +2632,7 @@ function viewToday(){
       </div>
       <div class="grid-3" style="gap:10px">
         <div class="card soft" style="padding:10px"><b>1. Morning Ignition</b><p class="hint small">Tap "Morning Ignition" every morning for your reaffirmation, 60s breathing, reflection &amp; #1 priority.</p></div>
-        <div class="card soft" style="padding:10px"><b>2. Link Your Apps</b><p class="hint small">Tap any integration button or visit <b>Integrations</b> to connect Google Calendar, Sheets, Docs, Gmail, iMessage &amp; WhatsApp.</p></div>
+        <div class="card soft" style="padding:10px"><b>2. 3-Dot (⋯) Block Menu</b><p class="hint small">Click <b>⋯</b> on any activity block to edit content, change days/frequency (e.g. no weekend stock trading), share events, or block personal obligations.</p></div>
         <div class="card soft" style="padding:10px"><b>3. Edit Preferences</b><p class="hint small">Visit <b>Preferences</b> anytime to update your favorite dishes, workouts, ventures, or sports.</p></div>
       </div>
     </div>`:'';
@@ -2126,11 +2649,15 @@ function viewToday(){
       </div>
     </div>`:'';
 
+  const curAgName=(AG[cur.agent]&&AG[cur.agent].name)||'Steady';
   const nowCard=`
     <section class="card accent">
       <div class="hd">
         <p class="eyebrow">${n.before?'Starts at ':'Right Now · '}${fmtMin(slotMin(cur))}</p>
-        <span class="agent-pill">${esc(AG[cur.agent].name)}</span>
+        <div class="row">
+          <span class="agent-pill">${esc(curAgName)}</span>
+          <button class="btn sm ghost-accent" type="button" data-act="slot-menu" data-id="${cur.id}" title="Edit, Frequency &amp; Share">⋯ Options</button>
+        </div>
       </div>
       <h2>${esc(cur.title)}</h2>
       <p>${esc(cur.detail)}</p>
@@ -2212,27 +2739,50 @@ function viewToday(){
   const timelineCard=`
     <section class="card">
       <div class="hd">
-        <h3>Wake-to-Bed Schedule (${doneN}/${SLOTS.length})</h3>
+        <div>
+          <h3>${DAY_NAMES[selectedDayIdx]}${selectedDayIdx===todayDayIdx?' (Today)':''} Wake-to-Bed Schedule (${doneN}/${dayList.length})</h3>
+          <p class="hint small">Tap <b>⋯</b> on any block to edit, change frequency/days, move (auto-fills gaps), or share.</p>
+        </div>
         <div class="row">
+          <button class="btn sm sun" type="button" data-act="block-time">+ Block Personal Obligation</button>
           <button class="btn sm link" data-act="shift" data-n="-15">−15m</button>
           <button class="btn sm link" data-act="shift" data-n="15">+15m</button>
-          <button class="btn sm" data-act="export-ics">Sync Calendar (.ics)</button>
+          <button class="btn sm" data-act="export-ics">Sync (.ics)</button>
         </div>
+      </div>
+      <div class="day-bar" role="tablist" aria-label="View schedule by day of week">
+        ${DAY_NAMES.map((dn,i)=>`<button type="button" class="${i===selectedDayIdx?'on':''}" data-act="select-day" data-day="${i}">${dn}${i===todayDayIdx?' •':''}</button>`).join('')}
       </div>
       <div class="bar good"><i style="width:${pct}%"></i></div>
       <ol class="tl">
-        ${SLOTS.map(s=>{
-          const isCur=!n.before&&s.id===cur.id;
-          return `<li class="${ck[s.id]?'done ':''}${isCur?'cur':''}">
-            <span class="t">${fmtMin(slotMin(s)).replace(' am','a').replace(' pm','p')}</span>
+        ${dayList.map(s=>{
+          const isCur=(selectedDayIdx===todayDayIdx)&&!n.before&&s.id===cur.id;
+          const agName=(AG[s.agent]&&AG[s.agent].name)||'Steady';
+          const freqStr=fmtFreq(s.days,s.specificDate);
+          const rowCls=[ck[s.id]?'done':'',isCur?'cur':'',s.isObligation?'ob':'',s.isAutoFill?'autofill':''].filter(Boolean).join(' ');
+          return `<li class="${rowCls}">
+            <span class="t">${fmtMin(slotMin(s)).replace(' am','a').replace(' pm','p')}${s.dur?`<br><small class="hint" style="font-size:10px">${s.dur}m</small>`:''}</span>
             <div>
-              <div class="ttl">${esc(s.title)} <span class="tag">${esc(AG[s.agent].name)}</span>${isCur?'<span class="flag">NOW</span>':''}</div>
+              <div class="ttl">
+                <span>${esc(s.title)}</span>
+                ${s.isObligation?'<span class="tag sun">Personal Obligation</span>':`<span class="tag">${esc(agName)}</span>`}
+                ${s.isAutoFill?'<span class="tag good">Auto-Filled Gap</span>':''}
+                ${freqStr!=='Daily' && !s.isAutoFill?`<span class="freq-pill">${esc(freqStr)}</span>`:''}
+                ${isCur?'<span class="flag">NOW</span>':''}
+              </div>
               <p class="det">${esc(s.detail)}</p>
             </div>
-            <label class="chk"><input type="checkbox" data-field="slot" data-id="${s.id}" ${ck[s.id]?'checked':''}></label>
+            <div class="tl-ctrl">
+              <label class="chk"><input type="checkbox" data-field="slot" data-id="${s.id}" ${ck[s.id]?'checked':''}></label>
+              <button class="dots-btn" type="button" data-act="slot-menu" data-id="${s.id}" title="Edit content, modify day/frequency, or share event" aria-label="Options for ${esc(s.title)}">⋯</button>
+            </div>
           </li>`;
         }).join('')}
       </ol>
+      <div class="hd" style="padding-top:6px">
+        <button class="btn sm" type="button" data-act="add-custom-slot">+ Add Activity Block</button>
+        <button class="btn sm link" type="button" data-act="reset-slots">Reset Default Schedule</button>
+      </div>
     </section>`;
 
   const tasksAndWins=`
@@ -2257,6 +2807,7 @@ function viewToday(){
       </div>
       <div class="row">
         <button class="btn sun" data-act="open-morning">Morning Ignition</button>
+        <button class="btn" data-act="block-time">+ Block Obligation</button>
         <button class="btn" data-act="open-wizard">Personalize</button>
         <button class="btn" data-act="export-ics">Add to Calendar</button>
       </div>
@@ -3065,6 +3616,28 @@ function act(a,el){
     case 'dismiss-guide':state.profile.showGuide=false;save();render();break;
     case 'show-guide':state.profile.showGuide=true;save();location.hash='today';render();break;
     case 'close-modal':clearInterval(breathInterval);$('#modalRoot').innerHTML='';break;
+    case 'slot-menu':openSlotMenuModal(d.id);break;
+    case 'block-time':openBlockTimeModal();break;
+    case 'select-day':selectedDayIdx=+d.day;render();break;
+    case 'add-custom-slot':{
+      const newId='slot_'+rid();
+      state.customSlots.push({
+        id:newId,t:'15:00',dur:45,days:[0,1,2,3,4,5,6],
+        title:'New Custom Activity Block',
+        detail:'Added to your schedule — customize time, days, and agent.',
+        agent:'anchor'
+      });
+      state.customSlots.sort((a,b)=>mins(a.t)-mins(b.t));
+      save();render();
+      openSlotMenuModal(newId);
+      break;
+    }
+    case 'reset-slots':{
+      state.customSlots=JSON.parse(JSON.stringify(SLOTS));
+      save();render();
+      toast('Schedule reset to default wake-to-bed template.');
+      break;
+    }
     case 'slot':{const c=state.checks[k]=state.checks[k]||{};c[d.id]=!c[d.id];save();render();break;}
     case 'focus-start':startFocus(+d.min);break;
     case 'focus-end':finishFocus(false);break;
