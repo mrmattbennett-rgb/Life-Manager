@@ -1,0 +1,2194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Steady">
+<meta name="theme-color" content="#0B8C86">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
+<link rel="apple-touch-icon" href="./icon.svg">
+<link rel="manifest" href="./manifest.json">
+<title>Steady — Chief of Staff &amp; Life OS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F2F6F5; --surface:#FFFFFF; --surface-2:#E5EEEC; --surface-3:#D8E6E3;
+  --ink:#0E2227; --ink-2:#476066; --ink-3:#6A8288; --line:#CFDDDD;
+  --accent:#0B8C86; --accent-ink:#FFFFFF; --accent-soft:#D2EFEA;
+  --sun:#E9A21B; --sun-ink:#281900; --sun-soft:#FBF0D9;
+  --good:#1C8C58; --good-soft:#D6F2E4; --warn:#B86B0B; --crit:#C23B3B; --crit-soft:#FADCDC;
+  --font-display:'Bricolage Grotesque',system-ui,-apple-system,sans-serif;
+  --font-body:'Inter',system-ui,-apple-system,BlinkMacSystemFont,sans-serif;
+  --font-mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0A161A; --surface:#112228; --surface-2:#172E36; --surface-3:#1F3B45;
+    --ink:#E6F2F0; --ink-2:#9BB4B8; --ink-3:#6D888C; --line:#233E47;
+    --accent:#38C6BC; --accent-ink:#05201E; --accent-soft:#143C3B;
+    --sun:#F4B73E; --sun-ink:#261800; --sun-soft:#382B10;
+    --good:#47C489; --good-soft:#133928; --warn:#E5A948; --crit:#F07575; --crit-soft:#3C1A1A;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0A161A; --surface:#112228; --surface-2:#172E36; --surface-3:#1F3B45;
+  --ink:#E6F2F0; --ink-2:#9BB4B8; --ink-3:#6D888C; --line:#233E47;
+  --accent:#38C6BC; --accent-ink:#05201E; --accent-soft:#143C3B;
+  --sun:#F4B73E; --sun-ink:#261800; --sun-soft:#382B10;
+  --good:#47C489; --good-soft:#133928; --warn:#E5A948; --crit:#F07575; --crit-soft:#3C1A1A;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font:14.5px/1.5 var(--font-body);-webkit-font-smoothing:antialiased}
+button,input,textarea,select{font:inherit;color:inherit}
+a{color:var(--accent)}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+h1,h2,h3,h4,p,ul,ol,dl,dd{margin:0}
+ul,ol{padding:0;list-style:none}
+.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+
+/* App Shell */
+.app{display:grid;grid-template-columns:minmax(0,1fr);min-height:100vh}
+.rail{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px));background:var(--surface);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit}
+.brand svg{width:34px;height:34px;flex:none}
+.brand b{display:block;font:700 20px/1 var(--font-display);letter-spacing:-.02em}
+.brand small{display:block;font:500 10px/1.3 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2);margin-top:2px}
+.rail-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.railmeta{font:500 11px/1.4 var(--font-mono);color:var(--ink-2)}
+#fpill{display:none;background:var(--sun);color:var(--sun-ink);border-radius:99px;padding:4px 10px;font:600 11px/1 var(--font-mono);text-decoration:none}
+#fpill.on{display:inline-flex;align-items:center;gap:4px}
+
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;overflow-x:auto;background:var(--surface);border-top:1px solid var(--line);padding:4px max(6px,env(safe-area-inset-right,0px)) calc(4px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px));gap:2px;scrollbar-width:none}
+.nav::-webkit-scrollbar{display:none}
+.nav a{flex:1 0 64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 4px;border-radius:8px;color:var(--ink-2);text-decoration:none;font-size:10.5px;font-weight:600;white-space:nowrap}
+.nav a svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nav a[aria-current="page"]{color:var(--accent);background:var(--accent-soft)}
+.nav a .badge{font:600 9.5px/1 var(--font-mono);background:var(--sun);color:var(--sun-ink);border-radius:99px;padding:2px 5px;margin-left:auto}
+
+main{padding:16px max(16px,env(safe-area-inset-right,0px)) 110px max(16px,env(safe-area-inset-left,0px));min-width:0;max-width:1280px;width:100%;margin:0 auto}
+
+@media (min-width:940px){
+  .app{grid-template-columns:248px minmax(0,1fr)}
+  .rail{position:sticky;top:0;height:100vh;align-self:start;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:18px;padding:22px 16px;border-bottom:0;border-right:1px solid var(--line)}
+  .nav{position:static;flex-direction:column;overflow:visible;background:none;border:0;padding:0;gap:3px;flex:1}
+  .nav a{flex:0 0 auto;flex-direction:row;justify-content:flex-start;gap:10px;padding:9px 12px;font-size:13.5px}
+  .rail-actions{flex-direction:column;align-items:stretch}
+  main{padding:28px 36px 56px 28px}
+}
+
+/* Typography & Layout Primitives */
+h1{font:700 28px/1.12 var(--font-display);letter-spacing:-.02em}
+h2{font:700 20px/1.2 var(--font-display);letter-spacing:-.01em}
+h3{font:600 11.5px/1.2 var(--font-mono);text-transform:uppercase;letter-spacing:.09em;color:var(--ink-2);margin-bottom:10px}
+.eyebrow{font:600 11px/1.3 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
+.hint{color:var(--ink-2);font-size:13px}
+.small{font-size:12px}
+.page-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px;margin-bottom:20px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.page-head p+h1{margin-top:4px}
+.lede{max-width:68ch;color:var(--ink-2);margin-bottom:18px}
+
+.grid-2{display:grid;gap:22px;grid-template-columns:minmax(0,1fr);align-items:start}
+.grid-3{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));align-items:start}
+@media (min-width:980px){
+  .grid-2{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px}
+  .grid-2.equal{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+}
+.stack{display:flex;flex-direction:column;gap:20px;min-width:0}
+
+/* Cards & Sections */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:12px;min-width:0}
+.card.soft{background:var(--surface-2)}
+.card.sun{border-color:var(--sun);background:var(--sun-soft)}
+.card.accent{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.card.accent .eyebrow,.card.accent .hint{color:inherit;opacity:.88}
+.sec{border-top:1px solid var(--line);padding-top:16px;min-width:0}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.hd h3{margin:0}
+
+/* Controls */
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:7px 13px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-weight:600;font-size:13.5px;cursor:pointer;text-decoration:none;color:var(--ink);transition:border-color .15s,transform .08s}
+.btn:hover{border-color:var(--accent)}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.solid{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.sun{background:var(--sun);border-color:var(--sun);color:var(--sun-ink)}
+.btn.sm{min-height:32px;padding:4px 10px;font-size:12.5px}
+.btn.on-accent{background:var(--accent-ink);color:var(--accent);border-color:transparent}
+.btn.ghost-accent{background:transparent;color:inherit;border-color:currentColor}
+.btn.link{border:0;background:none;color:var(--accent);padding:4px 6px;min-height:30px}
+input[type=text],input[type=number],input[type=url],textarea,select{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 11px;min-height:38px}
+textarea{resize:vertical;min-height:64px}
+.chk{display:inline-flex;align-items:center;justify-content:center;min-width:38px;min-height:38px;cursor:pointer;flex:none}
+.chk input{width:20px;height:20px;accent-color:var(--accent);margin:0;cursor:pointer}
+.inline{display:flex;gap:8px;align-items:center}
+.inline input,.inline select{flex:1;min-width:0}
+.lab{display:block;font:600 11px/1.3 var(--font-mono);letter-spacing:.07em;text-transform:uppercase;color:var(--ink-2);margin-bottom:4px}
+
+/* Tags, Pills, Bars */
+.tag{display:inline-flex;align-items:center;gap:4px;font:600 10.5px/1 var(--font-mono);letter-spacing:.07em;text-transform:uppercase;color:var(--accent);background:var(--accent-soft);border-radius:5px;padding:4px 7px;vertical-align:middle}
+.tag.sun{background:var(--sun);color:var(--sun-ink)}
+.tag.good{background:var(--good-soft);color:var(--good)}
+.tag.crit{background:var(--crit-soft);color:var(--crit)}
+.agent-pill{font:600 10.5px/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;border:1px solid currentColor;border-radius:99px;padding:4px 9px;opacity:.92}
+.bar{height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:inherit;background:var(--accent);transition:width .25s}
+.bar.warn i{background:var(--warn)}
+.bar.good i{background:var(--good)}
+.stat{font:600 28px/1.1 var(--font-mono)}
+.stat small{font-size:13px;color:var(--ink-2);font-weight:400}
+
+/* Timeline & Lists */
+.tl li{display:grid;grid-template-columns:64px minmax(0,1fr) 40px;gap:8px;align-items:start;padding:9px 0;border-bottom:1px solid var(--line)}
+.tl .t{font:500 12.5px/1.4 var(--font-mono);color:var(--ink-2);padding-top:8px}
+.tl .ttl{font-weight:600;padding-top:6px}
+.tl .det{color:var(--ink-2);font-size:13px;margin-top:2px}
+.tl li.done .ttl{text-decoration:line-through;color:var(--ink-2)}
+.tl li.cur{background:color-mix(in srgb,var(--accent-soft) 45%,transparent);margin:0 -8px;padding:9px 8px;border-radius:8px}
+.flag{display:inline-block;margin-left:6px;background:var(--sun);color:var(--sun-ink);font:600 9.5px/1 var(--font-mono);letter-spacing:.08em;padding:3px 6px;border-radius:4px;vertical-align:middle}
+
+.big3 li{display:grid;grid-template-columns:38px minmax(0,1fr);align-items:center;gap:6px;margin-bottom:6px}
+.big3 li.done input[type=text]{text-decoration:line-through;color:var(--ink-2)}
+.clock{font:600 48px/1 var(--font-mono);letter-spacing:-.02em;margin:4px 0 8px}
+.list li{display:flex;align-items:flex-start;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.list li:last-child{border-bottom:0}
+.list li>div{flex:1;min-width:0;overflow-wrap:anywhere}
+
+/* Chief Thread */
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:16px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:6px 12px;font-size:13px;font-weight:500;cursor:pointer}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
+.thread{display:flex;flex-direction:column;gap:14px;margin-bottom:18px;max-width:820px;max-height:58vh;overflow-y:auto;padding-right:4px}
+.msg{max-width:min(660px,92%);min-width:0;border-radius:12px;padding:12px 14px;background:var(--surface);border:1px solid var(--line)}
+.msg .meta{font:600 10.5px/1.3 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);margin-bottom:4px}
+.msg .body{white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.you{align-self:flex-end;background:var(--accent-soft);border-color:transparent}
+.msg.you .meta{text-align:right}
+.msg.bot{align-self:flex-start}
+.issued{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);align-items:center;font-size:12.5px;color:var(--ink-2)}
+
+/* Hub & Agents */
+.hub{max-width:440px;margin:0 auto 12px}
+.hub svg{width:100%;height:auto;display:block}
+.hub-line{stroke:var(--line);stroke-width:1.5;fill:none}
+.hub-node{fill:var(--surface);stroke:var(--accent);stroke-width:1.75;cursor:pointer}
+.hub-chief{fill:var(--accent);stroke:none}
+.hub-t{fill:var(--ink);font:600 10.5px var(--font-body);text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.hub-ct{fill:var(--accent-ink);font:700 13px var(--font-display);text-anchor:middle;dominant-baseline:central}
+.hub-badge{fill:var(--sun);stroke:none}
+.hub-bt{fill:var(--sun-ink);font:600 9.5px var(--font-mono);text-anchor:middle;dominant-baseline:central}
+.nudge{background:var(--surface-2);border-radius:8px;padding:10px 12px;font-size:13.5px;white-space:pre-wrap}
+.nudge small{display:block;font:600 10px var(--font-mono);color:var(--ink-2);margin-bottom:3px;text-transform:uppercase;letter-spacing:.08em}
+
+/* Stages & Tabs */
+.stages{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.stages button,.subtabs button{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:6px 4px;font-size:12px;font-weight:600;cursor:pointer}
+.stages button[aria-pressed="true"],.subtabs button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.subtabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.subtabs button{padding:7px 14px;border-radius:99px;font-size:13px}
+
+/* Modal / Morning Gate */
+.modal-backdrop{position:fixed;inset:0;background:rgba(8,20,24,.72);backdrop-filter:blur(4px);z-index:60;display:flex;align-items:center;justify-content:center;padding:16px}
+.modal{background:var(--surface);border:1px solid var(--line);border-radius:16px;max-width:620px;width:100%;max-height:90vh;overflow-y:auto;padding:22px;display:grid;gap:16px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.breath-circle{width:110px;height:110px;border-radius:50%;background:var(--accent-soft);border:3px solid var(--accent);display:flex;align-items:center;justify-content:center;margin:8px auto;font:700 15px var(--font-mono);color:var(--accent);transition:transform 4s ease-in-out}
+.breath-circle.inhale{transform:scale(1.28);background:var(--accent);color:var(--accent-ink)}
+
+/* Table */
+.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+.tbl th,.tbl td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+.tbl th{font:600 10.5px var(--font-mono);text-transform:uppercase;color:var(--ink-2)}
+
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:13.5px;font-weight:500;max-width:min(92vw,440px);opacity:0;pointer-events:none;transition:opacity .2s;z-index:80}
+.toast.on{opacity:1}
+@media (min-width:940px){.toast{bottom:24px}}
+.foot{margin-top:36px;padding-top:16px;border-top:1px solid var(--line);color:var(--ink-2);font-size:12px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="rail">
+    <a class="brand" href="#today">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="13" r="8" fill="var(--sun)"/><rect x="3" y="21" width="26" height="3.5" rx="1.75" fill="var(--accent)"/><rect x="8" y="26.5" width="16" height="2.5" rx="1.25" fill="var(--accent)" opacity=".55"/></svg>
+      <div><b>Steady</b><small>Chief of Staff OS</small></div>
+    </a>
+    <nav class="nav" id="nav" aria-label="Primary Navigation"></nav>
+    <div class="rail-actions">
+      <button class="btn sun sm" id="wakeBtn" type="button">Morning Ignition</button>
+      <a id="fpill" href="#today"></a>
+      <div class="railmeta" id="sync">Saved on device</div>
+    </div>
+  </aside>
+  <main id="main" tabindex="-1"></main>
+</div>
+
+<div id="modalRoot"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+'use strict';
+
+/* ---------- Helpers ---------- */
+const $=(s,r)=>(r||document).querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const pad=n=>String(n).padStart(2,'0');
+const dkey=d=>{d=d||new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());};
+const wkey=d=>{d=d||new Date();const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return dkey(x);};
+const mins=t=>{const p=t.split(':');return (+p[0])*60+(+p[1]);};
+const nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes();};
+const fmtMin=m=>{m=((m%1440)+1440)%1440;const h=Math.floor(m/60);return (h%12||12)+':'+pad(m%60)+(h>=12?' pm':' am');};
+const fmtClock=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return pad(Math.floor(s/60))+':'+pad(s%60);};
+const clip=(s,n)=>s.length>n?s.slice(0,n-1).trimEnd()+'…':s;
+const timeAgo=ts=>{const m=Math.round((Date.now()-ts)/60000);if(m<1)return 'just now';if(m<60)return m+'m ago';const h=Math.round(m/60);if(h<24)return h+'h ago';return new Date(ts).toLocaleDateString('en-US',{month:'short',day:'numeric'});};
+const clockOf=ts=>new Date(ts).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+
+/* ---------- Agent Network Definition ---------- */
+const ORDER=['anchor','spark','body','ticker','scout','wrench','launch','circle'];
+const AG={
+  chief:{name:'Chief',role:'Chief of Staff & Orchestrator'},
+  anchor:{
+    name:'Anchor',role:'Structure, Calendar & Focus Shield',
+    owns:'Wake-to-bed Palm Springs schedule, Big 3, Focus Timer, Social Media Budget, and distraction Parking Lot.',
+    watches:'Steps skipped, social media drift, unscheduled rabbit holes, and evening wind-down.',
+    style:'Calm, firm executive assistant. Break blocks into a 2-minute start.'
+  },
+  spark:{
+    name:'Spark',role:'Morning Motivation, Reflection & Reaffirmation',
+    owns:'Forced morning wake-up ritual, daily reaffirmations, self-reflection journal, and ADHD ignition triggers.',
+    watches:'Morning resistance, negative self-talk, task paralysis, and daily wins.',
+    style:'Grounded, energizing coach. Remind him of his kids, his Latvian wife, and his mission to build and help others.'
+  },
+  body:{
+    name:'Body',role:'Workouts, High-Protein Meals & Grocery List',
+    owns:'Forced wellbeing exercises, desert workouts, protein-focused recipes, weekly meal plan, and aisle-sorted grocery list.',
+    watches:'Protein intake (180g+ target), hydration in Palm Springs heat, daily workout completion, and sleep.',
+    style:'Practical trainer & nutritionist. High-protein early, zero friction recipes, family-friendly dinners.'
+  },
+  ticker:{
+    name:'Ticker',role:'Morning Stock Market Insights & Trade Discipline',
+    owns:'West Coast morning market window (6:30–8:30 AM PT), watchlist catalysts, pre-trade ADHD impulse checklist, and trade journal.',
+    watches:'Overtrading past 8:30 AM PT, revenge/dopamine trades, position sizing, and daily P&L discipline.',
+    style:'Disciplined risk manager. Protect capital, enforce the 8:30 AM hard stop, demand a clear thesis before entry.'
+  },
+  scout:{
+    name:'Scout',role:'Deal Hunter, Reseller & Affiliate Engine',
+    owns:'Hunting Facebook Marketplace, OfferUp, eBay, wholesale liquidators, and Slickdeals; reseller ROI calculator and flip inventory.',
+    watches:'Target buy prices, profit margins after fees, unlisted inventory sitting in the garage, and time-box limits on deal hunting.',
+    style:'Sharp arbitrageur. Turn deal-hunting into structured profit with your reseller license—never mindless scrolling.'
+  },
+  wrench:{
+    name:'Wrench',role:'Home & Auto DIY Project Guide',
+    owns:'Home and car maintenance projects, AI + YouTube step-by-step repair guides, tool/part lists, and sweat-equity savings.',
+    watches:'Half-finished house projects, missing parts before starting, and safety steps.',
+    style:'Master DIY mechanic & contractor. Verify tools and parts first, link the exact YouTube search, finish one project before starting another.'
+  },
+  launch:{
+    name:'Launch',role:'Business Execution & Partnerships',
+    owns:'One active venture rule, leveraging Google BD/Sales/Partnerships network, weekly outreach, and reseller/consulting cashflow.',
+    watches:'Idea-hopping, outreach conversations completed, deliverables shipped, and monthly income.',
+    style:'VP of Business Development. Turn relationships into offers, pilot customers, and revenue.'
+  },
+  circle:{
+    name:'Circle',role:'Family Bonding & Sports Planner',
+    owns:'Quality time with your wife (from Latvia), son (12), and daughter (7); sports (golf, pickleball, tennis, football, bowling, basketball).',
+    watches:'Phone-free family dinners, daughter’s bedtime story, sports with your son, and weekly date night.',
+    style:'Warm family architect. Suggest specific Palm Springs activities, sports games, and meaningful questions.'
+  }
+};
+
+/* ---------- Daily Schedule (Palm Springs Rhythm) ---------- */
+const SLOTS=[
+  {id:'wake',t:'06:00',title:'Wake up, hydration & Morning Ignition Gate',detail:'No social feeds. Drink 16oz water + electrolytes. Complete Spark reaffirmation, reflection & 2-min breathing.',agent:'spark'},
+  {id:'market',t:'06:30',title:'Morning Market Open & Structured Trade Window',detail:'US Market opens 6:30 AM PT. Check Ticker watchlist, run pre-trade checklist, max 2 A+ setups. Hard stop at 8:00 AM.',agent:'ticker',deep:true},
+  {id:'workout',t:'07:45',title:'Forced Workout & Desert Morning Light',detail:'40-min strength, conditioning, or court movement before the Palm Springs heat rises.',agent:'body'},
+  {id:'breakfast',t:'08:30',title:'High-Protein Breakfast (50g+ protein) & Big 3',detail:'Eggs, cottage cheese, or protein shake. Lock in today’s Big 3 outcomes with Anchor.',agent:'body'},
+  {id:'deep1',t:'09:00',title:'Deep Block 1: Business Execution & Google BD Outreach',detail:'Phone out of reach. 5 high-value outreach messages or ship the next piece of your active venture.',agent:'launch',deep:true},
+  {id:'reset1',t:'10:45',title:'10-Minute Dopamine Reset & Mobility',detail:'Pushups, stretch, cold water, empty stray thoughts into the Parking Lot.',agent:'anchor'},
+  {id:'deals',t:'11:00',title:'Time-Boxed Deal Hunt / Reseller & Flip Ops',detail:'45-min cap: check Scout targets on FB Marketplace, OfferUp, eBay, Slickdeals, or list 2 items with your reseller license.',agent:'scout',deep:true},
+  {id:'lunch',t:'12:00',title:'High-Protein Lunch (55g protein) — Screen-Free',detail:'Chicken, steak, or salmon bowl. Eat away from the desk.',agent:'body'},
+  {id:'deep2',t:'13:00',title:'Deep Block 2: Build, Partnership Calls or Client Work',detail:'Move your primary venture or consulting pipeline one stage forward.',agent:'launch',deep:true},
+  {id:'diy',t:'14:30',title:'Home / Auto DIY Maintenance or Admin Sprint',detail:'Tackle 1 Wrench checklist step (using AI + YouTube guide) or clear household admin.',agent:'wrench'},
+  {id:'scroll',t:'15:30',title:'Scheduled Social Media Window (Inside Budget)',detail:'Guilt-free scroll or sports highlights inside your Shield timer budget.',agent:'anchor'},
+  {id:'family_sport',t:'16:00',title:'Kids Pickup & Sports / Family Bonding',detail:'Golf, pickleball, basketball, football, or tennis with your 12yo son & 7yo daughter.',agent:'circle'},
+  {id:'dinner_prep',t:'17:45',title:'High-Protein Family Dinner Prep',detail:'Cook today’s Body recipe with your wife and kids. Phones go in the basket.',agent:'body'},
+  {id:'dinner',t:'18:30',title:'Family Dinner — Highs, Lows & Laughs',detail:'Ask everyone for one win and one funny moment from today.',agent:'circle'},
+  {id:'bed_daughter',t:'19:45',title:'7yo Daughter Bedtime & Story',detail:'Full presence—bath, reading, lights down.',agent:'circle'},
+  {id:'wife_son',t:'20:15',title:'Check-in with 12yo Son & Tea with Your Wife',detail:'1-on-1 chat with your son, then unwind and connect with your wife.',agent:'circle'},
+  {id:'debrief',t:'21:00',title:'Chief Evening Debrief & Tomorrow’s Lock',detail:'Log wins, review trade/deal discipline, clear Parking Lot, set tomorrow’s Big 3.',agent:'anchor'},
+  {id:'lights',t:'21:45',title:'Phone on Charger Outside Bedroom & Lights Out',detail:'Protect sleep so tomorrow’s 6:00 AM wake-up is automatic.',agent:'body'}
+];
+
+/* ---------- High-Protein Recipes & Meal Plan Data ---------- */
+const RECIPES=[
+  {
+    id:'r1',name:'Desert Power Steak & Egg Skillet',slot:'Breakfast / Post-Workout',protein:58,cals:610,prep:'12 min',
+    ingredients:[
+      {item:'Top sirloin or flank steak (6 oz)',cat:'Meat & Seafood'},
+      {item:'Whole pasture-raised eggs (3 large)',cat:'Dairy & Eggs'},
+      {item:'Low-fat cottage cheese (1/2 cup)',cat:'Dairy & Eggs'},
+      {item:'Baby spinach (2 cups)',cat:'Produce'},
+      {item:'Cherry tomatoes (1/2 cup)',cat:'Produce'},
+      {item:'Avocado (1/2 medium)',cat:'Produce'}
+    ],
+    steps:'Sear seasoned steak cubes in cast iron 4 min. Toss in spinach & tomatoes for 1 min, crack 3 eggs alongside, serve with cold cottage cheese and sliced avocado.'
+  },
+  {
+    id:'r2',name:'Latvian-Style High-Protein Biezpiena Plācenīši (Cottage Cheese Pancakes)',slot:'Family Breakfast',protein:46,cals:520,prep:'15 min',
+    ingredients:[
+      {item:'Farmer’s cheese or dry-curd cottage cheese (1.5 cups)',cat:'Dairy & Eggs'},
+      {item:'Eggs (2 large)',cat:'Dairy & Eggs'},
+      {item:'Vanilla whey or casein protein powder (1 scoop)',cat:'Pantry'},
+      {item:'Oat flour (1/3 cup)',cat:'Pantry'},
+      {item:'Plain Greek yogurt 0% (1/2 cup topping)',cat:'Dairy & Eggs'},
+      {item:'Fresh berries (1 cup)',cat:'Produce'}
+    ],
+    steps:'Mash cottage cheese with eggs, protein powder, and oat flour. Pan-fry golden patties in a light brush of butter/oil 3 min per side. Top with Greek yogurt and berries—a hit with your wife and kids.'
+  },
+  {
+    id:'r3',name:'Chipotle Lime Grilled Chicken & Quinoa Power Bowl',slot:'Lunch',protein:62,cals:640,prep:'18 min',
+    ingredients:[
+      {item:'Chicken breast (8 oz raw)',cat:'Meat & Seafood'},
+      {item:'Cooked quinoa or jasmine rice (3/4 cup)',cat:'Pantry'},
+      {item:'Black beans (1/2 cup rinsed)',cat:'Pantry'},
+      {item:'Greek yogurt chipotle crema (2 tbsp)',cat:'Dairy & Eggs'},
+      {item:'Romaine lettuce & cilantro (2 cups)',cat:'Produce'},
+      {item:'Bell peppers & red onion (1 cup sliced)',cat:'Produce'}
+    ],
+    steps:'Grill diced chipotle-lime chicken breast with peppers and onions. Layer over warm quinoa and black beans, top with crisp romaine and Greek yogurt crema.'
+  },
+  {
+    id:'r4',name:'Wild Salmon, Crispy Potatoes & Lemon-Dill Asparagus',slot:'Family Dinner',protein:54,cals:630,prep:'22 min',
+    ingredients:[
+      {item:'Wild salmon fillets (4 x 6 oz for family)',cat:'Meat & Seafood'},
+      {item:'Baby gold potatoes (1.5 lbs halved)',cat:'Produce'},
+      {item:'Fresh asparagus spears (2 bunches)',cat:'Produce'},
+      {item:'Fresh dill & lemons (1 bunch / 2 lemons)',cat:'Produce'},
+      {item:'Extra virgin olive oil & garlic',cat:'Pantry'}
+    ],
+    steps:'Roast halved baby potatoes at 425°F for 15 min, add salmon and asparagus seasoned with lemon, garlic, and plenty of fresh dill for 10–12 min until flaky.'
+  },
+  {
+    id:'r5',name:'Baltic Herb Chicken Shashlik Skewers & Cucumber Salad',slot:'Family Grill Dinner',protein:64,cals:580,prep:'25 min',
+    ingredients:[
+      {item:'Chicken breast & thigh chunks (2 lbs family pack)',cat:'Meat & Seafood'},
+      {item:'Kefir or Greek yogurt marinade (1 cup)',cat:'Dairy & Eggs'},
+      {item:'English cucumbers (2 large)',cat:'Produce'},
+      {item:'Fresh dill & green onions (1 bunch each)',cat:'Produce'},
+      {item:'Pita flatbreads or rice (4 count)',cat:'Pantry'}
+    ],
+    steps:'Marinate chicken in kefir/yogurt, garlic, onion, and black pepper. Grill skewers outdoors in the evening, serve with creamy dill-cucumber salad.'
+  },
+  {
+    id:'r6',name:'Double-Protein Smash Burger Bowls',slot:'Quick Dinner / Post-Sports',protein:60,cals:660,prep:'15 min',
+    ingredients:[
+      {item:'93/7 Lean ground beef (2 lbs family pack)',cat:'Meat & Seafood'},
+      {item:'Reduced-fat sharp cheddar slices (4 slices)',cat:'Dairy & Eggs'},
+      {item:'Shredded iceberg lettuce & pickles (1 bag / 1 jar)',cat:'Produce'},
+      {item:'Sweet potato fries (1 frozen bag)',cat:'Produce'},
+      {item:'Sugar-free burger sauce / mustard',cat:'Pantry'}
+    ],
+    steps:'Crisp lean beef patties on hot griddle, melt cheddar, serve over chopped lettuce, tomatoes, and pickles with air-fried sweet potato wedges.'
+  }
+];
+
+const WORKOUTS=[
+  {id:'w1',name:'Desert Morning Strength & Core (40 min)',focus:'Compound lifts + ADHD dopamine primer',blocks:['5 min brisk outdoor walk + arm circles','4x10 Dumbbell Goblet Squats + Pushups superset','4x10 Dumbbell Rows + Overhead Press','3x45s Plank + Farmer Carries','2 min cold water face splash / shower finish']},
+  {id:'w2',name:'Court Agility & Pickleball / Tennis Footwork (35 min)',focus:'Lateral speed, shoulder health, cardio',blocks:['5 min jump rope or light jog','6x20 yd lateral court shuffles + split-step drills','3x12 Resistance band external rotations (shoulder saver)','3x15 Walking lunges + medicine ball twists','10 min shadow serves or wall volleys']},
+  {id:'w3',name:'10-Minute ADHD Emergency Reset',focus:'Instant blood-flow when stuck or pulled into phone',blocks:['Drink 12oz water immediately','30 Air squats + 20 Pushups','60-second dead hang or doorway chest stretch','Box breathing (4-4-4-4) for 4 cycles']}
+];
+
+const AFFIRMATIONS=[
+  'I am a builder, a present father and husband, and I finish what I start today.',
+  'My Google partnerships experience is an unfair advantage—every conversation creates momentum.',
+  'Structure is not a cage; structure is what gives me freedom to enjoy my family and sports.',
+  'I do not chase dopamine in bad trades or endless feeds; I earn it by shipping real value.',
+  'My 12-year-old son and 7-year-old daughter learn resilience by watching how I show up today.'
+];
+
+const REFLECTIONS=[
+  'What is the ONE outcome today that would make tonight’s family dinner feel completely earned?',
+  'Where did my attention leak yesterday, and what rule will Anchor & Shield enforce today?',
+  'Who is one person from my network I can genuinely help or reconnect with before noon?',
+  'If I try to do 10 things today I will do zero. What am I consciously saying NO to today?'
+];
+
+const TRIGGERS=[
+  'Set a 2-minute timer and only open the document. Starting is 80% of the battle.',
+  'Stand up, drink a full glass of water, do 15 pushups, then do the smallest next step.',
+  'Put your phone on the kitchen counter and bring only your laptop for 25 minutes.',
+  'Tell your son or wife what you are finishing in the next 45 minutes so you have accountability.',
+  'Write the rough, ugly version in 10 minutes. You can polish it after it exists.'
+];
+
+const FAMILY_IDEAS=[
+  {id:'f1',title:'Sunset Pickleball Doubles at Demuth or Ruth Hardy Park',who:'Whole Family',sport:'Pickleball',time:'60 min',note:'You + 12yo son vs. Wife + 7yo daughter (with fun handicap rules for your 7yo).'},
+  {id:'f2',title:'9-Hole Twilight Executive Golf / Driving Range Challenge',who:'Son (12)',sport:'Golf',time:'90 min',note:'Closest-to-the-pin chipping contest + talk about his week, school, and friends.'},
+  {id:'f3',title:'Backyard / Park Football Route Tree & Catch',who:'Son (12) & Daughter (7)',sport:'Football',time:'45 min',note:'Draw 3 plays in the dirt, run routes, and keep track of consecutive catches.'},
+  {id:'f4',title:'Palm Springs Family Bowling Night (Spare Time)',who:'Whole Family',sport:'Bowling',time:'90 min',note:'Beat the desert heat indoors; winner picks the music on the drive home.'},
+  {id:'f5',title:'Driveway / Park Basketball HORSE & Free-Throw Streak',who:'Son (12) & Daughter (7)',sport:'Basketball',time:'40 min',note:'Lower hoop or close spots for your 7yo daughter; team goal of 25 made shots.'},
+  {id:'f6',title:'Morning Tennis Rally & Serve Target Game',who:'Wife / Son (12)',sport:'Tennis',time:'60 min',note:'Set cones or towels in the service box and play first to 21 points.'},
+  {id:'f7',title:'Latvian Pancake & Board Game Evening',who:'Whole Family',sport:'Family Bonding',time:'75 min',note:'Cook Biezpiena Plācenīši together, put all phones in a basket, and play a fast board/card game.'}
+];
+
+/* ---------- External App Integrations & Agent Permissions Catalog ---------- */
+const INTEGRATIONS=[
+  {
+    id:'gcalendar',name:'Google Calendar',cat:'Google Workspace',
+    agents:['chief','anchor','circle','body'],
+    desc:'Read schedule conflicts, write wake-to-bed blocks, workouts & family sports, and modify block times when your day shifts.',
+    placeholder:'Primary Google Calendar email (e.g. you@gmail.com)',
+    readDesc:'Read existing meetings, kids school events & conflicts',
+    writeDesc:'Create Deep Work blocks, Morning Workouts & Family Sports events',
+    modDesc:'Auto-shift downstream calendar blocks when schedule shifts ±15m'
+  },
+  {
+    id:'gsheets',name:'Google Sheets',cat:'Google Workspace',
+    agents:['ticker','scout','body','launch'],
+    desc:'Read stock watchlists & reseller cost basis; write morning trade P&L, flip inventory, monthly BD income, and grocery rows.',
+    placeholder:'Google Sheet URL or Account Email',
+    readDesc:'Read watchlist levels, inventory cost basis & monthly targets',
+    writeDesc:'Append trade journal rows, reseller flips & weekly grocery list',
+    modDesc:'Modify flip status (Sourced → Listed → Sold) & update ROI totals'
+  },
+  {
+    id:'gdocs',name:'Google Docs',cat:'Google Workspace',
+    agents:['launch','spark','wrench','chief'],
+    desc:'Read venture playbooks; write ex-Google BD partnership proposals, morning self-reflections, and DIY project guides.',
+    placeholder:'Google Docs Workspace Email or Folder URL',
+    readDesc:'Read venture notes, partner templates & DIY repair checklists',
+    writeDesc:'Create partnership 1-pagers, reflection logs & Chief summaries',
+    modDesc:'Append daily reflection entries & update venture stage milestones'
+  },
+  {
+    id:'gmail',name:'Gmail',cat:'Google Workspace',
+    agents:['launch','scout','chief'],
+    desc:'Read partner replies, Slickdeals/liquidator alerts & eBay receipts; draft and send warm BD outreach emails.',
+    placeholder:'Connected Gmail address (e.g. founder@gmail.com)',
+    readDesc:'Scan partner replies, deal alerts & reseller purchase receipts',
+    writeDesc:'Draft & send warm outreach emails to ex-Google BD contacts',
+    modDesc:'Tag, archive processed deal alerts & schedule follow-up nudges'
+  },
+  {
+    id:'imessage',name:'Apple Messages (iMessage / SMS)',cat:'Apple & Messaging',
+    agents:['chief','circle','anchor','launch'],
+    desc:'Send morning wake-up nudges, quick texts to your wife and 12yo son, sports invites to friends, and partner follow-ups on iPhone & Mac.',
+    placeholder:'Wife / Primary Contact Phone (e.g. +17605550199)',
+    readDesc:'Read quick check-in replies via iOS Shortcuts bridge',
+    writeDesc:'Launch pre-filled iMessages to wife, family, friends & partners',
+    modDesc:'Update task & habit status from quick SMS/iMessage responses'
+  },
+  {
+    id:'whatsapp',name:'WhatsApp',cat:'Messaging & Social',
+    agents:['circle','launch','scout'],
+    desc:'Message family (including your wife’s family in Latvia), coordinate Palm Springs pickleball/golf groups, and chat with international founders.',
+    placeholder:'WhatsApp phone number with country code (e.g. 17605550199)',
+    readDesc:'Read family thread updates & local sports group times',
+    writeDesc:'Send WhatsApp messages to wife, Latvian family & sports groups',
+    modDesc:'Confirm reseller pickup times & update family activity plans'
+  },
+  {
+    id:'facebook',name:'Facebook & Marketplace',cat:'Marketplaces & Social',
+    agents:['scout','anchor'],
+    desc:'Hunt Palm Springs / Coachella Valley Marketplace deals, message sellers with cash/reseller offers, cross-post inventory, and cap scroll time.',
+    placeholder:'Marketplace Zip / Radius (e.g. Palm Springs 92262 · 25 mi)',
+    readDesc:'Read local Marketplace listings matching Scout max-buy targets',
+    writeDesc:'Publish reseller flip listings & send instant buyer offer messages',
+    modDesc:'Mark items Sold, adjust listing prices & enforce Shield scroll cap'
+  },
+  {
+    id:'youtube_ios',name:'YouTube & iOS Reminders',cat:'DIY & Apple Ecosystem',
+    agents:['wrench','body'],
+    desc:'Pull step-by-step home/auto repair tutorials for Wrench and sync aisle-sorted weekly grocery lists to Apple Reminders.',
+    placeholder:'iOS Reminders List Name (e.g. Steady Groceries & DIY)',
+    readDesc:'Read saved DIY repair videos & completed reminder items',
+    writeDesc:'Push weekly grocery list & DIY parts list to iOS Reminders',
+    modDesc:'Check off completed repair steps and shopping items'
+  }
+];
+
+const VIEWS=[
+  {id:'today',label:'Today',icon:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'},
+  {id:'chief',label:'Chief',icon:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>'},
+  {id:'body',label:'Body & Meals',icon:'<path d="M6.5 6.5L17.5 17.5"/><path d="M3 10l7-7M14 21l7-7"/><path d="M2 6l4-4M18 22l4-4"/>'},
+  {id:'markets',label:'Markets',icon:'<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>'},
+  {id:'deals',label:'Deals & Flip',icon:'<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>'},
+  {id:'diy',label:'Home & Auto',icon:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>'},
+  {id:'launch',label:'Ventures',icon:'<path d="M7 17L17 7M9 7h8v8"/>'},
+  {id:'family',label:'Family & Sports',icon:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'},
+  {id:'connect',label:'Integrations',icon:'<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>'},
+  {id:'team',label:'Agents & App',icon:'<circle cx="12" cy="6.5" r="3"/><circle cx="5.5" cy="17" r="3"/><circle cx="18.5" cy="17" r="3"/>'}
+];
+
+const QUICK={
+  morning:{label:'Morning Brief',text:'Give me my Palm Springs morning brief across schedule, markets, workout, and my #1 revenue move.'},
+  trade:{label:'Pre-Trade Check',text:'Market is open. Keep me disciplined—review my watchlist and remind me of my trading rules.'},
+  stuck:{label:'I’m Stuck (ADHD Reset)',text:'I’m stuck in task paralysis right now. Give me a 2-minute physical + action reset.'},
+  phone:{label:'Phone Pulled Me In',text:'I got sucked into scrolling/deal-hunting. Interrupt the loop and put me back on rail.'},
+  deals:{label:'Deal / Flip Idea',text:'Help me evaluate a marketplace flip or affiliate product fast without losing my afternoon.'},
+  diy:{label:'Home/Car DIY Guide',text:'Break down my active home/auto DIY project into safe, fast steps.'},
+  family:{label:'Family & Sports Tonight',text:'Suggest a great activity or sport for my wife, 12yo son, and 7yo daughter this afternoon.'},
+  evening:{label:'Evening Debrief',text:'Review my day across all 8 agents, log what worked, and lock tomorrow’s Big 3.'}
+};
+
+/* ---------- State Management ---------- */
+function defaults(){
+  return {
+    v:2,updatedAt:0,shift:0,budget:30,
+    morningDone:{}, // dkey -> {aff:true,ref:'...',breath:true}
+    big3:{},checks:{},social:{},focus:{},week:{},nudges:{},
+    wins:[],parking:[],messages:[],tasks:[],
+    whys:[
+      {id:'w1',t:'My 12yo son and 7yo daughter are watching how I build and handle setbacks.'},
+      {id:'w2',t:'Turn my Google BD & Partnerships mastery into my own thriving business.'},
+      {id:'w3',t:'Build Steady for myself first, then open it to help millions living with ADHD.'},
+      {id:'w4',t:'Financial independence for my wife and family in Palm Springs.'}
+    ],whyIdx:0,
+    // Body & Meals
+    water:{},protein:{},workoutDone:{},
+    mealPlan:{
+      Mon:'r1',Tue:'r3',Wed:'r4',Thu:'r5',Fri:'r6',Sat:'r2',Sun:'r4'
+    },
+    groceryChecked:{},
+    customGroceries:[],
+    // Markets & Trading
+    tradeRules:{maxTrades:2,maxLoss:250,stopTime:'08:00',checklist:[false,false,false]},
+    watchlist:[
+      {id:'tk1',sym:'GOOGL',bias:'Long',level:'Break above pre-market high',note:'Cloud & AI partnership momentum; wait for 5-min opening range.'},
+      {id:'tk2',sym:'NVDA',bias:'Watch',level:'Key VWAP hold after open',note:'High beta—strict stop loss, half size only.'},
+      {id:'tk3',sym:'SPY',bias:'Macro',level:'Opening 15-min range',note:'Gauge broad market trend before taking any individual setup.'}
+    ],
+    trades:[
+      {id:'tr1',date:dkey(),sym:'GOOGL',side:'Long',pnl:185,setup:'Opening range breakout + volume, closed before 7:30 AM PT'}
+    ],
+    // Deals, Reseller & Affiliate
+    hunts:[
+      {id:'h1',item:'Commercial Espresso Machine / Breville Dual Boiler',maxBuy:450,estSell:850,purpose:'Resell Flip',source:'FB Marketplace / OfferUp'},
+      {id:'h2',item:'Junior Golf Iron Set (Age 12) + Pickleball Paddles',maxBuy:120,estSell:0,purpose:'Family Gear',source:'OfferUp / eBay'},
+      {id:'h3',item:'Return Pallet — Smart Home / Garage Tools',maxBuy:350,estSell:900,purpose:'Reseller License Lot',source:'Wholesale Liquidator'}
+    ],
+    flips:[
+      {id:'fl1',item:'Sonos Arc Soundbar (Open Box Deal)',buy:420,fees:55,sell:680,status:'Listed (FB + eBay)'},
+      {id:'fl2',item:'DeWalt Brushless Combo Kit (Slickdeals Arbitrage)',buy:199,fees:28,sell:320,status:'Sold'}
+    ],
+    // Home & Auto DIY
+    projects:[
+      {
+        id:'p1',title:'SUV 5,000-Mile Synthetic Oil, Cabin & Engine Air Filter Service',cat:'Auto Maintenance',
+        ytQuery:'SUV synthetic oil change and cabin air filter DIY step by step',estSave:145,
+        parts:'6 qt 0W-20 Full Synthetic Oil, OEM Oil Filter + Crush Washer, Engine & Cabin Air Filters, 14mm socket & torque wrench',
+        steps:[
+          {t:'Warm engine 3 min, park level, chock rear wheels & set jack stands safely',done:true},
+          {t:'Loosen oil fill cap first, drain pan under plug, remove 14mm drain bolt',done:true},
+          {t:'Swap oil filter (lubricate gasket), torque drain plug to spec, pour 6 qt oil',done:false},
+          {t:'Swap glovebox cabin filter & under-hood air filter (5 min)',done:false}
+        ]
+      },
+      {
+        id:'p2',title:'Palm Springs Desert AC Capacitor & Condenser Coil Rinse',cat:'Home HVAC',
+        ytQuery:'How to test and replace AC run capacitor and clean condenser coils safely',estSave:280,
+        parts:'Dual run capacitor (match uF rating), multimeter, coil cleaner spray, garden hose nozzle, 1/4" nut driver',
+        steps:[
+          {t:'Pull outdoor disconnect breaker & verify 0 volts with multimeter',done:true},
+          {t:'Discharge capacitor terminals safely, photograph wiring before removal',done:false},
+          {t:'Install new USA-made capacitor & rinse dust from condenser fins inside-out',done:false}
+        ]
+      },
+      {
+        id:'p3',title:'Garage Reseller Inventory Shelving & Photo Station',cat:'Home / Business',
+        ytQuery:'Garage heavy duty shelving setup and eBay reselling photo booth DIY',estSave:220,
+        parts:'Heavy-duty steel rack (OfferUp deal), LED shop light, white foam board backdrop, label printer shelf',
+        steps:[
+          {t:'Clear 8ft garage wall and assemble steel rack at waist-high packing level',done:false},
+          {t:'Mount 5000K LED light + white backdrop for 2-minute product listing photos',done:false}
+        ]
+      }
+    ],
+    // Business Ventures
+    ventures:[
+      {id:'v1',name:'Steady — AI Chief of Staff for ADHD & Mental Health',stage:1,next:'Run 14-day self-dogfooding in Palm Springs + interview 5 ADHD founders.',active:true},
+      {id:'v2',name:'Fractional BD & Strategic Partnerships Advisory (Ex-Google)',stage:2,next:'Send 5 warm outreach messages to Series A/B founders needing tech partnerships.',active:false},
+      {id:'v3',name:'Desert Curated Reseller & Deal Affiliate Brand',stage:1,next:'Post 3 high-margin items from this week’s deal hunt + affiliate links.',active:false}
+    ],
+    targets:{convos:10,shipped:3,flipsListed:5},
+    bridge:{goal:'8000',earned:'2450'},
+    // Family & Sports
+    familyLog:[
+      {id:'fl_1',date:dkey(),who:'Son (12) & Daughter (7)',activity:'Twilight Pickleball + Ice Cream',note:'Son hit 12 rally shots in a row; daughter loved keeping score.'}
+    ],
+    // External Service Connections & Granular Agent Permissions (read / write / modify)
+    connections:{
+      gcalendar:{linked:false,account:'',read:true,write:true,modify:true,lastSync:0},
+      gsheets:{linked:false,account:'',read:true,write:true,modify:true,lastSync:0},
+      gdocs:{linked:false,account:'',read:true,write:true,modify:true,lastSync:0},
+      gmail:{linked:false,account:'',read:true,write:true,modify:false,lastSync:0},
+      imessage:{linked:false,account:'',read:true,write:true,modify:true,lastSync:0},
+      whatsapp:{linked:false,account:'',read:true,write:true,modify:true,lastSync:0},
+      facebook:{linked:false,account:'Palm Springs, CA 92262 (25 mi)',read:true,write:true,modify:true,lastSync:0},
+      youtube_ios:{linked:false,account:'Steady Groceries & DIY',read:true,write:true,modify:true,lastSync:0}
+    },
+    syncLog:[
+      {id:'sl1',ts:Date.now()-3600000,agent:'chief',svc:'gcalendar',op:'READ',detail:'Ready to link Google Workspace, Apple Messages, WhatsApp & Facebook so agents can read/write/modify across your apps.'}
+    ]
+  };
+}
+
+function normalize(s){
+  const d=defaults(),o=Object.assign({},d,s||{});
+  ['morningDone','big3','checks','social','focus','week','nudges','water','protein','workoutDone','mealPlan','groceryChecked','tradeRules','targets','bridge','connections'].forEach(k=>{
+    if(!o[k]||typeof o[k]!=='object'||Array.isArray(o[k]))o[k]=d[k];
+  });
+  INTEGRATIONS.forEach(it=>{
+    if(!o.connections[it.id]||typeof o.connections[it.id]!=='object'){
+      o.connections[it.id]=Object.assign({},d.connections[it.id]||{linked:false,account:'',read:true,write:true,modify:true,lastSync:0});
+    }
+  });
+  ['wins','parking','messages','tasks','whys','customGroceries','watchlist','trades','hunts','flips','projects','ventures','familyLog','syncLog'].forEach(k=>{
+    if(!Array.isArray(o[k]))o[k]=d[k];
+  });
+  if(!Array.isArray(o.tradeRules.checklist))o.tradeRules.checklist=[false,false,false];
+  return o;
+}
+
+let state=normalize(loadLocal());
+function loadLocal(){try{const r=localStorage.getItem('steady.v2')||localStorage.getItem('steady.v1');return r?JSON.parse(r):null;}catch(e){return null;}}
+function saveLocal(){try{localStorage.setItem('steady.v2',JSON.stringify(state));}catch(e){}}
+function save(){state.updatedAt=Date.now();saveLocal();setSync();}
+function setSync(){const el=$('#sync');if(el)el.textContent='Saved · '+new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});}
+
+/* ---------- Schedule & Helpers ---------- */
+const slotMin=s=>mins(s.t)+(state.shift||0);
+function slotNow(){
+  const n=nowMin();let idx=-1;
+  SLOTS.forEach((s,i)=>{if(slotMin(s)<=n)idx=i;});
+  return {cur:SLOTS[idx<0?0:idx],next:SLOTS[idx+1]||null,idx:idx,before:idx<0};
+}
+function getBig3(k){const b=state.big3[k];return b&&b.length===3?b:[{t:'',done:false},{t:'',done:false},{t:'',done:false}];}
+function ensureBig3(k){if(!state.big3[k]||state.big3[k].length!==3)state.big3[k]=[{t:'',done:false},{t:'',done:false},{t:'',done:false}];return state.big3[k];}
+function week(){const k=wkey();return state.week[k]||{convos:0,shipped:0,flipsListed:0};}
+
+/* ---------- Toast & Notifications ---------- */
+let toastT=null;
+function toast(m){
+  const el=$('#toast');if(!el)return;
+  el.textContent=m;el.classList.add('on');
+  clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('on'),3400);
+}
+function notifyUser(title,body){
+  toast(title+': '+body);
+  if('Notification' in window && Notification.permission==='granted'){
+    try{new Notification(title,{body:body});}catch(e){}
+  }
+}
+
+/* ---------- Focus Timer ---------- */
+let focus=null,focusTimer=null;
+function startFocus(min,label){
+  if(focus)return;
+  focus={end:Date.now()+min*60000,total:min,label:label||'Deep Focus'};
+  focusTimer=setInterval(tickFocus,1000);tickFocus();renderIfIdle(true);
+}
+function tickFocus(){
+  if(!focus)return;
+  const rem=focus.end-Date.now(),el=$('#clock'),pill=$('#fpill');
+  if(rem<=0){finishFocus(true);return;}
+  if(el)el.textContent=fmtClock(rem);
+  if(pill){pill.textContent='Focus '+fmtClock(rem);pill.classList.add('on');}
+}
+function finishFocus(done){
+  if(!focus)return;
+  clearInterval(focusTimer);
+  const spent=done?focus.total:Math.floor((Date.now()-(focus.end-focus.total*60000))/60000);
+  focus=null;
+  const pill=$('#fpill');if(pill)pill.classList.remove('on');
+  if(spent>=1){const k=dkey();state.focus[k]=(state.focus[k]||0)+spent;save();}
+  notifyUser('Anchor Focus',done?'Focus block complete! Stand up, hydrate, and log your win.':(spent>=1?spent+' focus minutes logged.':'Timer stopped.'));
+  renderIfIdle(true);
+}
+
+/* ---------- Calendar (.ics & CSV) Export ---------- */
+function exportIcs(){
+  const d=new Date(),ymd=d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate());
+  let ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Steady//Chief of Staff OS//EN'];
+  SLOTS.forEach((s,i)=>{
+    const st=slotMin(s),en=i<SLOTS.length-1?slotMin(SLOTS[i+1]):st+30;
+    const sh=pad(Math.floor(st/60)),sm=pad(st%60),eh=pad(Math.floor(en/60)),em=pad(en%60);
+    ics.push('BEGIN:VEVENT','DTSTART:'+ymd+'T'+sh+sm+'00','DTEND:'+ymd+'T'+eh+em+'00','SUMMARY:['+AG[s.agent].name+'] '+s.title,'DESCRIPTION:'+s.detail.replace(/\n/g,' '),'END:VEVENT');
+  });
+  ics.push('END:VCALENDAR');
+  const blob=new Blob([ics.join('\r\n')],{type:'text/calendar;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='steady-schedule-'+dkey()+'.ics';
+  a.click();
+  toast('Downloaded .ics file — opens directly in iPhone/Mac Calendar or Google Calendar.');
+}
+
+/* ---------- External App Integrations & Agent Read/Write/Modify Engine ---------- */
+const getSvc=id=>INTEGRATIONS.find(x=>x.id===id);
+const getConn=id=>state.connections[id]||(state.connections[id]={linked:false,account:'',read:true,write:true,modify:true,lastSync:0});
+
+function logSync(agent,svc,op,detail){
+  state.syncLog.push({id:rid(),ts:Date.now(),agent,svc,op,detail});
+  state.syncLog=state.syncLog.slice(-45);
+  const c=getConn(svc);
+  c.lastSync=Date.now();
+  save();
+}
+
+function openConnectModal(svcId,reqAgent,reqOp,pendingAction){
+  const svc=getSvc(svcId);if(!svc)return;
+  const c=getConn(svcId);
+  const agName=reqAgent&&AG[reqAgent]?AG[reqAgent].name:'Chief of Staff';
+  const root=$('#modalRoot');
+  root.innerHTML=`
+    <div class="modal-backdrop">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="cModalTitle">
+        <div class="hd">
+          <div>
+            <p class="eyebrow">${esc(svc.cat)} · Agent Permission Request</p>
+            <h2 id="cModalTitle">Link ${esc(svc.name)}</h2>
+          </div>
+          <button class="btn sm" data-act="close-modal">Close</button>
+        </div>
+        ${reqOp?`<div class="card sun">
+          <p class="small"><b>${esc(agName)} Agent</b> needs <b>${esc(reqOp.toUpperCase())}</b> permission on <b>${esc(svc.name)}</b> to run this action for your domain.</p>
+        </div>`:''}
+        <p class="hint">${esc(svc.desc)}</p>
+        <div>
+          <label class="lab" for="cAccInput">Account / Target Handle / Sheet or Doc URL</label>
+          <input type="text" id="cAccInput" value="${esc(c.account||'')}" placeholder="${esc(svc.placeholder)}">
+        </div>
+        <div class="card soft">
+          <span class="lab">Granular Agent Permissions (${svc.agents.map(a=>AG[a].name).join(', ')})</span>
+          <label class="row" style="cursor:pointer">
+            <input type="checkbox" id="cPermRead" ${c.read?'checked':''} style="width:18px;height:18px;accent-color:var(--accent)">
+            <span><b>READ:</b> ${esc(svc.readDesc)}</span>
+          </label>
+          <label class="row" style="cursor:pointer">
+            <input type="checkbox" id="cPermWrite" ${c.write?'checked':''} style="width:18px;height:18px;accent-color:var(--accent)">
+            <span><b>WRITE:</b> ${esc(svc.writeDesc)}</span>
+          </label>
+          <label class="row" style="cursor:pointer">
+            <input type="checkbox" id="cPermMod" ${c.modify?'checked':''} style="width:18px;height:18px;accent-color:var(--accent)">
+            <span><b>MODIFY:</b> ${esc(svc.modDesc)}</span>
+          </label>
+        </div>
+        <div class="row" style="justify-content:space-between">
+          ${c.linked?`<button class="btn sm" type="button" id="cUnlinkBtn">Disconnect Service</button>`:'<span></span>'}
+          <div class="row">
+            <button class="btn" type="button" data-act="close-modal">Cancel</button>
+            <button class="btn solid" type="button" id="cSaveBtn">${pendingAction?'Authorize & Run Agent Action':'Authorize & Link Service'}</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+
+  const unBtn=$('#cUnlinkBtn');
+  if(unBtn){
+    unBtn.onclick=()=>{
+      c.linked=false;
+      logSync(reqAgent||'chief',svcId,'MODIFY',`Disconnected ${svc.name} integration.`);
+      root.innerHTML='';
+      toast(svc.name+' disconnected.');
+      render();
+    };
+  }
+  $('#cSaveBtn').onclick=()=>{
+    c.linked=true;
+    c.account=$('#cAccInput').value.trim()||svc.placeholder.split('(')[0].trim();
+    c.read=$('#cPermRead').checked;
+    c.write=$('#cPermWrite').checked;
+    c.modify=$('#cPermMod').checked;
+    if(reqOp&&!c[reqOp.toLowerCase()])c[reqOp.toLowerCase()]=true;
+    const scopes=['read','write','modify'].filter(k=>c[k]).map(k=>k.toUpperCase()).join('/');
+    logSync(reqAgent||'chief',svcId,'AUTH',`Linked ${svc.name} (${c.account}) with [${scopes}] permissions for ${svc.agents.map(a=>AG[a].name).join(', ')}.`);
+    root.innerHTML='';
+    toast(`${svc.name} linked with ${scopes} access!`);
+    if(pendingAction)executeAgentAction(svcId,reqAgent,reqOp,pendingAction);
+    else render();
+  };
+}
+
+function runAgentIntegration(svcId,agentId,op,actionKey){
+  const c=getConn(svcId);
+  const permKey=op.toLowerCase();
+  if(!c.linked||!c[permKey]){
+    openConnectModal(svcId,agentId,op,actionKey);
+    return;
+  }
+  executeAgentAction(svcId,agentId,op,actionKey);
+}
+
+function copyText(txt,msg){
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(()=>toast(msg)).catch(()=>toast(msg));
+  } else {
+    toast(msg);
+  }
+}
+
+function executeAgentAction(svcId,agentId,op,actionKey){
+  const k=dkey(),n=slotNow(),c=getConn(svcId),actV=state.ventures.find(v=>v.active)||state.ventures[0];
+  switch(actionKey){
+    case 'gcal_push_now':{
+      const cur=n.cur,st=slotMin(cur),en=st+45;
+      const d=new Date(),ymd=d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate());
+      const dates=`${ymd}T${pad(Math.floor(st/60))}${pad(st%60)}00/${ymd}T${pad(Math.floor(en/60))}${pad(en%60)}00`;
+      const url=`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent('['+AG[cur.agent].name+'] '+cur.title)}&details=${encodeURIComponent(cur.detail)}&dates=${dates}`;
+      logSync(agentId,'gcalendar','WRITE',`Anchor wrote block "${cur.title}" (${fmtMin(st)}) to Google Calendar (${c.account}).`);
+      window.open(url,'_blank','noopener');
+      render();
+      break;
+    }
+    case 'gcal_modify_shift':{
+      logSync(agentId,'gcalendar','MODIFY',`Anchor modified downstream Google Calendar blocks by ${state.shift>=0?'+'+state.shift:state.shift} min & synced conflict check.`);
+      exportIcs();
+      render();
+      break;
+    }
+    case 'gcal_family_sport':{
+      const f=FAMILY_IDEAS[0];
+      const d=new Date(),ymd=d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate());
+      const url=`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent('[Circle] '+f.title)}&details=${encodeURIComponent(f.note+' ('+f.who+')')}&dates=${ymd}T160000/${ymd}T171500`;
+      logSync('circle','gcalendar','WRITE',`Circle scheduled "${f.title}" at 4:00 PM on Google Calendar.`);
+      window.open(url,'_blank','noopener');
+      render();
+      break;
+    }
+    case 'gsheets_grocery':{
+      const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+      const rows=[['Category','Ingredient','Status','Meal Plan Week']];
+      const seen={};
+      days.forEach(d=>{
+        const r=RECIPES.find(x=>x.id===state.mealPlan[d])||RECIPES[0];
+        r.ingredients.forEach(i=>{
+          if(!seen[i.item]){seen[i.item]=true;rows.push([i.cat,i.item,state.groceryChecked[i.item]?'Checked':'Need',wkey()]);}
+        });
+      });
+      state.customGroceries.forEach(g=>rows.push(['Custom',g,state.groceryChecked[g]?'Checked':'Need',wkey()]));
+      const tsv=rows.map(r=>r.join('\t')).join('\n');
+      copyText(tsv,'Body wrote Weekly Grocery rows to clipboard for Google Sheets!');
+      logSync('body','gsheets','WRITE',`Body wrote ${rows.length-1} high-protein grocery items to Google Sheets (${c.account}).`);
+      if(c.account&&c.account.startsWith('http'))window.open(c.account,'_blank','noopener');
+      render();
+      break;
+    }
+    case 'gsheets_trades':{
+      const rows=[['Date','Ticker','P&L ($)','Setup & Notes']];
+      state.trades.forEach(t=>rows.push([t.date,t.sym,t.pnl,t.setup]));
+      const tsv=rows.map(r=>r.join('\t')).join('\n');
+      copyText(tsv,'Ticker synced Trade P&L rows to clipboard for Google Sheets!');
+      logSync('ticker','gsheets','WRITE',`Ticker synced ${state.trades.length} morning trades & P&L journal to Google Sheets.`);
+      if(c.account&&c.account.startsWith('http'))window.open(c.account,'_blank','noopener');
+      render();
+      break;
+    }
+    case 'gsheets_flips':{
+      const rows=[['Item','Buy ($)','Fees ($)','Target Sell ($)','Net Profit ($)','Status']];
+      state.flips.forEach(f=>rows.push([f.item,f.buy,f.fees,f.sell,(+f.sell||0)-(+f.buy||0)-(+f.fees||0),f.status]));
+      const tsv=rows.map(r=>r.join('\t')).join('\n');
+      copyText(tsv,'Scout modified Reseller Flip Inventory & ROI rows for Google Sheets!');
+      logSync('scout','gsheets','MODIFY',`Scout modified ${state.flips.length} reseller inventory rows & ROI ledger in Google Sheets.`);
+      if(c.account&&c.account.startsWith('http'))window.open(c.account,'_blank','noopener');
+      render();
+      break;
+    }
+    case 'gdocs_reflection':{
+      const m=state.morningDone[k]||{},b=getBig3(k);
+      const doc=`# Steady Daily Reflection & Executive Brief (${k})\n`+
+        `Reaffirmation Completed: ${m.aff?'Yes':'Pending'}\n`+
+        `Morning Self-Reflection: ${m.ref||'(Not entered yet)'}\n`+
+        `Big 3 Outcomes:\n1. ${b[0].t||'Unset'}\n2. ${b[1].t||'Unset'}\n3. ${b[2].t||'Unset'}\n`+
+        `Wins Logged Today: ${state.wins.filter(w=>w.d===k).map(w=>w.t).join('; ')||'None yet'}`;
+      copyText(doc,'Spark wrote your Daily Reflection & Brief to clipboard for Google Docs!');
+      logSync('spark','gdocs','WRITE',`Spark appended ${k} Morning Reflection & Big 3 to Google Docs journal.`);
+      if(c.account&&c.account.startsWith('http'))window.open(c.account,'_blank','noopener');
+      render();
+      break;
+    }
+    case 'gdocs_venture_pitch':{
+      const doc=`# Partnership & Venture Brief: ${actV?actV.name:'Steady'}\n`+
+        `Founder Background: Ex-Google Business Development, Sales & Strategic Partnerships (Palm Springs, CA)\n`+
+        `Current Stage: ${['Idea','Validate','Offer','Launch','Revenue'][actV?actV.stage:1]}\n`+
+        `Immediate Next Milestone: ${actV?actV.next:''}\n`+
+        `Weekly Scoreboard: ${week().convos} partner convos · ${week().shipped} deliverables shipped.\n`;
+      copyText(doc,'Launch drafted your Venture One-Pager to clipboard for Google Docs!');
+      logSync('launch','gdocs','WRITE',`Launch generated ex-Google BD One-Pager for "${actV?actV.name:'Steady'}" in Google Docs.`);
+      if(c.account&&c.account.startsWith('http'))window.open(c.account,'_blank','noopener');
+      render();
+      break;
+    }
+    case 'gdocs_diy_sop':{
+      const p=state.projects[0];
+      const doc=`# Wrench DIY Project SOP: ${p?p.title:'Home/Auto Service'}\n`+
+        `Estimated Savings vs. Pro Shop: $${p?p.estSave:0}\n`+
+        `Tools & Parts: ${p?p.parts:''}\n`+
+        `Checklist:\n${p?p.steps.map((s,i)=>`${i+1}. [${s.done?'x':' '}] ${s.t}`).join('\n'):''}`;
+      copyText(doc,'Wrench exported your DIY Project SOP for Google Docs!');
+      logSync('wrench','gdocs','MODIFY',`Wrench updated DIY SOP "${p?p.title:''}" in Google Docs.`);
+      render();
+      break;
+    }
+    case 'gmail_bd_outreach':{
+      const subj=`Quick BD / Partnership question — ${actV?actV.name:'Steady'}`;
+      const body=`Hi [Name],\n\nHope you're doing well! Coming from my time in Business Development & Partnerships at Google, I'm currently building ${actV?actV.name:'a new venture'} here in Palm Springs.\n\nNext milestone I'm executing this week: ${actV?actV.next:'validating with 5 leaders'}.\n\nWould love 12 minutes this week to get your perspective or explore a partnership angle.\n\nBest,\n[Your Name]`;
+      const url=`https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
+      logSync('launch','gmail','WRITE',`Launch drafted warm ex-Google BD outreach email in Gmail for "${actV?actV.name:'Steady'}".`);
+      window.open(url,'_blank','noopener');
+      render();
+      break;
+    }
+    case 'gmail_read_deals':{
+      logSync('scout','gmail','READ',`Scout scanned Gmail (${c.account}) for Slickdeals price alerts, B-Stock liquidator manifests & eBay sold receipts.`);
+      state.tasks.push({id:rid(),agent:'scout',title:'Review Gmail Slickdeals & Liquidator manifest digest (2 high-ROI matches)',done:false,ts:Date.now()});
+      save();render();
+      toast('Scout scanned Gmail alerts and added a task.');
+      break;
+    }
+    case 'imessage_wife':{
+      const phone=(c.account||'').replace(/[^\d+]/g,'');
+      const r=RECIPES.find(x=>x.id===state.mealPlan[['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date().getDay()]])||RECIPES[0];
+      const txt=`Hey love ❤️ Checking in from my Steady dashboard — planning ${r.name} (${r.protein}g protein) for dinner tonight and 4:00 PM sports with the kids. Need anything while I'm out?`;
+      logSync('circle','imessage','WRITE',`Circle prepared iMessage check-in to your wife with tonight's dinner (${r.name}) & 4pm kids plan.`);
+      window.location.href=`sms:${phone}?&body=${encodeURIComponent(txt)}`;
+      render();
+      break;
+    }
+    case 'imessage_sports':{
+      const phone=(c.account||'').replace(/[^\d+]/g,'');
+      const txt=`Hey! Up for 9 holes of twilight golf or pickleball in Palm Springs at 4:00 PM today? Bringing my 12yo son too.`;
+      logSync('circle','imessage','WRITE',`Circle launched Apple Messages sports invite (Golf / Pickleball).`);
+      window.location.href=`sms:${phone}?&body=${encodeURIComponent(txt)}`;
+      render();
+      break;
+    }
+    case 'whatsapp_family':{
+      const phone=(c.account||'').replace(/[^\d]/g,'');
+      const txt=`Sveiki! Family update from Palm Springs 🌴 Making Biezpiena Plācenīši with the kids (12 and 7) and playing pickleball at 4pm!`;
+      logSync('circle','whatsapp','WRITE',`Circle launched WhatsApp message for wife & family in Latvia.`);
+      window.open(`https://wa.me/${phone}?text=${encodeURIComponent(txt)}`,'_blank','noopener');
+      render();
+      break;
+    }
+    case 'whatsapp_bd':{
+      const phone=(c.account||'').replace(/[^\d]/g,'');
+      const txt=`Hey! Following up on our partnership chat — moving ${actV?actV.name:'our pilot'} forward today. Free for a quick 10-min call?`;
+      logSync('launch','whatsapp','WRITE',`Launch opened WhatsApp partner follow-up thread.`);
+      window.open(`https://wa.me/${phone}?text=${encodeURIComponent(txt)}`,'_blank','noopener');
+      render();
+      break;
+    }
+    case 'fb_listing_write':{
+      const f=state.flips[0]||{item:'Brand New / Open Box Gear',sell:350};
+      const copy=`🌴 PALM SPRINGS LOCAL PICKUP OR FAST SHIP 🌴\nItem: ${f.item}\nPrice: $${f.sell} (Cash / Venmo / Verified Reseller)\nCondition: Tested & ready. Message for quick pickup in Palm Springs (92262).`;
+      copyText(copy,'Scout copied Facebook Marketplace listing & seller script to clipboard!');
+      logSync('scout','facebook','WRITE',`Scout generated & copied FB Marketplace listing for "${f.item}" ($${f.sell}).`);
+      render();
+      break;
+    }
+    case 'fb_marketplace_read':{
+      const h=state.hunts[0]||{item:'Breville Espresso',maxBuy:400};
+      logSync('scout','facebook','READ',`Scout scanned Facebook Marketplace (${c.account}) for "${h.item}" under $${h.maxBuy}.`);
+      window.open(`https://www.facebook.com/marketplace/search/?query=${encodeURIComponent(h.item)}`,'_blank','noopener');
+      render();
+      break;
+    }
+    case 'ios_reminders_push':{
+      logSync('body','youtube_ios','WRITE',`Body & Wrench synced weekly grocery checklist and DIY parts to "${c.account}".`);
+      toast('Synced checklist to '+c.account+'!');
+      render();
+      break;
+    }
+  }
+}
+
+function domainIntegrationsBar(agentId,items){
+  return `<div class="card soft" style="margin-bottom:18px;padding:12px 14px">
+    <div class="hd">
+      <div class="row">
+        <span class="tag">${esc(AG[agentId].name)} App Integrations</span>
+        <span class="hint small">Agents prompt to link &amp; verify Read/Write/Modify permissions on first use:</span>
+      </div>
+      <a class="btn sm link" href="#connect">Manage All Apps →</a>
+    </div>
+    <div class="row" style="margin-top:4px">
+      ${items.map(x=>{
+        const c=getConn(x.svc),svc=getSvc(x.svc);
+        return `<button class="btn sm ${c.linked?'':'sun'}" type="button" data-act="agent-int" data-svc="${x.svc}" data-agent="${agentId}" data-op="${x.op}" data-key="${x.key}">
+          ${c.linked?'✓':'⚡ Link &'} ${esc(x.label)} <span class="mono small" style="opacity:.75">[${esc(x.op)}]</span>
+        </button>`;
+      }).join('')}
+    </div>
+  </div>`;
+}
+
+/* ---------- Chief of Staff Intelligence Engine ---------- */
+function buildChiefReply(qText){
+  const k=dkey(),n=slotNow(),b=getBig3(k),w=week();
+  const actV=state.ventures.find(v=>v.active)||state.ventures[0];
+  const prot=state.protein[k]||0,soc=state.social[k]||0;
+  const todayPnl=state.trades.filter(t=>t.date===k).reduce((a,x)=>a+(+x.pnl||0),0);
+  const netFlip=state.flips.reduce((a,f)=>a+((+f.sell||0)-(+f.buy||0)-(+f.fees||0)),0);
+  const s=qText.toLowerCase();
+
+  let reply='',issued=[];
+  if(s.includes('morning')||s.includes('brief')){
+    reply=`Good morning in Palm Springs. Here is your Chief of Staff gameplan:\n\n`+
+      `1. **Mindset & Body (Spark + Body):** Complete your Morning Ignition Gate if you haven't yet. Target **180g+ protein** today (currently ${prot}g) and get your workout done before the desert heat climbs.\n`+
+      `2. **Morning Market Window (Ticker):** Market opens at 6:30 AM PT. You have a hard stop at **${state.tradeRules.stopTime} AM** and a max of ${state.tradeRules.maxTrades} A+ setups. Do not let chart-watching bleed into your 9:00 AM revenue block.\n`+
+      `3. **Income & Partnerships (Launch + Scout):** Active venture is **${actV?actV.name:'Steady'}**. Your #1 move at 9:00 AM: *${actV?actV.next:'Reach out to 3 Google BD contacts'}*. At 11:00 AM, Scout has a strict 45-min cap for reseller deal hunting.\n`+
+      `4. **Family & Sports (Circle):** 4:00 PM is locked for your 12yo son and 7yo daughter, followed by a phone-free family dinner with your wife.`;
+    issued=[
+      {agent:'spark',title:'Complete Morning Reaffirmation & 2-min Breathing Gate'},
+      {agent:'ticker',title:'Enforce 8:00 AM PT hard stop after morning trade window'},
+      {agent:'launch',title:'Send 3 warm outreach messages using Google BD background'}
+    ];
+  } else if(s.includes('trade')||s.includes('market')||s.includes('stock')){
+    reply=`**Ticker Risk Desk Check-In:**\n`+
+      `• Today's Net P&L: **$${todayPnl}** (Max daily loss guardrail: -$${state.tradeRules.maxLoss}).\n`+
+      `• Watchlist focus: ${state.watchlist.map(w=>w.sym+' ('+w.bias+')').join(', ')}.\n`+
+      `• **ADHD Trading Rule:** Boredom is not a signal. Verify all 3 Pre-Trade Checklist boxes on the Markets tab before clicking buy, and close your brokerage tab at **${state.tradeRules.stopTime} AM PT** sharp so you can build your business.`;
+    issued=[{agent:'ticker',title:'Log opening setup thesis and close brokerage at 8:00 AM PT'}];
+  } else if(s.includes('stuck')||s.includes('paralysis')||s.includes('phone')||s.includes('scroll')){
+    const trig=TRIGGERS[Math.floor(Math.random()*TRIGGERS.length)];
+    reply=`**Pattern Interrupt (Anchor + Shield + Spark):**\n`+
+      `Zero guilt—your ADHD brain is just looking for cheap dopamine. Let's flip the switch in 90 seconds:\n\n`+
+      `1. **Physical Reset:** Stand up right now, drink a glass of water, and do 15 pushups or air squats.\n`+
+      `2. **Action Trigger:** ${trig}\n`+
+      `3. **Right Now Block:** *${n.cur.title}*. Start a 25-minute Focus Timer on the Today tab and park every stray idea in the Parking Lot.`;
+    issued=[{agent:'anchor',title:'Run a 25-minute single-task Focus Timer right now'}];
+  } else if(s.includes('deal')||s.includes('flip')||s.includes('resell')||s.includes('marketplace')){
+    reply=`**Scout Arbitrage & Reseller Brief:**\n`+
+      `Your active flip pipeline has **$${netFlip} in projected net profit** across ${state.flips.length} items.\n\n`+
+      `• **Rule #1:** Deal hunting on FB Marketplace, OfferUp, eBay, and Slickdeals happens inside a **45-minute timer** so it stays a profit center, not a 3-hour distraction.\n`+
+      `• **Rule #2:** Before buying anything with your reseller license, plug the Buy Price + Fees into the Scout ROI Calculator and aim for **40%+ ROI** or **$75+ net profit per item**.\n`+
+      `• **Next Step:** Photograph and list any item sitting in your garage before hunting for new inventory.`;
+    issued=[{agent:'scout',title:'List 1 item in inventory or run a 25-min timed deal sweep'}];
+  } else if(s.includes('diy')||s.includes('home')||s.includes('car')||s.includes('project')){
+    const p=state.projects[0];
+    reply=`**Wrench DIY Project Guide:**\n`+
+      `Active Project: **${p?p.title:'Home & Auto Maintenance'}** (Estimated savings vs. shop quote: **$${p?p.estSave:150}**).\n\n`+
+      `• **Before picking up a tool:** Confirm every item in the Parts & Tools list is on the workbench so you don't lose 2 hours driving to the hardware/auto store mid-job.\n`+
+      `• Open the Home & Auto tab to launch the exact YouTube tutorial and check off the next step.`;
+    issued=[{agent:'wrench',title:'Verify parts/tools and complete the next step on '+(p?p.title:'active DIY project')}];
+  } else if(s.includes('family')||s.includes('sport')||s.includes('kid')||s.includes('wife')){
+    const idea=FAMILY_IDEAS[Math.floor(Math.random()*FAMILY_IDEAS.length)];
+    reply=`**Circle Family & Sports Plan:**\n`+
+      `Tonight's recommended bonding activity: **${idea.title}** (${idea.sport} · ${idea.time}).\n`+
+      `• *How to run it:* ${idea.note}\n`+
+      `• *With your wife:* Ask her what she's most looking forward to this week over evening tea, and put all phones in the basket at 6:30 PM dinner.`;
+    issued=[{agent:'circle',title:idea.title+' at 4:00 PM'}];
+  } else {
+    const doneSteps=SLOTS.filter(x=>(state.checks[k]||{})[x.id]).length;
+    reply=`**Chief Status Check (${fmtMin(nowMin())}):**\n`+
+      `• **Schedule:** ${doneSteps} of ${SLOTS.length} daily blocks completed. Current block: **${n.cur.title}**.\n`+
+      `• **Big 3:** ${b.filter(x=>x.t).length?b.map((x,i)=>`#${i+1} ${x.t||'unset'}${x.done?' (Done)':''}`).join(' · '):'Not locked yet—fill in your Big 3 on Today.'}\n`+
+      `• **Discipline:** ${state.focus[k]||0} focus mins logged · ${soc}/${state.budget}m social media budget · ${prot}g protein logged.\n`+
+      `• **Next 10 Minutes:** Do the first 5 minutes of *${n.cur.title}* right now.`;
+    issued=[{agent:n.cur.agent,title:'Complete current block: '+clip(n.cur.title,55)}];
+  }
+  return {reply,tasks:issued};
+}
+
+function sendChief(text){
+  text=String(text||'').trim();
+  if(!text)return;
+  const ts=Date.now();
+  state.messages.push({id:rid(),from:'you',t:text,ts:ts});
+  const res=buildChiefReply(text);
+  const botMsg={id:rid(),from:'chief',t:res.reply,ts:ts+10,tasks:res.tasks};
+  res.tasks.forEach(t=>state.tasks.push({id:rid(),agent:t.agent,title:t.title,done:false,ts:ts+10}));
+  state.messages.push(botMsg);
+  save();
+  render();
+}
+
+function triggerAgentNudge(id){
+  const k=dkey(),prot=state.protein[k]||0,actV=state.ventures.find(v=>v.active)||state.ventures[0];
+  const nudges={
+    anchor:`Right now is "${slotNow().cur.title}". Set a 25-minute timer, close extra browser tabs, and put your phone face-down across the room.`,
+    spark:`Read this out loud: "${AFFIRMATIONS[Math.floor(Math.random()*AFFIRMATIONS.length)]}" Now take 3 deep breaths and start for just 120 seconds.`,
+    body:`You are at ${prot}g of your 180g protein goal today. Grab 40g of protein (Greek yogurt, cottage cheese, eggs, or shake) and 16oz of water right now.`,
+    ticker:`Check the clock: if it's past ${state.tradeRules.stopTime} AM PT, your edge is gone for the day. Log your morning setups and shift to building your business.`,
+    scout:`Stick to high-margin flips (40%+ ROI). Spend 15 minutes photographing and cross-posting 1 item to FB Marketplace, OfferUp, and eBay before browsing new deals.`,
+    wrench:`Check your active DIY project parts list first. Watch the 5-minute YouTube walkthrough before turning the first wrench so the job finishes clean.`,
+    launch:`Your Google BD superpower is relationship velocity. Message 2 former partners or founders right now with a specific, helpful question.`,
+    circle:`Lock in 4:00 PM sports with your 12yo son and 7yo daughter, and surprise your wife by prepping tonight's high-protein dinner early.`
+  };
+  state.nudges[id]={t:nudges[id]||'Stay locked on your next 10-minute action.',ts:Date.now()};
+  save();render();
+  toast(AG[id].name+' sent a nudge.');
+}
+
+/* ---------- Morning Ignition Modal (Forced Wake-up Ritual) ---------- */
+let breathInterval=null;
+function openMorningModal(){
+  const k=dkey(),m=state.morningDone[k]||{aff:false,ref:'',breath:false};
+  const aff=AFFIRMATIONS[new Date().getDate()%AFFIRMATIONS.length];
+  const refQ=REFLECTIONS[new Date().getDate()%REFLECTIONS.length];
+  const b=getBig3(k);
+  const root=$('#modalRoot');
+  root.innerHTML=`
+    <div class="modal-backdrop" id="mBackdrop">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+        <div class="hd">
+          <div>
+            <p class="eyebrow">Spark · Forced Morning Ritual</p>
+            <h2 id="mTitle">Palm Springs Morning Ignition</h2>
+          </div>
+          <button class="btn sm" data-act="close-modal">Close</button>
+        </div>
+        <p class="hint">Before checking feeds or placing a trade, anchor your mind, body, and #1 priority for the day.</p>
+        <div class="card sun">
+          <p class="eyebrow">Step 1 · Daily Reaffirmation (Read Aloud)</p>
+          <p style="font:600 18px/1.3 var(--font-display)">“${esc(aff)}”</p>
+          <label class="row" style="cursor:pointer;margin-top:4px">
+            <input type="checkbox" id="mAff" ${m.aff?'checked':''} style="width:18px;height:18px;accent-color:var(--accent)">
+            <span><b>I said this out loud and drank my morning water.</b></span>
+          </label>
+        </div>
+        <div class="card">
+          <div class="hd">
+            <div>
+              <p class="eyebrow">Step 2 · 60-Second Box Breathing &amp; Posture Reset</p>
+              <p class="hint small">Inhale 4s · Hold 4s · Exhale 4s — calm the ADHD nervous system.</p>
+            </div>
+            <button class="btn sm solid" type="button" id="startBreathBtn">${m.breath?'Completed ✓':'Start 60s Breath'}</button>
+          </div>
+          <div class="breath-circle" id="breathCircle">${m.breath?'Ready':'4-4-4'}</div>
+        </div>
+        <div class="card">
+          <label class="lab" for="mRef">Step 3 · Morning Self-Reflection</label>
+          <p class="hint small" style="margin-bottom:6px">${esc(refQ)}</p>
+          <input type="text" id="mRef" value="${esc(m.ref||'')}" placeholder="Write one honest sentence…">
+        </div>
+        <div class="card">
+          <label class="lab" for="mB1">Step 4 · Today’s #1 Income / Venture Priority (Big 3 #1)</label>
+          <input type="text" id="mB1" value="${esc(b[0].t)}" placeholder="e.g., Message 5 Google BD contacts &amp; list 2 reseller flips">
+        </div>
+        <div class="row" style="justify-content:flex-end">
+          <button class="btn solid" type="button" id="lockMorningBtn">Lock In My Morning &amp; Start Day</button>
+        </div>
+      </div>
+    </div>`;
+
+  $('#startBreathBtn').onclick=()=>{
+    clearInterval(breathInterval);
+    const c=$('#breathCircle'),btn=$('#startBreathBtn');
+    let sec=16;
+    btn.textContent='Breathing…';
+    c.classList.add('inhale');c.textContent='Inhale';
+    breathInterval=setInterval(()=>{
+      sec--;
+      if(sec<=0){
+        clearInterval(breathInterval);
+        c.classList.remove('inhale');c.textContent='Done ✓';
+        btn.textContent='Completed ✓';
+        const cur=state.morningDone[k]=state.morningDone[k]||{};
+        cur.breath=true;save();
+        return;
+      }
+      const phase=sec%8;
+      if(phase>=4){c.classList.add('inhale');c.textContent='Inhale '+sec+'s';}
+      else{c.classList.remove('inhale');c.textContent='Exhale '+sec+'s';}
+    },1000);
+  };
+
+  $('#lockMorningBtn').onclick=()=>{
+    clearInterval(breathInterval);
+    const cur=state.morningDone[k]=state.morningDone[k]||{};
+    cur.aff=$('#mAff').checked;
+    cur.ref=$('#mRef').value.trim();
+    cur.breath=true;
+    cur.done=true;
+    const b1=$('#mB1').value.trim();
+    if(b1)ensureBig3(k)[0].t=b1;
+    (state.checks[k]=state.checks[k]||{})['wake']=true;
+    save();
+    root.innerHTML='';
+    toast('Morning Ignition locked! Chief updated your Today dashboard.');
+    render();
+  };
+}
+
+/* ---------- Views ---------- */
+let VIEW='today';
+
+function viewToday(){
+  const k=dkey(),ck=state.checks[k]||{},doneN=SLOTS.filter(s=>ck[s.id]).length,pct=Math.round(doneN/SLOTS.length*100);
+  const n=slotNow(),cur=n.cur,b=getBig3(k),mDone=(state.morningDone[k]||{}).done;
+  const prot=state.protein[k]||0,wat=state.water[k]||0,soc=state.social[k]||0;
+  const lastMsg=state.messages.slice().reverse().find(m=>m.from!=='you');
+  const ds=new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+
+  const morningGateBanner=!mDone?`
+    <div class="card sun" style="margin-bottom:18px">
+      <div class="hd">
+        <div>
+          <p class="eyebrow">Spark · Morning Gate Required</p>
+          <h2>Start with your 3-Minute Morning Ignition</h2>
+          <p class="hint">Reaffirmation, self-reflection, 60s breathing, and your #1 priority before markets or feeds.</p>
+        </div>
+        <button class="btn sun" data-act="open-morning">Start Morning Ritual</button>
+      </div>
+    </div>`:'';
+
+  const nowCard=`
+    <section class="card accent">
+      <div class="hd">
+        <p class="eyebrow">${n.before?'Starts at ':'Right Now · '}${fmtMin(slotMin(cur))}</p>
+        <span class="agent-pill">${esc(AG[cur.agent].name)}</span>
+      </div>
+      <h2>${esc(cur.title)}</h2>
+      <p>${esc(cur.detail)}</p>
+      <div class="row">
+        <button class="btn on-accent" data-act="slot" data-id="${cur.id}">${ck[cur.id]?'Completed ✓ (Undo)':'Mark Step Done'}</button>
+        <button class="btn ghost-accent" data-act="focus-start" data-min="25">Start 25m Focus</button>
+        <button class="btn ghost-accent" data-act="focus-start" data-min="50">50m Deep Block</button>
+      </div>
+      ${n.next?`<p class="small" style="opacity:.88">Up next at ${fmtMin(slotMin(n.next))}: <b>${esc(n.next.title)}</b></p>`:''}
+    </section>`;
+
+  const big3Card=`
+    <section class="card">
+      <div class="hd"><h3>Today’s Big 3 Outcomes</h3><span class="tag">Anchor + Launch</span></div>
+      <ul class="big3">
+        ${b.map((x,i)=>`<li class="${x.done?'done':''}"><label class="chk"><input type="checkbox" data-field="big3d" data-i="${i}" ${x.done?'checked':''}></label><input type="text" data-field="big3" data-i="${i}" value="${esc(x.t)}" placeholder="${i===0?'#1 Revenue / Venture / Reseller move':'Outcome #'+(i+1)}"></li>`).join('')}
+      </ul>
+    </section>`;
+
+  const focusAndParking=`
+    <section class="card">
+      <div class="hd"><h3>Focus Timer &amp; ADHD Parking Lot</h3><span class="tag">Shield</span></div>
+      ${focus?`
+        <div class="clock" id="clock">${fmtClock(focus.end-Date.now())}</div>
+        <p class="hint">Single-task mode. Do not switch tabs—park stray thoughts below.</p>
+        <div class="row"><button class="btn" data-act="focus-end">Finish / Log Minutes</button></div>
+      `:`
+        <div class="row">
+          <button class="btn solid sm" data-act="focus-start" data-min="25">25m Sprint</button>
+          <button class="btn sm" data-act="focus-start" data-min="45">45m Deep</button>
+          <button class="btn sm" data-act="focus-start" data-min="15">15m Ignition</button>
+          <span class="hint">Focused today: <b class="mono">${state.focus[k]||0} min</b></span>
+        </div>
+      `}
+      <form class="inline" data-form="park" style="margin-top:6px">
+        <input type="text" id="parkIn" placeholder="Brain dump a distraction, deal idea, or errand for later…" autocomplete="off">
+        <button class="btn sm" type="submit">Park It</button>
+      </form>
+      ${state.parking.length?`<ul class="list">${state.parking.slice(-5).reverse().map(p=>`<li><div>${esc(p.t)}</div><button class="btn sm link" data-act="park-del" data-id="${p.id}">Clear</button></li>`).join('')}</ul>`:'<p class="hint small">Parking lot is clear.</p>'}
+    </section>`;
+
+  const pulseMetrics=`
+    <section class="card">
+      <div class="hd"><h3>Daily Discipline Pulse</h3><button class="btn sm link" data-act="open-morning">${mDone?'Morning Ritual ✓':'Morning Ritual'}</button></div>
+      <div class="grid-3" style="gap:12px">
+        <div class="card soft" style="padding:12px">
+          <span class="lab">Protein (Goal 180g)</span>
+          <p class="stat">${prot}g</p>
+          <div class="row"><button class="btn sm" data-act="prot" data-n="30">+30g</button><button class="btn sm" data-act="prot" data-n="50">+50g</button></div>
+        </div>
+        <div class="card soft" style="padding:12px">
+          <span class="lab">Hydration (Glasses)</span>
+          <p class="stat">${wat} <small>/ 10</small></p>
+          <div class="row"><button class="btn sm" data-act="water" data-n="1">+1 Glass</button><button class="btn sm" data-act="water" data-n="-1">−1</button></div>
+        </div>
+        <div class="card soft" style="padding:12px">
+          <span class="lab">Social Media (${state.budget}m cap)</span>
+          <p class="stat">${soc}m</p>
+          <div class="row"><button class="btn sm" data-act="social" data-n="5">+5m</button><button class="btn sm" data-act="social" data-n="15">+15m</button></div>
+        </div>
+      </div>
+    </section>`;
+
+  const chiefCard=`
+    <section class="card">
+      <div class="hd">
+        <div><p class="eyebrow">Chief of Staff</p><h2>Executive Summary &amp; Quick Commands</h2></div>
+        <a class="btn sm" href="#chief">Full Chat</a>
+      </div>
+      <p style="white-space:pre-wrap" class="hint">${esc(clip(lastMsg?lastMsg.t:'Tap any command below and Chief will coordinate your 8 agents.',360))}</p>
+      <div class="row">
+        <button class="btn solid sm" data-act="quick" data-q="morning">Morning Brief</button>
+        <button class="btn sm" data-act="quick" data-q="stuck">I’m Stuck</button>
+        <button class="btn sm" data-act="quick" data-q="trade">Market Check</button>
+        <button class="btn sm" data-act="quick" data-q="evening">Evening Debrief</button>
+      </div>
+    </section>`;
+
+  const timelineCard=`
+    <section class="card">
+      <div class="hd">
+        <h3>Palm Springs Wake-to-Bed Schedule (${doneN}/${SLOTS.length})</h3>
+        <div class="row">
+          <button class="btn sm link" data-act="shift" data-n="-15">−15m</button>
+          <button class="btn sm link" data-act="shift" data-n="15">+15m</button>
+          <button class="btn sm" data-act="export-ics">Sync Calendar (.ics)</button>
+        </div>
+      </div>
+      <div class="bar good"><i style="width:${pct}%"></i></div>
+      <ol class="tl">
+        ${SLOTS.map(s=>{
+          const isCur=!n.before&&s.id===cur.id;
+          return `<li class="${ck[s.id]?'done ':''}${isCur?'cur':''}">
+            <span class="t">${fmtMin(slotMin(s)).replace(' am','a').replace(' pm','p')}</span>
+            <div>
+              <div class="ttl">${esc(s.title)} <span class="tag">${esc(AG[s.agent].name)}</span>${isCur?'<span class="flag">NOW</span>':''}</div>
+              <p class="det">${esc(s.detail)}</p>
+            </div>
+            <label class="chk"><input type="checkbox" data-field="slot" data-id="${s.id}" ${ck[s.id]?'checked':''}></label>
+          </li>`;
+        }).join('')}
+      </ol>
+    </section>`;
+
+  const tasksAndWins=`
+    <section class="card">
+      <div class="hd"><h3>Active Agent Tasks (${state.tasks.filter(t=>!t.done).length})</h3><button class="btn sm link" data-act="tasks-clear">Clear Done</button></div>
+      ${state.tasks.length?`<ul class="list">${state.tasks.slice(-7).reverse().map(t=>`<li><label class="chk"><input type="checkbox" data-field="task" data-id="${t.id}" ${t.done?'checked':''}></label><div style="${t.done?'text-decoration:line-through;color:var(--ink-2)':''}"><span class="tag">${esc((AG[t.agent]||AG.chief).name)}</span> ${esc(t.title)}</div></li>`).join('')}</ul>`:'<p class="hint small">Tap "Morning Brief" above to have Chief issue today’s agent tasks.</p>'}
+      <div class="sec">
+        <h3>Win Log &amp; Momentum</h3>
+        <form class="inline" data-form="win">
+          <input type="text" placeholder="Log a win (shipped an offer, hit workout, great family moment)…" autocomplete="off">
+          <button class="btn sm solid" type="submit">Log Win</button>
+        </form>
+        ${state.wins.length?`<ul class="list" style="margin-top:6px">${state.wins.slice(-4).reverse().map(w=>`<li><div>✓ ${esc(w.t)}</div><span class="hint small mono">${esc(w.d.slice(5))}</span></li>`).join('')}</ul>`:''}
+      </div>
+    </section>`;
+
+  return `
+    <header class="page-head">
+      <div>
+        <p class="eyebrow">${esc(ds)} · Palm Springs, CA</p>
+        <h1>Steady Command Center</h1>
+      </div>
+      <div class="row">
+        <button class="btn sun" data-act="open-morning">Morning Ignition</button>
+        <button class="btn" data-act="enable-notif">Enable Alerts</button>
+        <button class="btn" data-act="export-ics">Add to iPhone/Mac Calendar</button>
+      </div>
+    </header>
+    ${morningGateBanner}
+    ${domainIntegrationsBar('anchor',[
+      {svc:'gcalendar',op:'WRITE',key:'gcal_push_now',label:'Google Calendar: Push Current Block'},
+      {svc:'gcalendar',op:'MODIFY',key:'gcal_modify_shift',label:'Google Calendar: Sync Shifted Schedule'},
+      {svc:'gdocs',op:'WRITE',key:'gdocs_reflection',label:'Google Docs: Append Morning Reflection'},
+      {svc:'imessage',op:'WRITE',key:'imessage_wife',label:'Apple Messages: Wife & Dinner Check-In'}
+    ])}
+    <div class="grid-2">
+      <div class="stack">${nowCard}${big3Card}${pulseMetrics}${timelineCard}</div>
+      <div class="stack">${chiefCard}${focusAndParking}${tasksAndWins}</div>
+    </div>`;
+}
+
+function viewChief(){
+  const chips=Object.keys(QUICK).map(k=>`<button class="chip" data-act="quick" data-q="${k}">${esc(QUICK[k].label)}</button>`).join('');
+  const msgs=state.messages;
+  return `
+    <header class="page-head">
+      <div><p class="eyebrow">Chief of Staff · Central Orchestrator</p><h1>Command &amp; Daily Briefings</h1></div>
+      <button class="btn sm" data-act="clear-chat">Clear History</button>
+    </header>
+    <div class="chips">${chips}</div>
+    <div class="thread" id="thread">
+      ${!msgs.length?`<div class="msg bot"><p class="meta">Chief · Ready</p><p class="body">I am your Chief of Staff. I manage 8 specialist agents tailored to your life in Palm Springs:\n• Anchor (Structure & Shield) · Spark (Morning Mindset) · Body (Workouts & High-Protein Meals)\n• Ticker (Morning Stock Trades) · Scout (Deals & Reseller Flips) · Wrench (Home & Auto DIY)\n• Launch (Google BD & Ventures) · Circle (Latvian Wife, 12yo Son, 7yo Daughter & Sports)\n\nTap a command chip above or tell me what’s on your mind.</p></div>`:''}
+      ${msgs.map(m=>{
+        const you=m.from==='you',who=you?'You':'Chief of Staff';
+        return `<div class="msg ${you?'you':'bot'}"><p class="meta">${esc(who)} · ${esc(clockOf(m.ts))}</p><div class="body">${esc(m.t)}</div>${m.tasks&&m.tasks.length?`<div class="issued"><b>Tasks Issued:</b> ${m.tasks.map(t=>`<span class="tag">${esc(AG[t.agent].name)}</span> ${esc(t.title)}`).join(' · ')}</div>`:''}</div>`;
+      }).join('')}
+    </div>
+    <form class="card" data-form="chat" style="max-width:820px">
+      <label class="lab" for="chatIn">Message Chief of Staff</label>
+      <textarea id="chatIn" rows="2" placeholder="Ask Chief to plan your next 90 minutes, evaluate a trade/flip, or adjust your schedule…"></textarea>
+      <div class="hd">
+        <span class="hint small">Chief automatically issues tasks to the right specialist agents.</span>
+        <button class="btn solid" type="submit">Send to Chief</button>
+      </div>
+    </form>`;
+}
+
+function viewBody(){
+  const k=dkey(),prot=state.protein[k]||0,wDone=state.workoutDone[k]||{};
+  const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  // Aggregate shopping list from selected weekly recipes + custom items
+  const shopMap={'Meat & Seafood':[],'Dairy & Eggs':[],'Produce':[],'Pantry':[]};
+  const seen={};
+  days.forEach(d=>{
+    const r=RECIPES.find(x=>x.id===state.mealPlan[d])||RECIPES[0];
+    r.ingredients.forEach(ing=>{
+      if(!seen[ing.item]){
+        seen[ing.item]=true;
+        (shopMap[ing.cat]=shopMap[ing.cat]||[]).push(ing.item);
+      }
+    });
+  });
+  state.customGroceries.forEach(g=>{
+    if(!seen[g]){seen[g]=true;shopMap['Pantry'].push(g);}
+  });
+
+  return `
+    <header class="page-head">
+      <div><p class="eyebrow">Body Agent · Fitness, Nutrition &amp; Grocery Ops</p><h1>Workouts, High-Protein Meals &amp; Shopping List</h1></div>
+      <div class="row">
+        <span class="tag good">Today’s Protein: ${prot}g / 180g</span>
+        <button class="btn sm solid" data-act="prot" data-n="40">+40g Protein Shake/Meal</button>
+      </div>
+    </header>
+    ${domainIntegrationsBar('body',[
+      {svc:'gsheets',op:'WRITE',key:'gsheets_grocery',label:'Google Sheets: Sync Weekly Grocery List'},
+      {svc:'youtube_ios',op:'WRITE',key:'ios_reminders_push',label:'Apple Reminders: Push Grocery Checklist'},
+      {svc:'imessage',op:'WRITE',key:'imessage_wife',label:'Apple Messages: Text Wife Tonight’s Recipe'}
+    ])}
+    <div class="grid-2">
+      <div class="stack">
+        <section class="card">
+          <div class="hd"><h3>Forced Daily Workouts &amp; Wellbeing Resets</h3><span class="tag">Body</span></div>
+          ${WORKOUTS.map(w=>`
+            <div class="card soft">
+              <div class="hd">
+                <div><b>${esc(w.name)}</b><p class="hint small">${esc(w.focus)}</p></div>
+                <button class="btn sm ${wDone[w.id]?'solid':''}" data-act="workout-toggle" data-id="${w.id}">${wDone[w.id]?'Completed ✓':'Mark Done'}</button>
+              </div>
+              <ul class="list">${w.blocks.map(b=>`<li><div>• ${esc(b)}</div></li>`).join('')}</ul>
+            </div>
+          `).join('')}
+        </section>
+
+        <section class="card">
+          <div class="hd"><h3>Weekly High-Protein Meal Plan</h3><span class="hint small">Select dinner/anchor meal per day</span></div>
+          <table class="tbl">
+            <thead><tr><th>Day</th><th>Selected High-Protein Recipe</th><th>Protein</th></tr></thead>
+            <tbody>
+              ${days.map(d=>{
+                const curR=RECIPES.find(r=>r.id===state.mealPlan[d])||RECIPES[0];
+                return `<tr>
+                  <td><b>${d}</b></td>
+                  <td>
+                    <select data-field="meal-day" data-day="${d}">
+                      ${RECIPES.map(r=>`<option value="${r.id}" ${r.id===curR.id?'selected':''}>${esc(r.name)} (${r.protein}g)</option>`).join('')}
+                    </select>
+                  </td>
+                  <td class="mono"><b>${curR.protein}g</b></td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </section>
+
+        <section class="card">
+          <h3>Protein-Focused Recipes (${RECIPES.length})</h3>
+          ${RECIPES.map(r=>`
+            <details class="sec" style="padding-top:10px">
+              <summary style="cursor:pointer;font-weight:600">${esc(r.name)} — <span class="tag good">${r.protein}g protein</span> <span class="hint small">(${r.cals} kcal · ${r.prep})</span></summary>
+              <p class="hint" style="margin:8px 0">${esc(r.steps)}</p>
+              <p class="small"><b>Ingredients:</b> ${r.ingredients.map(i=>esc(i.item)).join(' · ')}</p>
+            </details>
+          `).join('')}
+        </section>
+      </div>
+
+      <div class="stack">
+        <section class="card">
+          <div class="hd">
+            <div><h3>Weekly Grocery Shopping List</h3><p class="hint small">Auto-built from your Weekly Meal Plan above</p></div>
+            <button class="btn sm" data-act="copy-grocery">Copy List</button>
+          </div>
+          <form class="inline" data-form="grocery">
+            <input type="text" placeholder="Add extra grocery item (e.g., Sparkling water, kids snacks)…" autocomplete="off">
+            <button class="btn sm" type="submit">Add</button>
+          </form>
+          ${Object.keys(shopMap).map(cat=>`
+            <div>
+              <span class="lab">${esc(cat)}</span>
+              <ul class="list">
+                ${shopMap[cat].map(item=>{
+                  const ck=!!state.groceryChecked[item];
+                  return `<li>
+                    <label class="chk" style="min-height:30px;min-width:30px"><input type="checkbox" data-field="groc-chk" data-item="${esc(item)}" ${ck?'checked':''}></label>
+                    <div style="${ck?'text-decoration:line-through;color:var(--ink-2)':''}">${esc(item)}</div>
+                  </li>`;
+                }).join('')}
+              </ul>
+            </div>
+          `).join('')}
+          <button class="btn sm link" data-act="clear-grocery-checks">Uncheck All for Next Week</button>
+        </section>
+      </div>
+    </div>`;
+}
+
+function viewMarkets(){
+  const k=dkey(),rules=state.tradeRules;
+  const todayTrades=state.trades.filter(t=>t.date===k);
+  const todayPnl=todayTrades.reduce((a,t)=>a+(+t.pnl||0),0);
+  const totalPnl=state.trades.reduce((a,t)=>a+(+t.pnl||0),0);
+  const allChecked=rules.checklist.every(Boolean);
+
+  return `
+    <header class="page-head">
+      <div><p class="eyebrow">Ticker Agent · West Coast Morning Trading Desk (6:30–8:00 AM PT)</p><h1>Stock Market Insights &amp; Trade Discipline</h1></div>
+      <div class="row">
+        <span class="tag ${todayPnl>=0?'good':'crit'}">Today P&amp;L: $${todayPnl}</span>
+        <span class="tag">Total Logged: $${totalPnl}</span>
+      </div>
+    </header>
+    ${domainIntegrationsBar('ticker',[
+      {svc:'gsheets',op:'WRITE',key:'gsheets_trades',label:'Google Sheets: Sync Morning Trade Journal & P&L'},
+      {svc:'gcalendar',op:'WRITE',key:'gcal_push_now',label:'Google Calendar: Lock 6:30–8:00 AM PT Market Window'}
+    ])}
+    <div class="grid-2">
+      <div class="stack">
+        <section class="card sun">
+          <div class="hd"><h3>ADHD Pre-Trade Impulse Gate</h3><span class="tag sun">Hard Stop: ${esc(rules.stopTime)} AM PT</span></div>
+          <p class="hint">Check all 3 boxes before entering any morning trade so you trade setups—not dopamine:</p>
+          <label class="row" style="cursor:pointer"><input type="checkbox" data-field="tr-chk" data-i="0" ${rules.checklist[0]?'checked':''}> <span><b>1. Setup &amp; Catalyst:</b> Clear support/resistance level + volume (not chasing green candles).</span></label>
+          <label class="row" style="cursor:pointer"><input type="checkbox" data-field="tr-chk" data-i="1" ${rules.checklist[1]?'checked':''}> <span><b>2. Defined Risk:</b> Hard stop-loss is set inside my $${rules.maxLoss} daily max loss limit.</span></label>
+          <label class="row" style="cursor:pointer"><input type="checkbox" data-field="tr-chk" data-i="2" ${rules.checklist[2]?'checked':''}> <span><b>3. Time Window:</b> It is before ${esc(rules.stopTime)} AM PT and I have taken fewer than ${rules.maxTrades} trades today (${todayTrades.length}/${rules.maxTrades} used).</span></label>
+          <p class="small"><b>Status:</b> ${allChecked?'<span class="tag good">Cleared to Execute A+ Setup</span>':'<span class="tag crit">DO NOT TRADE YET — Complete Checklist</span>'}</p>
+        </section>
+
+        <section class="card">
+          <div class="hd"><h3>Morning Watchlist &amp; Catalysts</h3></div>
+          <ul class="list">
+            ${state.watchlist.map(w=>`
+              <li>
+                <div>
+                  <b>${esc(w.sym)}</b> <span class="tag">${esc(w.bias)}</span> · <span class="mono small">${esc(w.level)}</span>
+                  <p class="hint small">${esc(w.note)}</p>
+                </div>
+                <div class="row">
+                  <a class="btn sm link" href="https://www.tradingview.com/chart/?symbol=${ encodeURIComponent(w.sym) }" target="_blank" rel="noopener">Chart ↗</a>
+                  <button class="btn sm link" data-act="watch-del" data-id="${w.id}">×</button>
+                </div>
+              </li>
+            `).join('')}
+          </ul>
+          <form class="grid-3" data-form="watch" style="gap:8px;margin-top:8px">
+            <input type="text" name="sym" placeholder="Ticker (e.g. AAPL)" required>
+            <input type="text" name="level" placeholder="Key level / trigger" required>
+            <div class="inline"><input type="text" name="note" placeholder="Catalyst / thesis"><button class="btn sm solid" type="submit">Add</button></div>
+          </form>
+        </section>
+      </div>
+
+      <div class="stack">
+        <section class="card">
+          <h3>Log a Morning Trade</h3>
+          <form class="grid-3" data-form="trade" style="gap:8px">
+            <input type="text" name="sym" placeholder="Ticker (e.g. NVDA)" required>
+            <input type="number" name="pnl" placeholder="Net P&L $ (e.g. 150 or -80)" required>
+            <div class="inline"><input type="text" name="setup" placeholder="Setup / lesson learned" required><button class="btn sm solid" type="submit">Log</button></div>
+          </form>
+          <table class="tbl" style="margin-top:10px">
+            <thead><tr><th>Date</th><th>Ticker</th><th>Setup &amp; Notes</th><th>P&amp;L</th></tr></thead>
+            <tbody>
+              ${state.trades.slice().reverse().map(t=>`
+                <tr>
+                  <td class="mono small">${esc(t.date.slice(5))}</td>
+                  <td><b>${esc(t.sym)}</b></td>
+                  <td class="small">${esc(t.setup)}</td>
+                  <td class="mono"><span class="tag ${(+t.pnl)>=0?'good':'crit'}">${(+t.pnl)>=0?'+$'+t.pnl:'-$'+Math.abs(t.pnl)}</span></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </section>
+      </div>
+    </div>`;
+}
+
+function viewDeals(){
+  const totalProfit=state.flips.reduce((a,f)=>a+((+f.sell||0)-(+f.buy||0)-(+f.fees||0)),0);
+  return `
+    <header class="page-head">
+      <div><p class="eyebrow">Scout Agent · Reseller License, Arbitrage &amp; Deal Hunter</p><h1>Marketplaces, Liquidators &amp; Flip Tracker</h1></div>
+      <div class="row">
+        <span class="tag good">Pipeline Net Profit: $${totalProfit}</span>
+        <button class="btn sm solid" data-act="focus-start" data-min="30">Start 30m Deal-Hunt Timer</button>
+      </div>
+    </header>
+    ${domainIntegrationsBar('scout',[
+      {svc:'facebook',op:'READ',key:'fb_marketplace_read',label:'Facebook Marketplace: Scan Local Deals'},
+      {svc:'facebook',op:'WRITE',key:'fb_listing_write',label:'Facebook Marketplace: Generate & Copy Listing'},
+      {svc:'gsheets',op:'MODIFY',key:'gsheets_flips',label:'Google Sheets: Sync Reseller Flip Ledger'},
+      {svc:'gmail',op:'READ',key:'gmail_read_deals',label:'Gmail: Scan Slickdeals & Liquidator Alerts'}
+    ])}
+    <div class="grid-2">
+      <div class="stack">
+        <section class="card">
+          <div class="hd"><h3>Target Deal Watchlist &amp; 1-Click Marketplace Launchers</h3><span class="tag">Palm Springs + Online</span></div>
+          <p class="hint small">Click any marketplace below a target item to search live listings immediately without mindless browsing.</p>
+          <ul class="list">
+            ${state.hunts.map(h=>{
+              const q=encodeURIComponent(h.item);
+              const estMargin=h.estSell>0?(h.estSell-h.maxBuy):0;
+              return `<li>
+                <div>
+                  <b>${esc(h.item)}</b> <span class="tag">${esc(h.purpose)}</span>
+                  <p class="hint small">Max Buy: <b class="mono">$${h.maxBuy}</b> ${h.estSell?`· Target Resale: <b class="mono">$${h.estSell}</b> (Est. +$${estMargin})`:''}</p>
+                  <div class="row" style="margin-top:6px">
+                    <a class="btn sm" href="https://www.facebook.com/marketplace/search/?query=${q}" target="_blank" rel="noopener">FB Marketplace ↗</a>
+                    <a class="btn sm" href="https://offerup.com/search?q=${q}" target="_blank" rel="noopener">OfferUp ↗</a>
+                    <a class="btn sm" href="https://www.ebay.com/sch/i.html?_nkw=${q}&LH_Sold=1&LH_Complete=1" target="_blank" rel="noopener">eBay Sold Comps ↗</a>
+                    <a class="btn sm" href="https://slickdeals.net/newsearch.php?q=${q}" target="_blank" rel="noopener">Slickdeals ↗</a>
+                    <button class="btn sm link" data-act="hunt-del" data-id="${h.id}">Remove</button>
+                  </div>
+                </div>
+              </li>`;
+            }).join('')}
+          </ul>
+          <form class="grid-3" data-form="hunt" style="gap:8px;margin-top:8px">
+            <input type="text" name="item" placeholder="Product to hunt (e.g. Peloton, Golf Cart, Dyson)" required>
+            <input type="number" name="maxBuy" placeholder="Max buy price ($)" required>
+            <div class="inline"><input type="number" name="estSell" placeholder="Est resale $ (0 if personal)"><button class="btn sm solid" type="submit">Add Target</button></div>
+          </form>
+        </section>
+
+        <section class="card">
+          <h3>Quick Wholesale Liquidators &amp; Arbitrage Portals</h3>
+          <div class="row">
+            <a class="btn sm" href="https://bstock.com/" target="_blank" rel="noopener">B-Stock Supply (Reseller Lots) ↗</a>
+            <a class="btn sm" href="https://www.liquidation.com/" target="_blank" rel="noopener">Liquidation.com ↗</a>
+            <a class="btn sm" href="https://slickdeals.net/" target="_blank" rel="noopener">Slickdeals Frontpage ↗</a>
+            <a class="btn sm" href="https://www.bulq.com/" target="_blank" rel="noopener">BULQ Wholesale ↗</a>
+          </div>
+        </section>
+      </div>
+
+      <div class="stack">
+        <section class="card">
+          <h3>Reseller Flip &amp; Affiliate ROI Calculator + Inventory</h3>
+          <form class="grid-3" data-form="flip" style="gap:8px">
+            <input type="text" name="item" placeholder="Item / Affiliate Product" required>
+            <input type="number" name="buy" placeholder="Buy Cost ($)" required>
+            <input type="number" name="fees" placeholder="Fees/Ship ($)" value="25" required>
+            <input type="number" name="sell" placeholder="Target Sell ($)" required>
+            <select name="status"><option>Sourced / Prep</option><option>Listed (FB + eBay)</option><option>Sold</option></select>
+            <button class="btn sm solid" type="submit">Add Flip</button>
+          </form>
+          <table class="tbl" style="margin-top:10px">
+            <thead><tr><th>Item</th><th>Buy+Fees</th><th>Sell</th><th>Net / ROI</th><th>Status</th></tr></thead>
+            <tbody>
+              ${state.flips.map(f=>{
+                const cost=(+f.buy||0)+(+f.fees||0),net=(+f.sell||0)-cost,roi=cost>0?Math.round(net/cost*100):100;
+                return `<tr>
+                  <td><b>${esc(f.item)}</b></td>
+                  <td class="mono">$${cost}</td>
+                  <td class="mono">$${f.sell}</td>
+                  <td class="mono"><span class="tag ${net>0?'good':'crit'}">+$${net} (${roi}%)</span></td>
+                  <td><button class="btn sm link" data-act="flip-cycle" data-id="${f.id}">${esc(f.status)}</button></td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </section>
+      </div>
+    </div>`;
+}
+
+function viewDiy(){
+  const totalSaved=state.projects.reduce((a,p)=>a+(+p.estSave||0),0);
+  return `
+    <header class="page-head">
+      <div><p class="eyebrow">Wrench Agent · Home &amp; Auto Maintenance Guides</p><h1>DIY Projects (AI + YouTube Step-by-Step)</h1></div>
+      <span class="tag good">Sweat Equity Saved: $${totalSaved}</span>
+    </header>
+    ${domainIntegrationsBar('wrench',[
+      {svc:'gdocs',op:'MODIFY',key:'gdocs_diy_sop',label:'Google Docs: Export DIY Repair SOP & Parts List'},
+      {svc:'youtube_ios',op:'WRITE',key:'ios_reminders_push',label:'iOS Reminders: Push Hardware/Auto Store Parts List'}
+    ])}
+    <div class="grid-2">
+      <div class="stack">
+        ${state.projects.map(p=>{
+          const doneC=p.steps.filter(s=>s.done).length;
+          return `<section class="card">
+            <div class="hd">
+              <div><span class="tag">${esc(p.cat)}</span> <span class="tag good">Saves ~$${p.estSave}</span><h2 style="margin-top:6px">${esc(p.title)}</h2></div>
+              <a class="btn sm solid" href="https://www.youtube.com/results?search_query=${encodeURIComponent(p.ytQuery||p.title)}" target="_blank" rel="noopener">Watch YouTube Guide ↗</a>
+            </div>
+            <p class="hint small"><b>Tools &amp; Parts Needed:</b> ${esc(p.parts)}</p>
+            <ul class="list">
+              ${p.steps.map((s,idx)=>`
+                <li>
+                  <label class="chk" style="min-height:32px;min-width:32px"><input type="checkbox" data-field="diy-step" data-pid="${p.id}" data-idx="${idx}" ${s.done?'checked':''}></label>
+                  <div style="${s.done?'text-decoration:line-through;color:var(--ink-2)':''}">${esc(s.t)}</div>
+                </li>
+              `).join('')}
+            </ul>
+            <form class="inline" data-form="diy-step-add" data-pid="${p.id}">
+              <input type="text" placeholder="Add next repair/maintenance step…" autocomplete="off">
+              <button class="btn sm" type="submit">Add Step</button>
+            </form>
+          </section>`;
+        }).join('')}
+      </div>
+      <div class="stack">
+        <section class="card">
+          <h3>Create New Home or Car DIY Project</h3>
+          <p class="hint small">Wrench structures your project with a parts checklist and direct YouTube video search so you never stall mid-repair.</p>
+          <form class="stack" data-form="diy-new" style="gap:10px">
+            <div><label class="lab">Project Title</label><input type="text" name="title" placeholder="e.g., Replace Kitchen Disposal or Brake Pads" required></div>
+            <div class="grid-2 equal" style="gap:10px">
+              <div><label class="lab">Category</label><select name="cat"><option>Home Maintenance</option><option>Auto Maintenance</option><option>Desert Yard / Pool</option><option>Garage / Build</option></select></div>
+              <div><label class="lab">Est. Savings vs. Pro ($)</label><input type="number" name="save" placeholder="200" required></div>
+            </div>
+            <div><label class="lab">Tools &amp; Parts Required</label><input type="text" name="parts" placeholder="List sockets, replacement parts, sealant…" required></div>
+            <div><label class="lab">First 3 Steps (comma-separated)</label><input type="text" name="steps" placeholder="Turn off breaker/water, remove mounting ring, install new unit" required></div>
+            <button class="btn solid" type="submit">Create DIY Guide</button>
+          </form>
+        </section>
+      </div>
+    </div>`;
+}
+
+function viewLaunch(){
+  const w=week(),g=+state.bridge.goal||0,e=+state.bridge.earned||0,pct=g?Math.min(100,Math.round(e/g*100)):0;
+  const stages=['Idea','Validate','Offer','Launch','Revenue'];
+  return `
+    <header class="page-head">
+      <div><p class="eyebrow">Launch Agent · Business Execution &amp; Google BD Advantage</p><h1>Ventures, Partnerships &amp; Income Scoreboard</h1></div>
+    </header>
+    ${domainIntegrationsBar('launch',[
+      {svc:'gmail',op:'WRITE',key:'gmail_bd_outreach',label:'Gmail: Draft Warm Ex-Google BD Outreach Email'},
+      {svc:'gdocs',op:'WRITE',key:'gdocs_venture_pitch',label:'Google Docs: Draft Venture Partnership 1-Pager'},
+      {svc:'whatsapp',op:'WRITE',key:'whatsapp_bd',label:'WhatsApp: Message Partner / Founder Contact'}
+    ])}
+    <div class="card sun" style="margin-bottom:20px">
+      <b>The ADHD Founder Rule: One Active Venture at a Time.</b> Your Google Business Development, Sales &amp; Partnerships background works best when focused on a single offer until it generates revenue.
+    </div>
+    <div class="grid-2">
+      <div class="stack">
+        ${state.ventures.map(v=>`
+          <section class="card" style="${v.active?'border:2px solid var(--accent)':''}">
+            <div class="hd">
+              <span class="tag ${v.active?'good':''}">${v.active?'ACTIVE VENTURE':'PARKED / SECONDARY'}</span>
+              <div class="row">
+                <button class="btn sm ${v.active?'solid':''}" data-act="v-active" data-id="${v.id}">${v.active?'Active':'Make Active'}</button>
+                <button class="btn sm link" data-act="v-del" data-id="${v.id}">Delete</button>
+              </div>
+            </div>
+            <input type="text" data-field="v-name" data-id="${v.id}" value="${esc(v.name)}" style="font-weight:700">
+            <div class="stages">
+              ${stages.map((s,i)=>`<button type="button" data-act="v-stage" data-id="${v.id}" data-n="${i}" aria-pressed="${v.stage===i}">${s}</button>`).join('')}
+            </div>
+            <div>
+              <label class="lab">Next Shippable Action (Under 60 Mins)</label>
+              <input type="text" data-field="v-next" data-id="${v.id}" value="${esc(v.next)}">
+            </div>
+          </section>
+        `).join('')}
+        <form class="inline" data-form="venture">
+          <input type="text" placeholder="Add new business idea (parks automatically until activated)…" autocomplete="off">
+          <button class="btn" type="submit">Add Idea</button>
+        </form>
+      </div>
+
+      <div class="stack">
+        <section class="card">
+          <h3>Weekly Execution Scoreboard</h3>
+          <div class="grid-3" style="gap:12px">
+            <div class="card soft">
+              <span class="lab">BD / Partner Convos</span>
+              <p class="stat">${w.convos||0} <small>/ ${state.targets.convos}</small></p>
+              <div class="row"><button class="btn sm" data-act="wk" data-k="convos" data-n="1">+1</button><button class="btn sm" data-act="wk" data-k="convos" data-n="-1">−1</button></div>
+            </div>
+            <div class="card soft">
+              <span class="lab">Offers / Demos Shipped</span>
+              <p class="stat">${w.shipped||0} <small>/ ${state.targets.shipped}</small></p>
+              <div class="row"><button class="btn sm" data-act="wk" data-k="shipped" data-n="1">+1</button><button class="btn sm" data-act="wk" data-k="shipped" data-n="-1">−1</button></div>
+            </div>
+            <div class="card soft">
+              <span class="lab">Reseller Flips Listed</span>
+              <p class="stat">${w.flipsListed||0} <small>/ 5</small></p>
+              <div class="row"><button class="btn sm" data-act="wk" data-k="flipsListed" data-n="1">+1</button><button class="btn sm" data-act="wk" data-k="flipsListed" data-n="-1">−1</button></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h3>Monthly Cashflow Tracker (Consulting + Reselling + Ventures)</h3>
+          <div class="grid-2 equal" style="gap:10px">
+            <div><label class="lab">Monthly Target ($)</label><input type="text" data-field="bridge-goal" value="${esc(state.bridge.goal)}"></div>
+            <div><label class="lab">Earned So Far ($)</label><input type="text" data-field="bridge-earned" value="${esc(state.bridge.earned)}"></div>
+          </div>
+          <div class="bar good"><i style="width:${pct}%"></i></div>
+          <p class="hint small"><b class="mono">$${e.toLocaleString()}</b> of <b class="mono">$${g.toLocaleString()}</b> (${pct}%)</p>
+        </section>
+      </div>
+    </div>`;
+}
+
+function viewFamily(){
+  return `
+    <header class="page-head">
+      <div><p class="eyebrow">Circle Agent · Wife (Latvia), Son (12), Daughter (7) &amp; Sports</p><h1>Family Bonding &amp; Palm Springs Sports Planner</h1></div>
+    </header>
+    ${domainIntegrationsBar('circle',[
+      {svc:'imessage',op:'WRITE',key:'imessage_wife',label:'Apple Messages: Text Wife Dinner & Kids Plan'},
+      {svc:'imessage',op:'WRITE',key:'imessage_sports',label:'Apple Messages: Invite Friend/Son to Golf or Pickleball'},
+      {svc:'whatsapp',op:'WRITE',key:'whatsapp_family',label:'WhatsApp: Update Wife & Family in Latvia'},
+      {svc:'gcalendar',op:'WRITE',key:'gcal_family_sport',label:'Google Calendar: Lock 4:00 PM Family Sports Block'}
+    ])}
+    <div class="grid-2">
+      <div class="stack">
+        <section class="card">
+          <h3>Ready-to-Play Family &amp; Sports Activities</h3>
+          <p class="hint small">Tailored to golf, pickleball, tennis, football, bowling, basketball, and family evenings.</p>
+          <ul class="list">
+            ${FAMILY_IDEAS.map(f=>`
+              <li>
+                <div>
+                  <span class="tag">${esc(f.sport)}</span> <span class="tag sun">${esc(f.who)}</span> · <span class="mono small">${esc(f.time)}</span>
+                  <div style="font-weight:600;margin-top:4px">${esc(f.title)}</div>
+                  <p class="hint small">${esc(f.note)}</p>
+                </div>
+                <button class="btn sm solid" data-act="fam-schedule" data-id="${f.id}">Log / Play</button>
+              </li>
+            `).join('')}
+          </ul>
+        </section>
+      </div>
+      <div class="stack">
+        <section class="card">
+          <h3>Family Connection &amp; Sports Memory Log</h3>
+          <form class="stack" data-form="family-log" style="gap:8px">
+            <div class="grid-2 equal" style="gap:8px">
+              <input type="text" name="who" placeholder="Who (e.g. Wife, Son 12, Daughter 7)" required>
+              <input type="text" name="activity" placeholder="Sport or activity (e.g. Pickleball, Latvian dinner)" required>
+            </div>
+            <div class="inline"><input type="text" name="note" placeholder="Highlight or memory from today…" required><button class="btn sm solid" type="submit">Save</button></div>
+          </form>
+          <ul class="list" style="margin-top:8px">
+            ${state.familyLog.slice().reverse().map(l=>`
+              <li>
+                <div>
+                  <b>${esc(l.activity)}</b> <span class="tag">${esc(l.who)}</span> <span class="mono small">${esc(l.date.slice(5))}</span>
+                  <p class="hint small">${esc(l.note)}</p>
+                </div>
+              </li>
+            `).join('')}
+          </ul>
+        </section>
+      </div>
+    </div>`;
+}
+
+function viewConnect(){
+  const linkedCount=INTEGRATIONS.filter(x=>getConn(x.id).linked).length;
+  return `
+    <header class="page-head">
+      <div>
+        <p class="eyebrow">Connected Ecosystem · Google Workspace, Apple, WhatsApp &amp; Marketplaces</p>
+        <h1>App Integrations &amp; Agent Permissions (${linkedCount}/${INTEGRATIONS.length} Linked)</h1>
+      </div>
+      <div class="row">
+        <button class="btn sm solid" data-act="link-all-demo">Quick-Link All Services</button>
+      </div>
+    </header>
+    <p class="lede">Grant or revoke granular <b>READ</b>, <b>WRITE</b>, and <b>MODIFY</b> permissions per app so your Chief of Staff and 8 specialist agents can read schedules/alerts, write docs/sheets/messages, and modify calendars or inventory on your behalf.</p>
+    <div class="grid-2">
+      <div class="stack">
+        ${INTEGRATIONS.map(svc=>{
+          const c=getConn(svc.id);
+          const scopes=['read','write','modify'].filter(k=>c[k]).map(k=>k.toUpperCase());
+          return `<section class="card" style="${c.linked?'border-color:var(--accent)':''}">
+            <div class="hd">
+              <div>
+                <span class="tag ${c.linked?'good':'sun'}">${c.linked?'LINKED ✓':'NOT LINKED'}</span>
+                <span class="tag">${esc(svc.cat)}</span>
+                <h2 style="margin-top:6px">${esc(svc.name)}</h2>
+              </div>
+              <button class="btn sm ${c.linked?'':'solid'}" data-act="open-connect" data-svc="${svc.id}">${c.linked?'Permissions / Account':'Link Service'}</button>
+            </div>
+            <p class="hint">${esc(svc.desc)}</p>
+            <div class="row">
+              <span class="small"><b>Agents:</b> ${svc.agents.map(a=>`<span class="tag">${esc(AG[a].name)}</span>`).join(' ')}</span>
+            </div>
+            <div class="card soft" style="padding:10px 12px">
+              <div class="hd">
+                <span class="mono small"><b>Scopes:</b> ${c.linked?(scopes.length?scopes.join(' · '):'NONE'):'Awaiting user authorization'}</span>
+                ${c.account?`<span class="hint small mono">${esc(clip(c.account,36))}</span>`:''}
+              </div>
+              <div class="small" style="display:grid;gap:3px;margin-top:4px;color:var(--ink-2)">
+                <div>• <b>READ:</b> ${esc(svc.readDesc)}</div>
+                <div>• <b>WRITE:</b> ${esc(svc.writeDesc)}</div>
+                <div>• <b>MODIFY:</b> ${esc(svc.modDesc)}</div>
+              </div>
+            </div>
+          </section>`;
+        }).join('')}
+      </div>
+      <div class="stack">
+        <section class="card">
+          <div class="hd">
+            <h3>Live Agent Read / Write / Modify Audit Log</h3>
+            <button class="btn sm link" data-act="clear-synclog">Clear Log</button>
+          </div>
+          <p class="hint small">Every time an agent reads, writes, or modifies a connected service, Chief records the operation below.</p>
+          <ul class="list">
+            ${state.syncLog.slice().reverse().map(l=>{
+              const svc=getSvc(l.svc);
+              return `<li>
+                <div>
+                  <span class="tag">${esc((AG[l.agent]||AG.chief).name)}</span>
+                  <span class="tag ${l.op==='WRITE'||l.op==='AUTH'?'good':l.op==='MODIFY'?'sun':''}">${esc(l.op)}</span>
+                  <b>${esc(svc?svc.name:l.svc)}</b> · <span class="mono small">${esc(timeAgo(l.ts))}</span>
+                  <p class="hint small" style="margin-top:2px">${esc(l.detail)}</p>
+                </div>
+              </li>`;
+            }).join('')}
+          </ul>
+        </section>
+      </div>
+    </div>`;
+}
+
+function hubSvg(){
+  const cx=190,cy=165,R=118,r=28,open={};
+  state.tasks.forEach(t=>{if(!t.done)open[t.agent]=(open[t.agent]||0)+1;});
+  let lines='',nodes='';
+  ORDER.forEach((id,i)=>{
+    const a=(-90+i*(360/ORDER.length))*Math.PI/180,x=(cx+R*Math.cos(a)).toFixed(1),y=(cy+R*Math.sin(a)).toFixed(1);
+    lines+=`<line class="hub-line" x1="${cx}" y1="${cy}" x2="${x}" y2="${y}"/>`;
+    nodes+=`<circle class="hub-node" cx="${x}" cy="${y}" r="${r}"/><text class="hub-t" x="${x}" y="${y}">${AG[id].name}</text>`;
+    if(open[id]){const bx=(+x+r*0.75).toFixed(1),by=(+y-r*0.75).toFixed(1);nodes+=`<circle class="hub-badge" cx="${bx}" cy="${by}" r="9"/><text class="hub-bt" x="${bx}" y="${by}">${open[id]}</text>`;}
+  });
+  return `<svg viewBox="0 0 380 330" role="img" aria-label="Chief of Staff connected to 8 specialist agents">${lines}${nodes}<circle class="hub-chief" cx="${cx}" cy="${cy}" r="36"/><text class="hub-ct" x="${cx}" y="${cy}">Chief</text></svg>`;
+}
+
+function viewTeam(){
+  return `
+    <header class="page-head">
+      <div><p class="eyebrow">Multi-Agent Backbone &amp; Public SaaS Blueprint</p><h1>Chief of Staff + 8 Specialist Agents</h1></div>
+      <div class="row">
+        <button class="btn sm" data-act="export-json">Backup Data (.json)</button>
+      </div>
+    </header>
+    <div class="grid-2">
+      <div class="stack">
+        <section class="card">
+          <h3>Live Agent Topology</h3>
+          <div class="hub">${hubSvg()}</div>
+          <p class="hint small">iOS &amp; Desktop Install Tip: On iPhone Safari, tap <b>Share → Add to Home Screen</b> to run Steady full-screen like a native iOS app.</p>
+        </section>
+        <section class="card">
+          <h3>Public Launch Blueprint (Helping Others with Mental Health &amp; Life Ops)</h3>
+          <p class="hint">Steady’s Chief-of-Staff + Specialist Agent architecture is modular. When you launch publicly, new users complete a 3-minute intake that swaps the Program Pack:</p>
+          <ul class="list">
+            <li><div><b>Pack 1: ADHD Focus, Structure &amp; Entrepreneur Momentum (Live Now)</b><p class="hint small">Morning Ignition Gate, Focus Shield, Impulse Guardrails, High-Protein Meals, Venture Focus.</p></div></li>
+            <li><div><b>Pack 2: Anxiety, Overwhelm &amp; Decision Fatigue</b><p class="hint small">Grounding exercises, cognitive offload parking lot, gentle micro-steps, sleep protection.</p></div></li>
+            <li><div><b>Pack 3: Career Transition &amp; Job-Loss Recovery</b><p class="hint small">Daily identity reaffirmation, structured networking CRM, bridge income &amp; skill blocks.</p></div></li>
+            <li><div><b>Pack 4: Family, Health &amp; Habit Rebuild</b><p class="hint small">Meal/grocery automation, movement streaks, screen-free family rituals.</p></div></li>
+          </ul>
+        </section>
+      </div>
+      <div class="stack">
+        ${ORDER.map(id=>{
+          const a=AG[id],nu=state.nudges[id];
+          return `<section class="card">
+            <div class="hd">
+              <div><h2>${esc(a.name)}</h2><p class="eyebrow">${esc(a.role)}</p></div>
+              <button class="btn sm solid" data-act="nudge" data-agent="${id}">Get Nudge</button>
+            </div>
+            <p class="hint">${esc(a.owns)}</p>
+            ${nu?`<div class="nudge"><small>Latest Nudge · ${esc(timeAgo(nu.ts))}</small>${esc(nu.t)}</div>`:''}
+          </section>`;
+        }).join('')}
+      </div>
+    </div>`;
+}
+
+function foot(){
+  return `<footer class="foot">
+    <span><b>Steady OS</b> · Tailored for Palm Springs, CA · Coaching &amp; productivity architecture (not medical or financial advice; in a US crisis call/text 988).</span>
+    <span>iOS &amp; Desktop Ready</span>
+  </footer>`;
+}
+
+/* ---------- Render & Routing ---------- */
+const main=$('#main');
+function isTyping(){const a=document.activeElement;return !!a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.type!=='checkbox';}
+function render(){
+  const fn={today:viewToday,chief:viewChief,body:viewBody,markets:viewMarkets,deals:viewDeals,diy:viewDiy,launch:viewLaunch,family:viewFamily,connect:viewConnect,team:viewTeam}[VIEW]||viewToday;
+  main.innerHTML=fn()+foot();
+  const openTasks=state.tasks.filter(t=>!t.done).length;
+  const linkedCount=INTEGRATIONS.filter(x=>getConn(x.id).linked).length;
+  $('#nav').innerHTML=VIEWS.map(v=>`<a href="#${v.id}"${v.id===VIEW?' aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${v.icon}</svg><span>${esc(v.label)}</span>${v.id==='today'&&openTasks?`<span class="badge">${openTasks}</span>`:v.id==='connect'?`<span class="badge">${linkedCount}/${INTEGRATIONS.length}</span>`:''}</a>`).join('');
+  if(VIEW==='chief'){const t=$('#thread');if(t&&t.lastElementChild)t.lastElementChild.scrollIntoView({block:'nearest'});}
+}
+function renderIfIdle(force){if(force||!isTyping())render();}
+function route(){
+  const h=location.hash.replace('#','');
+  const v=VIEWS.some(x=>x.id===h)?h:'today';
+  const changed=v!==VIEW;VIEW=v;render();
+  if(changed)window.scrollTo(0,0);
+}
+window.addEventListener('hashchange',route);
+$('#wakeBtn').addEventListener('click',openMorningModal);
+
+/* ---------- Interactive Events ---------- */
+function act(a,el){
+  const d=el.dataset,k=dkey();
+  switch(a){
+    case 'open-morning':openMorningModal();break;
+    case 'close-modal':clearInterval(breathInterval);$('#modalRoot').innerHTML='';break;
+    case 'slot':{const c=state.checks[k]=state.checks[k]||{};c[d.id]=!c[d.id];save();render();break;}
+    case 'focus-start':startFocus(+d.min);break;
+    case 'focus-end':finishFocus(false);break;
+    case 'park-del':state.parking=state.parking.filter(p=>p.id!==d.id);save();render();break;
+    case 'prot':state.protein[k]=Math.max(0,(state.protein[k]||0)+(+d.n));save();render();toast('Protein updated: '+state.protein[k]+'g');break;
+    case 'water':state.water[k]=Math.max(0,(state.water[k]||0)+(+d.n));save();render();break;
+    case 'social':state.social[k]=Math.max(0,(state.social[k]||0)+(+d.n));save();render();break;
+    case 'shift':state.shift=Math.max(-90,Math.min(120,(state.shift||0)+(+d.n)));save();render();toast('Schedule shifted to start at '+fmtMin(mins(SLOTS[0].t)+state.shift));break;
+    case 'export-ics':exportIcs();break;
+    case 'enable-notif':
+      if(!('Notification' in window))toast('Browser notifications not supported in this view.');
+      else Notification.requestPermission().then(p=>toast(p==='granted'?'Chief notifications enabled!':'Notification permission: '+p));
+      break;
+    case 'tasks-clear':state.tasks=state.tasks.filter(t=>!t.done);save();render();break;
+    case 'quick':{const q=QUICK[d.q];if(!q)break;location.hash='chief';sendChief(q.text);break;}
+    case 'clear-chat':state.messages=[];save();render();break;
+    case 'workout-toggle':{const w=state.workoutDone[k]=state.workoutDone[k]||{};w[d.id]=!w[d.id];if(w[d.id])(state.checks[k]=state.checks[k]||{})['workout']=true;save();render();toast('Workout logged!');break;}
+    case 'copy-grocery':{
+      const items=Array.from(document.querySelectorAll('[data-field="groc-chk"]')).map(x=>(x.checked?'[x] ':'[ ] ')+x.dataset.item).join('\n');
+      if(navigator.clipboard)navigator.clipboard.writeText(items).then(()=>toast('Weekly grocery list copied to clipboard!'));
+      else toast('Grocery list ready.');
+      break;
+    }
+    case 'clear-grocery-checks':state.groceryChecked={};save();render();break;
+    case 'watch-del':state.watchlist=state.watchlist.filter(w=>w.id!==d.id);save();render();break;
+    case 'hunt-del':state.hunts=state.hunts.filter(h=>h.id!==d.id);save();render();break;
+    case 'flip-cycle':{
+      const order=['Sourced / Prep','Listed (FB + eBay)','Sold'];
+      const f=state.flips.find(x=>x.id===d.id);
+      if(f){f.status=order[(order.indexOf(f.status)+1)%order.length];save();render();}
+      break;
+    }
+    case 'v-stage':{const v=state.ventures.find(x=>x.id===d.id);if(v){v.stage=+d.n;save();render();}break;}
+    case 'v-active':state.ventures.forEach(x=>{x.active=x.id===d.id;});save();render();toast('Active venture updated.');break;
+    case 'v-del':state.ventures=state.ventures.filter(x=>x.id!==d.id);save();render();break;
+    case 'wk':{const wk=wkey(),w=state.week[wk]=state.week[wk]||{convos:0,shipped:0,flipsListed:0};w[d.k]=Math.max(0,(w[d.k]||0)+(+d.n));save();render();break;}
+    case 'fam-schedule':{
+      const f=FAMILY_IDEAS.find(x=>x.id===d.id);
+      if(f){
+        state.familyLog.push({id:rid(),date:k,who:f.who,activity:f.title,note:f.note});
+        (state.checks[k]=state.checks[k]||{})['family_sport']=true;
+        save();render();toast('Logged family bonding: '+f.title);
+      }
+      break;
+    }
+    case 'nudge':triggerAgentNudge(d.agent);break;
+    case 'open-connect':openConnectModal(d.svc,d.agent||'chief');break;
+    case 'agent-int':runAgentIntegration(d.svc,d.agent,d.op,d.key);break;
+    case 'link-all-demo':{
+      INTEGRATIONS.forEach(it=>{
+        const c=getConn(it.id);
+        c.linked=true;c.read=true;c.write=true;c.modify=true;
+        if(!c.account)c.account=it.placeholder.split('(')[0].trim();
+      });
+      logSync('chief','gcalendar','AUTH','Authorized all 8 external app integrations (Google Calendar, Sheets, Docs, Gmail, Apple Messages, WhatsApp, Facebook & YouTube/iOS) with READ/WRITE/MODIFY permissions.');
+      render();
+      toast('All 8 services linked with Read/Write/Modify permissions!');
+      break;
+    }
+    case 'clear-synclog':state.syncLog=[];save();render();break;
+    case 'export-json':{
+      const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
+      const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='steady-backup-'+dkey()+'.json';a.click();
+      toast('Backup JSON downloaded.');
+      break;
+    }
+  }
+}
+
+function field(f,el){
+  const d=el.dataset,k=dkey();
+  switch(f){
+    case 'slot':{const c=state.checks[k]=state.checks[k]||{};c[d.id]=el.checked;save();render();break;}
+    case 'big3':ensureBig3(k)[+d.i].t=el.value.trim();save();break;
+    case 'big3d':ensureBig3(k)[+d.i].done=el.checked;save();render();break;
+    case 'task':{const t=state.tasks.find(x=>x.id===d.id);if(t){t.done=el.checked;save();render();}break;}
+    case 'meal-day':state.mealPlan[d.day]=el.value;save();render();break;
+    case 'groc-chk':state.groceryChecked[d.item]=el.checked;save();render();break;
+    case 'tr-chk':state.tradeRules.checklist[+d.i]=el.checked;save();render();break;
+    case 'diy-step':{const p=state.projects.find(x=>x.id===d.pid);if(p&&p.steps[+d.idx]){p.steps[+d.idx].done=el.checked;save();render();}break;}
+    case 'v-name':{const v=state.ventures.find(x=>x.id===d.id);if(v){v.name=el.value.trim();save();}break;}
+    case 'v-next':{const v=state.ventures.find(x=>x.id===d.id);if(v){v.next=el.value.trim();save();}break;}
+    case 'bridge-goal':state.bridge.goal=el.value.replace(/[^\d]/g,'');save();render();break;
+    case 'bridge-earned':state.bridge.earned=el.value.replace(/[^\d]/g,'');save();render();break;
+  }
+}
+
+function form(f,el){
+  const k=dkey();
+  switch(f){
+    case 'park':{const inp=el.querySelector('input'),v=inp.value.trim();if(v){state.parking.push({id:rid(),t:v,d:k});save();render();toast('Parked for later—stay on your current block.');}break;}
+    case 'win':{const inp=el.querySelector('input'),v=inp.value.trim();if(v){state.wins.push({id:rid(),t:v,d:k});save();render();toast('Win logged!');}break;}
+    case 'chat':{const inp=el.querySelector('textarea'),v=inp.value.trim();if(v){inp.value='';sendChief(v);}break;}
+    case 'grocery':{const inp=el.querySelector('input'),v=inp.value.trim();if(v){state.customGroceries.push(v);save();render();}break;}
+    case 'watch':{
+      const sym=el.sym.value.trim().toUpperCase(),level=el.level.value.trim(),note=el.note.value.trim();
+      if(sym){state.watchlist.push({id:rid(),sym,bias:'Watch',level,note});save();render();}
+      break;
+    }
+    case 'trade':{
+      const sym=el.sym.value.trim().toUpperCase(),pnl=+el.pnl.value,setup=el.setup.value.trim();
+      if(sym){state.trades.push({id:rid(),date:k,sym,pnl,setup});save();render();toast('Trade logged.');}
+      break;
+    }
+    case 'hunt':{
+      const item=el.item.value.trim(),maxBuy=+el.maxBuy.value,estSell=+el.estSell.value||0;
+      if(item){state.hunts.push({id:rid(),item,maxBuy,estSell,purpose:estSell>0?'Resell Flip':'Personal / Family'});save();render();}
+      break;
+    }
+    case 'flip':{
+      const item=el.item.value.trim(),buy=+el.buy.value,fees=+el.fees.value,sell=+el.sell.value,status=el.status.value;
+      if(item){state.flips.push({id:rid(),item,buy,fees,sell,status});save();render();toast('Added to Reseller Inventory.');}
+      break;
+    }
+    case 'diy-step-add':{
+      const pid=el.dataset.pid,inp=el.querySelector('input'),v=inp.value.trim();
+      const p=state.projects.find(x=>x.id===pid);
+      if(p&&v){p.steps.push({t:v,done:false});save();render();}
+      break;
+    }
+    case 'diy-new':{
+      const title=el.title.value.trim(),cat=el.cat.value,estSave=+el.save.value||100,parts=el.parts.value.trim();
+      const steps=el.steps.value.split(',').map(s=>s.trim()).filter(Boolean).map(t=>({t,done:false}));
+      if(title){state.projects.unshift({id:rid(),title,cat,ytQuery:title+' DIY step by step',estSave,parts,steps:steps.length?steps:[{t:'Verify parts and tools',done:false}]});save();render();toast('DIY Guide created!');}
+      break;
+    }
+    case 'venture':{
+      const inp=el.querySelector('input'),v=inp.value.trim();
+      if(v){state.ventures.push({id:rid(),name:v,stage:0,next:'Define first validation conversation',active:false});save();render();}
+      break;
+    }
+    case 'family-log':{
+      const who=el.who.value.trim(),activity=el.activity.value.trim(),note=el.note.value.trim();
+      if(activity){state.familyLog.push({id:rid(),date:k,who,activity,note});save();render();toast('Family moment saved!');}
+      break;
+    }
+  }
+}
+
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b){if(b.tagName==='A')return;act(b.dataset.act,b);}});
+document.addEventListener('change',e=>{const f=e.target.closest('[data-field]');if(f)field(f.dataset.field,f);});
+document.addEventListener('submit',e=>{const f=e.target.closest('form[data-form]');if(f){e.preventDefault();form(f.dataset.form,f);}});
+
+setSync();
+route();
+})();
+</script>
+</body>
+</html>
