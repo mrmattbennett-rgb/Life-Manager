@@ -407,7 +407,7 @@ function founderPreset(email,name){
     whys:[
       {id:'w1',t:'My 12yo son and 7yo daughter are watching how I build and handle setbacks.'},
       {id:'w2',t:'Turn my Google BD & Partnerships mastery into my own thriving business.'},
-      {id:'w3',t:'Build Steady for myself first, then open it to help millions living with ADHD.'},
+      {id:'w3',t:'Build Life Lock In for myself first, then open it to help millions living with ADHD.'},
       {id:'w4',t:'Financial independence for my wife and family in Palm Springs.'}
     ],whyIdx:0,
     water:{},protein:{},workoutDone:{},
@@ -464,7 +464,7 @@ function founderPreset(email,name){
       }
     ],
     ventures:[
-      {id:'v1',name:'Steady — AI Chief of Staff for ADHD & Mental Health',stage:1,next:'Run 14-day self-dogfooding in Palm Springs + interview 5 ADHD founders.',active:true},
+      {id:'v1',name:'Life Lock In — AI Chief of Staff for ADHD & Mental Health',stage:1,next:'Run 14-day self-dogfooding in Palm Springs + interview 5 ADHD founders.',active:true},
       {id:'v2',name:'Fractional BD & Strategic Partnerships Advisory (Ex-Google)',stage:2,next:'Send 5 warm outreach messages to Series A/B founders needing tech partnerships.',active:false},
       {id:'v3',name:'Desert Curated Reseller & Deal Affiliate Brand',stage:1,next:'Post 3 high-margin items from this week’s deal hunt + affiliate links.',active:false}
     ],
