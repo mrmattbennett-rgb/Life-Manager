@@ -99,7 +99,7 @@
 
   <script>
     const FALLBACK_BASE_RESUME = `# Matthew Bennett
-Los Angeles, CA | (425) 829-5884 | mrmattbennett@gmail.com | https://www.linkedin.com/in/mrmattbennett
+Los Angeles, CA | (425) 829-5884 | mrmattbennett@gmail.com | linkedin.com/in/mrmattbennett
 
 ## Executive Summary
 Marketplace Business Development and Enterprise Sales Leader with over a decade of experience selling enterprise software and scaling cloud ecosystems from inception to $1B+ ARR. A proven builder and top producer who navigates ambiguity to solve complex problems and architect custom commercial models for Fortune 500s and Tier-1 ISVs. Highly effective cross-functional operator skilled in managing multi-faceted relationships with hyperscalers and their channel partners. Excel at resolving deal escalations and aligning enterprise cloud commitments with high-velocity GTM motions to drive continuous revenue growth.
@@ -135,9 +135,9 @@ Marketplace Business Development and Enterprise Sales Leader with over a decade 
 - **Solution Architecture:** Designed multi-cloud billing and metering architectures, enabling complex ISVs to efficiently package and price solutions across disparate cloud environments.
 
 ## Education
-**University of Washington** (Seattle, WA | June 2008)
-- B.A. Economics
-- Sales & Marketing Program Certificate – Michael G. Foster School of Business`;
+**University of Washington** — *Seattle, WA (June 2008)*
+- B.A. in Economics
+- Sales & Marketing Program Certificate, Michael G. Foster School of Business`;
 
     let allJobs = (window.INITIAL_JOBS || []);
     let filteredJobs = [...allJobs];
@@ -148,8 +148,8 @@ Marketplace Business Development and Enterprise Sales Leader with over a decade 
     let gdocGeneratedByJob = {};
 
     const LOCAL_STATUS_KEY = 'matthew_job_status_overrides';
-    const GDOC_GEN_KEY = 'matthew_gdoc_generated_v2';
-    const TRACKED_BLOCKS_KEY = 'matthew_tracked_blocks_v2';
+    const GDOC_GEN_KEY = 'matthew_gdoc_generated_v3';
+    const TRACKED_BLOCKS_KEY = 'matthew_tracked_blocks_v3';
 
     try {
       gdocGeneratedByJob = JSON.parse(localStorage.getItem(GDOC_GEN_KEY) || '{}') || {};
@@ -200,7 +200,9 @@ Marketplace Business Development and Enterprise Sales Leader with over a decade 
       function cleanLines(txt) {
         return (txt || '').replace(/^### Tailoring & Match Highlights[\s\S]*$/m, '')
           .replace(/^## Review & Approve:[\s\S]*$/m, '')
-          .trim().split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('**Target Role') && !l.startsWith('**Core Focus'));
+          .trim().split('\n')
+          .map(l => l.trim().replace(/\[([^\]]+)\]\([^)]+\)/g, '$1'))
+          .filter(l => l && l !== '---' && !l.startsWith('```') && !l.startsWith('**Target Role') && !l.startsWith('**Core Focus') && !l.startsWith('Target Role Alignment:') && !l.startsWith('Core Focus:'));
       }
       const a = cleanLines(baseText);
       const b = cleanLines(tailoredText);
@@ -467,7 +469,7 @@ Marketplace Business Development and Enterprise Sales Leader with over a decade 
       for (const raw of lines) {
         const line = raw.trim();
         if (!line || line === '---') continue;
-        if (line.startsWith('**Target Role Alignment:**') || line.startsWith('**Core Focus:**')) continue;
+        if (line.startsWith('**Target Role Alignment:**') || line.startsWith('**Core Focus:**') || line.startsWith('Target Role Alignment:') || line.startsWith('Core Focus:')) continue;
         if (line.startsWith('# ') && !line.startsWith('## ')) {
           out.push(`<div class="ats-line ats-h1" data-md-prefix="# ">${formatRichText(line.slice(2).trim())}</div>`);
         } else if (line.startsWith('## ')) {
@@ -587,18 +589,17 @@ Marketplace Business Development and Enterprise Sales Leader with over a decade 
         // Static fallback: render single-column ATS print/PDF sheet
       }
 
-      const title = `Matthew Bennett — ${job.company || ''} - ${job.title || ''}`;
       const bodyHtml = renderAtsBlockHtml(compiledMd);
       const htmlDoc = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>${escapeHtml(title)}</title>
+  <title></title>
   <style>
-    @page { size: letter; margin: 0.5in; }
+    @page { size: letter; margin: 0; }
     * { box-sizing: border-box; }
     body { font-family: Arial, Helvetica, sans-serif; max-width: 7.5in; margin: 24px auto; padding: 28px 36px; color: #111827; background: #ffffff; font-size: 10.5pt; line-height: 1.42; }
-    .no-print { margin-bottom: 18px; padding: 10px 14px; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+    .no-print { margin-bottom: 18px; padding: 10px 14px; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; display: flex; justify-content: flex-end; align-items: center; font-size: 13px; }
     .ats-h1 { font-size: 18pt; font-weight: 700; color: #000000; margin: 0 0 2px 0; }
     .ats-contact { font-size: 9.5pt; color: #334155; border-bottom: 1.5px solid #0f172a; padding-bottom: 6px; margin-bottom: 10px; }
     .ats-h2 { font-size: 11pt; font-weight: 700; text-transform: uppercase; color: #000000; border-bottom: 1px solid #475569; padding-bottom: 2px; margin: 12px 0 6px 0; letter-spacing: 0.4px; }
@@ -608,16 +609,15 @@ Marketplace Business Development and Enterprise Sales Leader with over a decade 
     .ats-bmark { font-weight: 700; }
     .ats-btext { flex: 1; }
     .ats-p { margin: 3px 0 6px 0; font-size: 10.5pt; line-height: 1.42; }
-    @media print { .no-print { display: none; } body { margin: 0; padding: 0; max-width: none; } }
+    @media print { .no-print { display: none !important; } html, body { margin: 0; padding: 0.5in; max-width: none; } }
   </style>
 </head>
 <body>
   <div class="no-print">
-    <strong>${escapeHtml(title)}</strong>
-    <button onclick="window.print()" style="padding:8px 14px; background:#0284c7; color:#fff; border:none; border-radius:6px; cursor:pointer; font-weight:600;">🖨️ Save as Clean ATS PDF</button>
+    <button onclick="document.title=''; window.print();" style="padding:8px 14px; background:#0284c7; color:#fff; border:none; border-radius:6px; cursor:pointer; font-weight:600;">🖨️ Save as Clean ATS PDF</button>
   </div>
   <main>${bodyHtml}</main>
-  <script>window.onload = function() { setTimeout(function() { window.print(); }, 250); };<\/script>
+  <script>window.onload = function() { document.title = ''; setTimeout(function() { window.print(); }, 250); };<\/script>
 </body>
 </html>`;
       const win = window.open('', '_blank');
