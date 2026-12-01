@@ -10,7 +10,7 @@
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
 <link rel="apple-touch-icon" href="./icon.svg">
 <link rel="manifest" href="./manifest.json">
-<title>LIFE LOCK IN — The Adaptive Path · Chief of Staff OS</title>
+<title>LIFE LOCK IN — Aura · The Adaptive Path</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -19,103 +19,105 @@
 <body>
 <div id="authRoot" hidden></div>
 <div class="app" id="appShell" hidden>
-  <aside class="rail">
-    <a class="brand" href="#today">
-      <svg class="brand-mark" viewBox="0 0 200 200" aria-hidden="true">
-        <defs>
-          <linearGradient id="lliCoralSlate" x1="20%" y1="10%" x2="85%" y2="85%">
-            <stop offset="0%" stop-color="#F08B6D"/>
-            <stop offset="55%" stop-color="#E87A5D"/>
-            <stop offset="100%" stop-color="#5B677A"/>
-          </linearGradient>
-          <linearGradient id="lliWarmCoral" x1="15%" y1="0%" x2="80%" y2="95%">
-            <stop offset="0%" stop-color="#F28E71"/>
-            <stop offset="65%" stop-color="#E87A5D"/>
-            <stop offset="100%" stop-color="#B56A63"/>
-          </linearGradient>
-          <linearGradient id="lliSlateBlue" x1="25%" y1="15%" x2="85%" y2="95%">
-            <stop offset="0%" stop-color="#8C6D68"/>
-            <stop offset="45%" stop-color="#58677B"/>
-            <stop offset="100%" stop-color="#4A607A"/>
-          </linearGradient>
-        </defs>
-        <path d="M126 39 C139 43 151 48 161 53 C162 72 160 91 154 108" fill="none" stroke="url(#lliSlateBlue)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="M62 46 C53 49 45 51 39 54 C38 86 45 117 65 137 C83 153 113 149 126 128 C135 114 132 94 118 83" fill="none" stroke="url(#lliCoralSlate)" stroke-width="12.5" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="M124 72 C124 47 121 25 100 25 C79 25 75 48 75 72 C75 96 61 112 76 129" fill="none" stroke="url(#lliWarmCoral)" stroke-width="12.5" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="M68 96 C73 74 97 64 119 72 C141 80 151 106 141 131 C134 147 121 159 106 167" fill="none" stroke="url(#lliSlateBlue)" stroke-width="12.5" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="M63 151 C72 162 82 171 93 178" fill="none" stroke="#4A607A" stroke-width="11.5" stroke-linecap="round"/>
-        <path d="M104 159 L104 185 M104 175 L116 175 M118 175 C127 169 136 160 143 150" fill="none" stroke="#4A607A" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
-        <circle cx="100" cy="98" r="9" fill="#E87A5D"/>
-        <path d="M95.5 103 L92.5 121 C92.2 122.8 93.6 124.5 95.5 124.5 L104.5 124.5 C106.4 124.5 107.8 122.8 107.5 121 L104.5 103 Z" fill="#E87A5D"/>
-      </svg>
-      <div><b class="wordmark">LIFE LOCK IN</b><small>The Adaptive Path</small></div>
-    </a>
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="icon-btn hamburger-btn" id="menuBtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="navDrawer">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+      </button>
+      <a class="brand compact" href="#today" aria-label="Life Lock In Home">
+        <svg class="brand-mark" viewBox="0 0 200 200" aria-hidden="true">
+          <defs>
+            <linearGradient id="lliCoralSlate" x1="20%" y1="10%" x2="85%" y2="85%">
+              <stop offset="0%" stop-color="#F08B6D"/>
+              <stop offset="55%" stop-color="#E87A5D"/>
+              <stop offset="100%" stop-color="#5B677A"/>
+            </linearGradient>
+            <linearGradient id="lliWarmCoral" x1="15%" y1="0%" x2="80%" y2="95%">
+              <stop offset="0%" stop-color="#F28E71"/>
+              <stop offset="65%" stop-color="#E87A5D"/>
+              <stop offset="100%" stop-color="#B56A63"/>
+            </linearGradient>
+            <linearGradient id="lliSlateBlue" x1="25%" y1="15%" x2="85%" y2="95%">
+              <stop offset="0%" stop-color="#8C6D68"/>
+              <stop offset="45%" stop-color="#58677B"/>
+              <stop offset="100%" stop-color="#4A607A"/>
+            </linearGradient>
+          </defs>
+          <path d="M126 39 C139 43 151 48 161 53 C162 72 160 91 154 108" fill="none" stroke="url(#lliSlateBlue)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M62 46 C53 49 45 51 39 54 C38 86 45 117 65 137 C83 153 113 149 126 128 C135 114 132 94 118 83" fill="none" stroke="url(#lliCoralSlate)" stroke-width="12.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M124 72 C124 47 121 25 100 25 C79 25 75 48 75 72 C75 96 61 112 76 129" fill="none" stroke="url(#lliWarmCoral)" stroke-width="12.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M68 96 C73 74 97 64 119 72 C141 80 151 106 141 131 C134 147 121 159 106 167" fill="none" stroke="url(#lliSlateBlue)" stroke-width="12.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M63 151 C72 162 82 171 93 178" fill="none" stroke="#4A607A" stroke-width="11.5" stroke-linecap="round"/>
+          <path d="M104 159 L104 185 M104 175 L116 175 M118 175 C127 169 136 160 143 150" fill="none" stroke="#4A607A" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="100" cy="98" r="9" fill="#E87A5D"/>
+          <path d="M95.5 103 L92.5 121 C92.2 122.8 93.6 124.5 95.5 124.5 L104.5 124.5 C106.4 124.5 107.8 122.8 107.5 121 L104.5 103 Z" fill="#E87A5D"/>
+        </svg>
+        <div><b class="wordmark">LIFE LOCK IN</b><small>Aura · Adaptive Path</small></div>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <a id="fpill" href="#schedule"></a>
+      <button class="voice-pill" id="audioToggleBtn" type="button" title="Toggle Aura Speaker Audio">🔇 Aura Voice</button>
+      <button class="icon-btn mini-aura-btn" id="homeAuraBtn" type="button" title="Return to Aura Home" hidden>
+        <img id="miniAuraImg" alt="Aura Home">
+      </button>
+    </div>
+  </header>
+
+  <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+  <aside class="drawer" id="navDrawer" aria-label="Navigation Menu" aria-hidden="true">
+    <div class="drawer-hd">
+      <a class="brand" href="#today">
+        <svg class="brand-mark" viewBox="0 0 200 200" aria-hidden="true">
+          <defs>
+            <linearGradient id="drwCoralSlate" x1="20%" y1="10%" x2="85%" y2="85%">
+              <stop offset="0%" stop-color="#F08B6D"/>
+              <stop offset="55%" stop-color="#E87A5D"/>
+              <stop offset="100%" stop-color="#5B677A"/>
+            </linearGradient>
+            <linearGradient id="drwWarmCoral" x1="15%" y1="0%" x2="80%" y2="95%">
+              <stop offset="0%" stop-color="#F28E71"/>
+              <stop offset="65%" stop-color="#E87A5D"/>
+              <stop offset="100%" stop-color="#B56A63"/>
+            </linearGradient>
+            <linearGradient id="drwSlateBlue" x1="25%" y1="15%" x2="85%" y2="95%">
+              <stop offset="0%" stop-color="#8C6D68"/>
+              <stop offset="45%" stop-color="#58677B"/>
+              <stop offset="100%" stop-color="#4A607A"/>
+            </linearGradient>
+          </defs>
+          <path d="M126 39 C139 43 151 48 161 53 C162 72 160 91 154 108" fill="none" stroke="url(#drwSlateBlue)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M62 46 C53 49 45 51 39 54 C38 86 45 117 65 137 C83 153 113 149 126 128 C135 114 132 94 118 83" fill="none" stroke="url(#drwCoralSlate)" stroke-width="12.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M124 72 C124 47 121 25 100 25 C79 25 75 48 75 72 C75 96 61 112 76 129" fill="none" stroke="url(#drwWarmCoral)" stroke-width="12.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M68 96 C73 74 97 64 119 72 C141 80 151 106 141 131 C134 147 121 159 106 167" fill="none" stroke="url(#drwSlateBlue)" stroke-width="12.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M63 151 C72 162 82 171 93 178" fill="none" stroke="#4A607A" stroke-width="11.5" stroke-linecap="round"/>
+          <path d="M104 159 L104 185 M104 175 L116 175 M118 175 C127 169 136 160 143 150" fill="none" stroke="#4A607A" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="100" cy="98" r="9" fill="#E87A5D"/>
+          <path d="M95.5 103 L92.5 121 C92.2 122.8 93.6 124.5 95.5 124.5 L104.5 124.5 C106.4 124.5 107.8 122.8 107.5 121 L104.5 103 Z" fill="#E87A5D"/>
+        </svg>
+        <div><b class="wordmark">LIFE LOCK IN</b><small>Menu &amp; Topics</small></div>
+      </a>
+      <button class="icon-btn" id="drawerCloseBtn" type="button" aria-label="Close menu">✕</button>
+    </div>
     <nav class="nav" id="nav" aria-label="Primary Navigation"></nav>
     <div class="rail-actions">
       <div class="user-chip" id="userChip">
         <div><b id="userNameDisp">User</b><span class="hint small mono" id="userEmailDisp"></span></div>
         <button class="btn sm link" id="logoutBtn" type="button" title="Log Out / Switch User">Log Out</button>
       </div>
-      <a class="btn sm" href="/jobs" style="display:flex;align-items:center;justify-content:center;gap:7px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.3);color:#38bdf8;font-weight:600;padding:8px 12px;border-radius:8px;text-decoration:none;font-size:12px;">
-        <svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;" aria-hidden="true">
-          <rect x="2" y="7" width="20" height="14" rx="2" ry="2"/>
-          <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>
-        </svg>
-        <span>Jobs App</span>
-        <span style="font-family:var(--font-mono, monospace);font-size:9.5px;background:#38bdf8;color:#0f172a;font-weight:700;padding:1px 6px;border-radius:99px;margin-left:auto;">15</span>
-      </a>
-      <button class="btn sun sm" id="wakeBtn" type="button">Morning Ignition</button>
-      <a id="fpill" href="#today"></a>
+      <button class="btn indigo sm" id="wakeBtn" type="button">Morning Ignition</button>
       <div class="railmeta" id="sync">Saved on device</div>
     </div>
   </aside>
+
   <main id="main" tabindex="-1"></main>
 </div>
 
 <div id="modalRoot"></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script>
-  firebase.initializeApp({
-    apiKey: "AIzaSyA43zv-MoMCrhs6AeMxPdZpAXUnerk-MRw",
-    authDomain: "lifelockin-auth-4d805.firebaseapp.com",
-    projectId: "lifelockin-auth-4d805",
-    storageBucket: "lifelockin-auth-4d805.firebasestorage.app",
-    messagingSenderId: "200678883072",
-    appId: "1:200678883072:web:cd2d99b8618b9c11dc7de5",
-    measurementId: "G-HN4LR4K434"
-  });
-</script>
 <script src="./steady-data.js"></script>
 <script src="./steady-engine.js"></script>
 <script src="./steady-views.js"></script>
-<script>
-// Seamlessly inject Jobs App navigation link into Primary Navigation rail
-(function() {
-  function injectJobsNav() {
-    const nav = document.getElementById("nav");
-    if (nav && !nav.querySelector('a[href="/jobs"]')) {
-      const a = document.createElement("a");
-      a.href = "/jobs";
-      a.setAttribute("data-app", "jobs");
-      a.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" style="stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg><span>Jobs App</span><span class="badge" style="background:#38bdf8;color:#0f172a;font-weight:700;">15</span>';
-      if (nav.children.length >= 2) {
-        nav.insertBefore(a, nav.children[2]);
-      } else {
-        nav.appendChild(a);
-      }
-    }
-  }
-  const obs = new MutationObserver(injectJobsNav);
-  const nav = document.getElementById("nav");
-  if (nav) obs.observe(nav, { childList: true });
-  window.addEventListener("DOMContentLoaded", injectJobsNav);
-  window.addEventListener("load", injectJobsNav);
-  injectJobsNav();
-})();
-</script>
 </body>
 </html>
