@@ -490,6 +490,8 @@ let auraCtxAudio=null;
 let auraWatcherTimer=null;
 let lastUserActivityTs=Date.now();
 let activeAuraAudioSource=null;
+let activeAuraHtmlAudio=null;
+let activeAuraBlobUrl=null;
 let activeAuraAbort=null;
 const geminiAudioCache=new Map();
 const auraPingLog={upcoming:{},overdueAt:0,idleAt:0};
@@ -497,7 +499,8 @@ const auraState={
   lastReadout:null,
   lastTrigger:'init',
   topicReadouts:{},
-  speaking:false
+  speaking:false,
+  previewingVoiceId:null
 };
 
 ['pointerdown','keydown','touchstart'].forEach(ev=>{
@@ -559,9 +562,53 @@ function getNaturalBrowserVoices(){
 }
 function getAuraVoices(){return getNaturalBrowserVoices();}
 
+function voicePitchLabel(st){
+  const v=parseFloat(st)||0;
+  if(Math.abs(v)<0.05)return '0.0 st · Natural';
+  return (v>0?'+':'')+v.toFixed(1)+' st · '+(v>0?'Brighter':'Deeper');
+}
+
+function voiceEmotionMeta(val){
+  const v=(val===undefined||val===null||val===''||isNaN(parseFloat(val)))?50:Math.min(100,Math.max(0,Math.round(parseFloat(val))));
+  if(v<=20)return {bucket:0,label:'Ultra Stable',geminiCue:'Say very calmly and steadily'};
+  if(v<=40)return {bucket:1,label:'Calm & Steady',geminiCue:'Say calmly and evenly'};
+  if(v<=65)return {bucket:2,label:'Balanced Natural',geminiCue:'Say naturally and warmly'};
+  if(v<=85)return {bucket:3,label:'Warm & Expressive',geminiCue:'Say warmly and expressively'};
+  return {bucket:4,label:'High Emotion',geminiCue:'Say enthusiastically with high emotion'};
+}
+
+function pcmToWavBlob(pcmBytes,sampleRate){
+  const sr=sampleRate||24000;
+  const len=pcmBytes.byteLength;
+  const wav=new ArrayBuffer(44+len);
+  const view=new DataView(wav);
+  const wr=(off,str)=>{for(let i=0;i<str.length;i++)view.setUint8(off+i,str.charCodeAt(i));};
+  wr(0,'RIFF');
+  view.setUint32(4,36+len,true);
+  wr(8,'WAVE');
+  wr(12,'fmt ');
+  view.setUint32(16,16,true);
+  view.setUint16(20,1,true);
+  view.setUint16(22,1,true);
+  view.setUint32(24,sr,true);
+  view.setUint32(28,sr*2,true);
+  view.setUint16(32,2,true);
+  view.setUint16(34,16,true);
+  wr(36,'data');
+  view.setUint32(40,len,true);
+  new Uint8Array(wav,44).set(pcmBytes);
+  return new Blob([wav],{type:'audio/wav'});
+}
+
 function setSpeakingUI(on){
   auraState.speaking=!!on;
+  if(!on)auraState.previewingVoiceId=null;
   document.querySelectorAll('.aura-avatar-btn').forEach(el=>el.classList.toggle('is-speaking',!!on));
+  document.querySelectorAll('.voice-card[data-voice]').forEach(el=>{
+    el.classList.toggle('is-playing',!!on && el.dataset.voice===auraState.previewingVoiceId);
+  });
+  const stopBtn=$('#studioStopBtn');
+  if(stopBtn)stopBtn.disabled=!on;
 }
 
 function stopAuraSpeech(){
@@ -569,54 +616,115 @@ function stopAuraSpeech(){
   activeAuraAbort=null;
   try{if(activeAuraAudioSource){activeAuraAudioSource.stop();activeAuraAudioSource.disconnect();}}catch(e){}
   activeAuraAudioSource=null;
+  try{
+    if(activeAuraHtmlAudio){
+      activeAuraHtmlAudio.pause();
+      activeAuraHtmlAudio.removeAttribute('src');
+    }
+  }catch(e){}
+  activeAuraHtmlAudio=null;
+  if(activeAuraBlobUrl){
+    try{URL.revokeObjectURL(activeAuraBlobUrl);}catch(e){}
+    activeAuraBlobUrl=null;
+  }
   try{if('speechSynthesis' in window)window.speechSynthesis.cancel();}catch(e){}
   setSpeakingUI(false);
 }
 
-async function playBase64PcmAudio(b64,mimeType,rate){
-  const ctx=ensureAudioCtx();
-  if(!ctx)throw new Error('No AudioContext');
+async function playBase64PcmAudio(b64,mimeType,rate,pitchSt){
   const bin=atob(b64);
   const bytes=new Uint8Array(bin.length);
   for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
 
   const mt=String(mimeType||'').toLowerCase();
   const isRiff=bytes.length>=4 && bytes[0]===0x52 && bytes[1]===0x49 && bytes[2]===0x46 && bytes[3]===0x46;
-  let audioBuf=null;
+  const rateMatch=mt.match(/rate=(\d+)/i);
+  const sampleRate=rateMatch?(+rateMatch[1]||24000):24000;
+  const safeRate=Math.max(0.5,Math.min(2.0,+rate||1.0));
+  const safePitch=Math.max(-6,Math.min(6,parseFloat(pitchSt)||0));
 
-  if(isRiff || /wav|mp3|mpeg|ogg/.test(mt)){
-    audioBuf=await ctx.decodeAudioData(bytes.buffer.slice(0));
-  } else {
-    const rateMatch=mt.match(/rate=(\d+)/i);
-    const sampleRate=rateMatch?(+rateMatch[1]||24000):24000;
-    const samples=Math.floor(bytes.length/2);
-    const floatData=new Float32Array(samples);
-    const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
-    for(let i=0;i<samples;i++){
-      floatData[i]=view.getInt16(i*2,true)/32768;
+  async function playViaWebAudio(){
+    const ctx=ensureAudioCtx();
+    if(!ctx)throw new Error('No AudioContext');
+    let audioBuf=null;
+    if(isRiff || /wav|mp3|mpeg|ogg/.test(mt)){
+      audioBuf=await ctx.decodeAudioData(bytes.buffer.slice(0));
+    } else {
+      const samples=Math.floor(bytes.length/2);
+      const floatData=new Float32Array(samples);
+      const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+      for(let i=0;i<samples;i++)floatData[i]=view.getInt16(i*2,true)/32768;
+      audioBuf=ctx.createBuffer(1,samples,sampleRate);
+      audioBuf.copyToChannel(floatData,0);
     }
-    audioBuf=ctx.createBuffer(1,samples,sampleRate);
-    audioBuf.copyToChannel(floatData,0);
+    return new Promise(resolve=>{
+      try{if(activeAuraAudioSource){activeAuraAudioSource.stop();activeAuraAudioSource.disconnect();}}catch(e){}
+      const src=ctx.createBufferSource();
+      src.buffer=audioBuf;
+      src.playbackRate.value=safeRate;
+      if(src.detune)src.detune.value=safePitch*100;
+      src.connect(ctx.destination);
+      activeAuraAudioSource=src;
+      setSpeakingUI(true);
+      src.onended=()=>{
+        if(activeAuraAudioSource===src)activeAuraAudioSource=null;
+        setSpeakingUI(false);
+        resolve();
+      };
+      src.start(0);
+    });
   }
 
-  return new Promise(resolve=>{
-    try{if(activeAuraAudioSource){activeAuraAudioSource.stop();activeAuraAudioSource.disconnect();}}catch(e){}
-    const src=ctx.createBufferSource();
-    src.buffer=audioBuf;
-    src.playbackRate.value=Math.max(0.75,Math.min(1.4,+rate||1.0));
-    src.connect(ctx.destination);
-    activeAuraAudioSource=src;
+  if(Math.abs(safePitch)<0.05 && typeof HTMLAudioElement!=='undefined'){
+    const blob=(isRiff || /wav|mp3|mpeg|ogg/.test(mt))
+      ? new Blob([bytes],{type:mt.split(';')[0]||'audio/wav'})
+      : pcmToWavBlob(bytes,sampleRate);
+    const url=URL.createObjectURL(blob);
+    if(activeAuraBlobUrl){try{URL.revokeObjectURL(activeAuraBlobUrl);}catch(e){}}
+    activeAuraBlobUrl=url;
+    const audio=new Audio(url);
+    audio.preservesPitch=true;
+    audio.mozPreservesPitch=true;
+    audio.webkitPreservesPitch=true;
+    audio.playbackRate=safeRate;
+    activeAuraHtmlAudio=audio;
     setSpeakingUI(true);
-    src.onended=()=>{
-      if(activeAuraAudioSource===src)activeAuraAudioSource=null;
-      setSpeakingUI(false);
-      resolve();
-    };
-    src.start(0);
-  });
+    return new Promise(resolve=>{
+      let settled=false;
+      const done=()=>{
+        if(settled)return;
+        settled=true;
+        if(activeAuraHtmlAudio===audio)activeAuraHtmlAudio=null;
+        if(activeAuraBlobUrl===url){
+          try{URL.revokeObjectURL(url);}catch(e){}
+          activeAuraBlobUrl=null;
+        }
+        setSpeakingUI(false);
+        resolve();
+      };
+      audio.onended=done;
+      audio.onerror=()=>{
+        done();
+        playViaWebAudio().then(resolve).catch(resolve);
+      };
+      const p=audio.play();
+      if(p && typeof p.catch==='function'){
+        p.catch(()=>{
+          if(activeAuraHtmlAudio===audio)activeAuraHtmlAudio=null;
+          if(activeAuraBlobUrl===url){
+            try{URL.revokeObjectURL(url);}catch(e){}
+            activeAuraBlobUrl=null;
+          }
+          playViaWebAudio().then(resolve).catch(()=>{setSpeakingUI(false);resolve();});
+        });
+      }
+    });
+  }
+
+  return playViaWebAudio();
 }
 
-function speakBrowserNatural(clean,geminiVoiceId,rate){
+function speakBrowserNatural(clean,geminiVoiceId,rate,pitchSt,emotion){
   if(!('speechSynthesis' in window))return;
   try{
     window.speechSynthesis.cancel();
@@ -631,33 +739,38 @@ function speakBrowserNatural(clean,geminiVoiceId,rate){
     }
     if(chosen)utt.voice=chosen;
     const isMaleVoice=chosen&&MALE_NATURAL_RE.test(chosen.name||'');
-    utt.rate=Math.max(0.85,Math.min(1.3,+rate||0.98));
-    utt.pitch=isMaleVoice?0.96:1.03;
+    const emVal=(emotion===undefined||emotion===null)?50:+emotion;
+    const emOffset=(emVal-50)*0.002;
+    const basePitch=isMaleVoice?0.94:1.02;
+    utt.rate=Math.max(0.5,Math.min(2.0,+rate||1.0));
+    utt.pitch=Math.max(0.5,Math.min(1.8,basePitch+((parseFloat(pitchSt)||0)*0.08)+emOffset));
     utt.onstart=()=>setSpeakingUI(true);
     utt.onend=utt.onerror=()=>setSpeakingUI(false);
     window.speechSynthesis.speak(utt);
   }catch(e){setSpeakingUI(false);}
 }
 
-async function speakWithGeminiTTS(clean,voiceName,apiKey,rate){
+async function speakWithGeminiTTS(clean,voiceName,apiKey,rate,pitchSt,emotion){
   const vName=voiceName||'Aoede';
-  const cacheKey=vName+'|'+clean;
+  const em=voiceEmotionMeta(emotion);
+  const cacheKey=vName+'|'+em.bucket+'|'+clean;
   try{
     if(geminiAudioCache.has(cacheKey)){
       const cached=geminiAudioCache.get(cacheKey);
-      await playBase64PcmAudio(cached.data,cached.mimeType,rate);
+      await playBase64PcmAudio(cached.data,cached.mimeType,rate,pitchSt);
       return;
     }
     const ctrl=new AbortController();
     activeAuraAbort=ctrl;
     setSpeakingUI(true);
+    const promptText=em.geminiCue+': '+clean;
     const url=`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(apiKey)}`;
     const resp=await fetch(url,{
       method:'POST',
       signal:ctrl.signal,
       headers:{'Content-Type':'application/json'},
       body:JSON.stringify({
-        contents:[{parts:[{text:clean}]}],
+        contents:[{parts:[{text:promptText}]}],
         generationConfig:{
           responseModalities:['AUDIO'],
           speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:vName}}}
@@ -676,12 +789,12 @@ async function speakWithGeminiTTS(clean,voiceName,apiKey,rate){
     }
     geminiAudioCache.set(cacheKey,item);
     activeAuraAbort=null;
-    await playBase64PcmAudio(item.data,item.mimeType,rate);
+    await playBase64PcmAudio(item.data,item.mimeType,rate,pitchSt);
   }catch(e){
     activeAuraAbort=null;
     setSpeakingUI(false);
     if(e&&e.name==='AbortError')return;
-    speakBrowserNatural(clean,vName,rate);
+    speakBrowserNatural(clean,vName,rate,pitchSt,emotion);
   }
 }
 
@@ -691,15 +804,25 @@ function speakAura(text,opts){
   const clean=String(text||'').replace(/\*\*/g,'').replace(/[•✓▶]/g,'').trim();
   if(!clean)return;
   stopAuraSpeech();
+  if(opts.previewVoiceId)auraState.previewingVoiceId=opts.previewVoiceId;
   const prof=state.profile||{};
-  const gVoice=prof.auraGeminiVoice||'Aoede';
+  const gVoice=opts.voiceId||prof.auraGeminiVoice||'Aoede';
   const apiKey=String(prof.geminiApiKey||'').trim();
-  const rate=+prof.auraVoiceRate||1.0;
+  const rate=opts.rate!=null?+opts.rate:(+prof.auraVoiceRate||1.0);
+  const pitchSt=opts.pitch!=null?+opts.pitch:(prof.auraVoicePitch!=null?+prof.auraVoicePitch:0);
+  const emotion=opts.emotion!=null?+opts.emotion:(prof.auraVoiceEmotion!=null?+prof.auraVoiceEmotion:50);
   if(apiKey){
-    speakWithGeminiTTS(clean,gVoice,apiKey,rate);
+    speakWithGeminiTTS(clean,gVoice,apiKey,rate,pitchSt,emotion);
   } else {
-    speakBrowserNatural(clean,gVoice,rate);
+    speakBrowserNatural(clean,gVoice,rate,pitchSt,emotion);
   }
+}
+
+function previewStudioVoice(voiceId,customText){
+  const gv=GEMINI_VOICES.find(g=>g.id===voiceId)||GEMINI_VOICES[0];
+  const sampleText=customText||gv.sample||`Hi, I'm Aura speaking in the ${gv.name} style.`;
+  speakAura(sampleText,{force:true,voiceId:gv.id,previewVoiceId:gv.id});
+  return gv;
 }
 
 function spawnWaterRipples(){
@@ -2521,7 +2644,7 @@ function paintOnboardingModal(){
       wizDraft.auraGeminiVoice=btn.dataset.wizVoice;
       paintOnboardingModal();
       const gv=GEMINI_VOICES.find(g=>g.id===wizDraft.auraGeminiVoice);
-      if(gv)speakBrowserNatural(`Hi, I'm Aura using the ${gv.name} style.`,gv.id,1.0);
+      if(gv)previewStudioVoice(gv.id);
     };
   });
 
