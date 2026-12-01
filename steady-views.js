@@ -458,21 +458,33 @@ function viewBody(){
   const prot=state.protein[k]||0,wDone=state.workoutDone[k]||{};
   const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
   const recs=activeRecipes();
+  const servingsMap=state.mealServings||{};
   const shopMap={'Meat & Seafood':[],'Dairy & Eggs':[],'Produce':[],'Pantry':[]};
   const seen={};
   days.forEach(d=>{
     const r=recs.find(x=>x.id===state.mealPlan[d])||RECIPES.find(x=>x.id===state.mealPlan[d])||recs[0];
+    const ppl=+(servingsMap[d]||r.baseServings||2);
+    const base=+(r.baseServings||2);
+    const mult=ppl!==base?` (${ppl} ppl · ${(ppl/base).toFixed(1).replace(/\.0$/,'')}x)`:` (${ppl} ppl)`;
     if(r&&r.ingredients){
       r.ingredients.forEach(ing=>{
-        if(!seen[ing.item]){
-          seen[ing.item]=true;
-          (shopMap[ing.cat]=shopMap[ing.cat]||[]).push(ing.item);
+        const label=ing.item+(ppl!==base?mult:'');
+        if(!seen[label]){
+          seen[label]=true;
+          (shopMap[ing.cat]=shopMap[ing.cat]||[]).push(label);
         }
       });
     }
   });
   state.customGroceries.forEach(g=>{
     if(!seen[g]){seen[g]=true;shopMap['Pantry'].push(g);}
+  });
+
+  // Group favorite recipes by category
+  const byCat={};
+  recs.forEach(r=>{
+    const cat=r.category||'Custom & Favorites';
+    (byCat[cat]=byCat[cat]||[]).push(r);
   });
 
   return `
@@ -508,17 +520,23 @@ function viewBody(){
         </section>
 
         <section class="card">
-          <div class="hd"><h3>Weekly High-Protein Meal Plan</h3><span class="hint small">Populated from your Favorite Dishes</span></div>
+          <div class="hd"><h3>Weekly High-Protein Meal Plan</h3><span class="hint small">Select dish &amp; people cooking for</span></div>
           <table class="tbl">
-            <thead><tr><th>Day</th><th>Selected High-Protein Recipe</th><th>Protein</th></tr></thead>
+            <thead><tr><th>Day</th><th>Selected High-Protein Recipe</th><th>People</th><th>Protein</th></tr></thead>
             <tbody>
               ${days.map(d=>{
                 const curR=recs.find(r=>r.id===state.mealPlan[d])||RECIPES.find(r=>r.id===state.mealPlan[d])||recs[0];
+                const ppl=+(servingsMap[d]||curR.baseServings||2);
                 return `<tr>
                   <td><b>${d}</b></td>
                   <td>
                     <select data-field="meal-day" data-day="${d}">
                       ${recs.map(r=>`<option value="${r.id}" ${r.id===curR.id?'selected':''}>${esc(r.name)} (${r.protein}g)</option>`).join('')}
+                    </select>
+                  </td>
+                  <td>
+                    <select data-field="meal-servings" data-day="${d}" style="width:70px">
+                      ${[1,2,3,4,5,6,7,8].map(n=>`<option value="${n}" ${n===ppl?'selected':''}>${n} ppl</option>`).join('')}
                     </select>
                   </td>
                   <td class="mono"><b>${curR.protein}g</b></td>
@@ -528,16 +546,50 @@ function viewBody(){
           </table>
         </section>
 
-        <section class="card">
-          <div class="hd"><h3>Your Active High-Protein Recipes (${recs.length})</h3><a class="btn sm link" href="#prefs">+ Add/Manage Favorites</a></div>
-          ${recs.map(r=>`
-            <details class="sec" style="padding-top:10px">
-              <summary style="cursor:pointer;font-weight:600">${esc(r.name)} — <span class="tag good">${r.protein}g protein</span> <span class="hint small">(${r.cals||550} kcal · ${r.prep||'15 min'})</span></summary>
-              <p class="hint" style="margin:8px 0">${esc(r.steps||'')}</p>
-              <p class="small"><b>Ingredients:</b> ${(r.ingredients||[]).map(i=>esc(i.item)).join(' · ')}</p>
-            </details>
+        <details class="card" open>
+          <summary style="cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between">
+            <div>
+              <h3 style="margin:0">Favorite Recipes &amp; URL Importer (${recs.length})</h3>
+              <p class="hint small" style="margin:2px 0 0">Categorized favorites · Import any recipe URL · Add directly to Meal Plan &amp; Shopping List</p>
+            </div>
+            <span class="tag">Expand / Collapse</span>
+          </summary>
+
+          <form class="card soft" data-form="import-recipe-url" style="margin-top:12px;padding:12px">
+            <span class="lab">Import Recipe from URL (Parses Ingredients, Single-Serving Macros &amp; Steps)</span>
+            <div class="inline" style="margin-top:6px">
+              <input type="url" name="url" placeholder="https://www.allrecipes.com/recipe/..." required>
+              <button class="btn sm solid" type="submit" id="importRecipeBtn">Import Recipe</button>
+            </div>
+          </form>
+
+          ${Object.keys(byCat).map(cat=>`
+            <div class="sec" style="padding-top:12px">
+              <span class="lab" style="color:var(--accent)">${esc(cat)} (${byCat[cat].length})</span>
+              ${byCat[cat].map(r=>`
+                <details class="card soft" style="padding:10px 12px;margin-top:8px">
+                  <summary style="cursor:pointer;font-weight:600;font-size:14px">
+                    ${esc(r.name)} — <span class="tag good">${r.protein}g P</span> <span class="hint small">(${r.cals||550} kcal · ${r.carbs||30}g C · ${r.fat||18}g F / serving · ${r.prep||'20 min'})</span>
+                  </summary>
+                  <div style="margin-top:10px">
+                    <p class="small" style="margin-bottom:6px"><b>Ingredients:</b> ${(r.ingredients||[]).map(i=>esc(i.item)).join(' · ')}</p>
+                    <p class="hint small" style="white-space:pre-line;margin-bottom:10px"><b>Steps:</b> ${esc(r.steps||'')}</p>
+                    <div class="row" style="gap:8px;align-items:center;padding-top:8px;border-top:1px solid var(--line)">
+                      <span class="small"><b>Add to Plan:</b></span>
+                      <select id="planDay_${r.id}" style="width:auto;padding:4px 8px">
+                        ${days.map(d=>`<option value="${d}">${d}</option>`).join('')}
+                      </select>
+                      <select id="planPpl_${r.id}" style="width:auto;padding:4px 8px">
+                        ${[1,2,3,4,5,6,7,8].map(n=>`<option value="${n}" ${n===(r.baseServings||2)?'selected':''}>${n} ${n===1?'person':'people'}</option>`).join('')}
+                      </select>
+                      <button class="btn sm solid" type="button" data-act="add-recipe-to-plan" data-id="${r.id}">+ Add to Meal Plan &amp; List</button>
+                    </div>
+                  </div>
+                </details>
+              `).join('')}
+            </div>
           `).join('')}
-        </section>
+        </details>
       </div>
 
       <div class="stack">
@@ -1283,6 +1335,18 @@ function act(a,el){
     case 'quick':{const q=QUICK[d.q];if(!q)break;location.hash='chief';sendChief(q.text);break;}
     case 'clear-chat':state.messages=[];save();render();break;
     case 'workout-toggle':{const w=state.workoutDone[k]=state.workoutDone[k]||{};w[d.id]=!w[d.id];if(w[d.id])(state.checks[k]=state.checks[k]||{})['workout']=true;save();render();toast('Workout logged!');break;}
+    case 'add-recipe-to-plan':{
+      const dayEl=document.getElementById('planDay_'+d.id);
+      const pplEl=document.getElementById('planPpl_'+d.id);
+      const day=dayEl?dayEl.value:'Mon';
+      const ppl=pplEl?+pplEl.value:2;
+      state.mealPlan[day]=d.id;
+      state.mealServings=state.mealServings||{};
+      state.mealServings[day]=ppl;
+      save();render();
+      toast(`Added to ${day} for ${ppl} ${ppl===1?'person':'people'} — shopping list updated!`);
+      break;
+    }
     case 'copy-grocery':{
       const items=Array.from(document.querySelectorAll('[data-field="groc-chk"]')).map(x=>(x.checked?'[x] ':'[ ] ')+x.dataset.item).join('\n');
       if(navigator.clipboard)navigator.clipboard.writeText(items).then(()=>toast('Weekly grocery list copied to clipboard!'));
@@ -1359,6 +1423,7 @@ function field(f,el){
     case 'big3d':ensureBig3(k)[+d.i].done=el.checked;save();render();break;
     case 'task':{const t=state.tasks.find(x=>x.id===d.id);if(t){t.done=el.checked;save();render();}break;}
     case 'meal-day':state.mealPlan[d.day]=el.value;save();render();break;
+    case 'meal-servings':state.mealServings=state.mealServings||{};state.mealServings[d.day]=+el.value||2;save();render();break;
     case 'groc-chk':state.groceryChecked[d.item]=el.checked;save();render();break;
     case 'tr-chk':state.tradeRules.checklist[+d.i]=el.checked;save();render();break;
     case 'diy-step':{const p=state.projects.find(x=>x.id===d.pid);if(p&&p.steps[+d.idx]){p.steps[+d.idx].done=el.checked;save();render();}break;}
@@ -1395,6 +1460,12 @@ function form(f,el){
     case 'win':{const inp=el.querySelector('input'),v=inp.value.trim();if(v){state.wins.push({id:rid(),t:v,d:k});save();render();toast('Win logged!');}break;}
     case 'chat':{const inp=el.querySelector('textarea'),v=inp.value.trim();if(v){inp.value='';sendChief(v);}break;}
     case 'grocery':{const inp=el.querySelector('input'),v=inp.value.trim();if(v){state.customGroceries.push(v);save();render();}break;}
+    case 'import-recipe-url':{
+      const inp=el.querySelector('input[name="url"]');
+      const url=inp?inp.value.trim():'';
+      if(url)importRecipeFromUrl(url);
+      break;
+    }
     case 'watch':{
       const sym=el.sym.value.trim().toUpperCase(),level=el.level.value.trim(),note=el.note.value.trim();
       if(sym){state.watchlist.push({id:rid(),sym,bias:'Watch',level,note});save();render();}
@@ -1470,6 +1541,113 @@ function form(f,el){
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&main.contains(b)){if(b.tagName==='A')return;act(b.dataset.act,b);}else if(b&&$('#modalRoot').contains(b)){act(b.dataset.act,b);}});
 document.addEventListener('change',e=>{const f=e.target.closest('[data-field]');if(f&&main.contains(f))field(f.dataset.field,f);});
 document.addEventListener('submit',e=>{const f=e.target.closest('form[data-form]');if(f&&main.contains(f)){e.preventDefault();form(f.dataset.form,f);}});
+
+function categorizeIngredient(txt){
+  const t=txt.toLowerCase();
+  if(/chicken|beef|steak|salmon|shrimp|turkey|pork|fish|tuna|bacon|sausage|lamb|meat/.test(t))return 'Meat & Seafood';
+  if(/milk|cheese|yogurt|egg|butter|cream|kefir|feta|cheddar|mozzarella|parmesan/.test(t))return 'Dairy & Eggs';
+  if(/spinach|tomato|lettuce|onion|garlic|pepper|potato|avocado|cucumber|asparagus|dill|lemon|lime|berry|berries|cilantro|carrot|broccoli|salad|apple|banana/.test(t))return 'Produce';
+  return 'Pantry';
+}
+
+function estimateMacrosFromIngredients(ings,servings){
+  let p=0,c=0,f=0;
+  ings.forEach(i=>{
+    const t=i.item.toLowerCase();
+    if(/chicken|turkey|beef|steak|salmon|shrimp|fish|tuna|protein/.test(t)){p+=28;f+=6;}
+    else if(/egg|cheese|yogurt|cottage|kefir/.test(t)){p+=12;f+=6;c+=4;}
+    else if(/rice|quinoa|pasta|orzo|oat|bread|pita|potato|bean|flour|sugar|honey/.test(t)){c+=28;p+=4;}
+    else if(/oil|butter|avocado|nut|almond|peanut/.test(t)){f+=12;}
+    else{c+=5;p+=1;}
+  });
+  const s=Math.max(1,servings||2);
+  const prot=Math.max(15,Math.round(p/s));
+  const carbs=Math.max(8,Math.round(c/s));
+  const fat=Math.max(5,Math.round(f/s));
+  return {protein:prot,carbs,fat,cals:prot*4+carbs*4+fat*9};
+}
+
+async function importRecipeFromUrl(url){
+  const btn=document.getElementById('importRecipeBtn');
+  if(btn){btn.disabled=true;btn.textContent='Importing…';}
+  try{
+    let html='';
+    try{
+      const r=await fetch('https://api.allorigins.win/raw?url='+encodeURIComponent(url));
+      if(r.ok)html=await r.text();
+    }catch(e){}
+    if(!html){
+      const r2=await fetch('https://corsproxy.io/?'+encodeURIComponent(url));
+      if(r2.ok)html=await r2.text();
+    }
+    if(!html)throw new Error('Could not fetch recipe page (CORS or network blocked).');
+
+    const doc=new DOMParser().parseFromString(html,'text/html');
+    let recipeObj=null;
+    doc.querySelectorAll('script[type="application/ld+json"]').forEach(sc=>{
+      if(recipeObj)return;
+      try{
+        const j=JSON.parse(sc.textContent);
+        const arr=Array.isArray(j)?j:(j['@graph']?j['@graph']:[j]);
+        recipeObj=arr.find(x=>x&&(x['@type']==='Recipe'||(Array.isArray(x['@type'])&&x['@type'].includes('Recipe'))));
+      }catch(e){}
+    });
+
+    let name=(recipeObj&&recipeObj.name)||(doc.querySelector('h1')&&doc.querySelector('h1').textContent.trim())||'Imported Recipe';
+    let rawIngs=(recipeObj&&Array.isArray(recipeObj.recipeIngredient))?recipeObj.recipeIngredient:[];
+    if(!rawIngs.length){
+      rawIngs=Array.from(doc.querySelectorAll('[class*="ingredient"] li, .ingredients li')).map(li=>li.textContent.trim()).filter(Boolean).slice(0,20);
+    }
+    const ingredients=rawIngs.map(txt=>({item:txt.replace(/\s+/g,' ').trim(),cat:categorizeIngredient(txt)}));
+
+    let stepsList=[];
+    if(recipeObj&&recipeObj.recipeInstructions){
+      const inst=Array.isArray(recipeObj.recipeInstructions)?recipeObj.recipeInstructions:[recipeObj.recipeInstructions];
+      inst.forEach(st=>{
+        if(typeof st==='string')stepsList.push(st.trim());
+        else if(st&&st.text)stepsList.push(st.text.trim());
+        else if(st&&Array.isArray(st.itemListElement))st.itemListElement.forEach(sub=>{if(sub&&sub.text)stepsList.push(sub.text.trim());});
+      });
+    }
+    if(!stepsList.length){
+      stepsList=Array.from(doc.querySelectorAll('[class*="instruction"] li, .instructions li, ol li')).map(li=>li.textContent.trim()).filter(Boolean).slice(0,12);
+    }
+    const steps=stepsList.length?stepsList.map((s,i)=>`${i+1}. ${s}`).join('\n'):'Follow source recipe instructions.';
+
+    let baseServings=2;
+    if(recipeObj&&recipeObj.recipeYield){
+      const y=Array.isArray(recipeObj.recipeYield)?recipeObj.recipeYield[0]:recipeObj.recipeYield;
+      const m=String(y).match(/\d+/);
+      if(m)baseServings=Math.max(1,Math.min(12,+m[0]));
+    }
+
+    const nut=(recipeObj&&recipeObj.nutrition)||{};
+    const num=v=>{const m=String(v||'').match(/\d+/);return m?+m[0]:0;};
+    const est=estimateMacrosFromIngredients(ingredients,baseServings);
+    const protein=num(nut.proteinContent)||est.protein;
+    const carbs=num(nut.carbohydrateContent)||est.carbs;
+    const fat=num(nut.fatContent)||est.fat;
+    const cals=num(nut.calories)||est.cals;
+
+    const id='imp_'+rid();
+    state.profile.customDishes=state.profile.customDishes||[];
+    state.profile.customDishes.unshift({
+      id,name:name.slice(0,90),category:'Imported Recipes',slot:'Imported',
+      protein,carbs,fat,cals,baseServings,prep:'25 min',
+      ingredients:ingredients.length?ingredients:[{item:'See source recipe: '+url,cat:'Pantry'}],
+      steps
+    });
+    state.profile.favoriteDishes=state.profile.favoriteDishes||[];
+    if(!state.profile.favoriteDishes.includes(id))state.profile.favoriteDishes.unshift(id);
+    save();render();
+    toast(`Imported "${name.slice(0,40)}"! Added to Favorites.`);
+  }catch(e){
+    toast('Import failed: '+e.message);
+  }finally{
+    const b=document.getElementById('importRecipeBtn');
+    if(b){b.disabled=false;b.textContent='Import Recipe';}
+  }
+}
 
 /* ---------- Boot Session or Prompt Login ---------- */
 (function initApp(){
