@@ -628,7 +628,7 @@ function viewAura(){
         </div>
       </div>
       <div class="row">
-        <a class="btn sm" href="#prefs">Customize Avatar &amp; Voice</a>
+        <a class="btn sm" href="#prefs">Voice Studio &amp; Avatar</a>
         <button class="btn sm" data-act="clear-chat">Clear History</button>
       </div>
     </header>
@@ -1317,6 +1317,126 @@ function viewConnect(){
     </div>`;
 }
 
+function renderVoiceStudioPanel(p,voices){
+  const curVoice=p.auraGeminiVoice||'Aoede';
+  const rate=Math.min(2.0,Math.max(0.5,parseFloat(p.auraVoiceRate)||1.0));
+  const pitchSt=(p.auraVoicePitch===undefined||p.auraVoicePitch===''||isNaN(parseFloat(p.auraVoicePitch)))?0:Math.min(6,Math.max(-6,parseFloat(p.auraVoicePitch)));
+  const emotion=(p.auraVoiceEmotion===undefined||p.auraVoiceEmotion===''||isNaN(parseFloat(p.auraVoiceEmotion)))?50:Math.min(100,Math.max(0,Math.round(parseFloat(p.auraVoiceEmotion))));
+  const emMeta=voiceEmotionMeta(emotion);
+
+  return `
+    <div class="sec" style="display:grid;gap:12px">
+      <label class="row" style="cursor:pointer">
+        <input type="checkbox" data-field="prof-bool" data-k="auraAudio" ${p.auraAudio?'checked':''} style="width:18px;height:18px;accent-color:var(--indigo-bright)">
+        <span><b>Enable Aura Speaker Audio</b> (Speak readouts &amp; check-ins aloud)</span>
+      </label>
+
+      <div class="voice-studio-panel" id="voiceStudioPanel">
+        <div class="hd">
+          <div>
+            <p class="eyebrow" style="color:#A5B4FC">Voice Studio</p>
+            <h4 style="margin:2px 0 0;font:700 16px/1.2 var(--font-display)">Persona Selector &amp; Delivery Tuning</h4>
+          </div>
+          <div class="row" style="gap:6px">
+            <span class="tag ${p.geminiApiKey?'good':'indigo'}">${p.geminiApiKey?'Gemini HD TTS Active':'Natural Persona Match'}</span>
+            <button class="btn xs" type="button" id="studioStopBtn" data-act="studio-stop" ${auraState.speaking?'':'disabled'}>■ Stop</button>
+            <button class="btn xs indigo" type="button" data-act="studio-preview">▶ Preview</button>
+          </div>
+        </div>
+
+        <div>
+          <span class="lab">1. Voice Selector (Click Any Card to Preview Sample)</span>
+          <div class="voice-grid">
+            ${GEMINI_VOICES.map(gv=>{
+              const sel=curVoice===gv.id;
+              const playing=auraState.speaking && auraState.previewingVoiceId===gv.id;
+              return `<button type="button" class="voice-card ${sel?'sel':''}${playing?' is-playing':''}" data-act="pref-gemini-voice" data-voice="${gv.id}">
+                <div class="voice-card-top">
+                  <b>${esc(gv.name)}</b>
+                  <span class="voice-gender">${esc(gv.gender)}</span>
+                </div>
+                <small>${esc(gv.style)}</small>
+                <span class="voice-card-sample">“${esc(gv.sample)}”</span>
+                <div class="voice-card-foot">
+                  <span>${sel?'✓ Selected':'Select'}</span>
+                  <span class="voice-play-txt">▶ Preview</span>
+                  <span class="voice-eq" aria-hidden="true"><i></i><i></i><i></i></span>
+                </div>
+              </button>`;
+            }).join('')}
+          </div>
+        </div>
+
+        <div class="studio-controls">
+          <div class="hd">
+            <span class="lab" style="margin:0">2. Studio Controls</span>
+            <div class="row" style="gap:6px">
+              <button class="btn xs indigo" type="button" data-act="studio-preview">▶ Preview Current Settings</button>
+              <button class="btn xs" type="button" data-act="studio-reset">↺ Reset Studio</button>
+            </div>
+          </div>
+
+          <div class="studio-slider-row">
+            <div class="studio-slider-hd">
+              <label class="lab" for="studioSpeedSlider" style="margin:0">Speaking Speed</label>
+              <span class="studio-val" id="studioSpeedVal">${rate.toFixed(2)}x</span>
+            </div>
+            <input class="studio-range" id="studioSpeedSlider" type="range" min="0.5" max="2.0" step="0.05" value="${esc(rate)}" data-field="prof-float" data-k="auraVoiceRate">
+            <div class="studio-ticks"><span>0.5x Slower</span><span>1.0x Normal</span><span>2.0x Faster</span></div>
+          </div>
+
+          <div class="studio-slider-row">
+            <div class="studio-slider-hd">
+              <label class="lab" for="studioPitchSlider" style="margin:0">Pitch</label>
+              <span class="studio-val" id="studioPitchVal">${esc(voicePitchLabel(pitchSt))}</span>
+            </div>
+            <input class="studio-range" id="studioPitchSlider" type="range" min="-6" max="6" step="0.5" value="${esc(pitchSt)}" data-field="prof-float" data-k="auraVoicePitch">
+            <div class="studio-ticks"><span>-6 st Deeper</span><span>0 st Natural</span><span>+6 st Brighter</span></div>
+          </div>
+
+          <div class="studio-slider-row">
+            <div class="studio-slider-hd">
+              <label class="lab" for="studioEmotionSlider" style="margin:0">Stability / Emotion</label>
+              <span class="studio-val" id="studioEmotionVal">${emotion}% · ${esc(emMeta.label)}</span>
+            </div>
+            <input class="studio-range" id="studioEmotionSlider" type="range" min="0" max="100" step="5" value="${esc(emotion)}" data-field="prof-float" data-k="auraVoiceEmotion">
+            <div class="studio-ticks"><span>0% Stable</span><span>50% Balanced</span><span>100% Expressive</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card soft" style="padding:10px 12px">
+        <div class="hd">
+          <label class="lab" for="geminiKeyIn" style="margin:0">Gemini API Key (Optional · Ultra-Realistic HD Voice)</label>
+          <a class="btn xs link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get Free Key ↗</a>
+        </div>
+        <input type="password" id="geminiKeyIn" data-field="prof" data-k="geminiApiKey" value="${esc(p.geminiApiKey||'')}" placeholder="Optional Google AI Studio key for live Gemini HD voices…">
+        <p class="hint small">Stored privately in your browser only. Without a key, Aura filters out robotic voices and picks your device’s most natural human voice matching your selected persona.</p>
+      </div>
+
+      <div class="grid-2 equal" style="gap:10px">
+        <div>
+          <label class="lab">Device Natural Voice Fallback (${voices.length} Natural Voices)</label>
+          <select data-field="prof" data-k="auraVoiceName">
+            <option value="">Auto-Match Selected Gemini Persona</option>
+            ${voices.map(v=>`<option value="${esc(v.name)}" ${p.auraVoiceName===v.name?'selected':''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="lab">Reminder / Idle Check Interval (Max 10 min)</label>
+          <select data-field="prof-float" data-k="auraReminderMins">
+            ${[2,5,8,10].map(m=>`<option value="${m}" ${Math.min(10,+p.auraReminderMins||10)===m?'selected':''}>Every ${m} minutes${m===10?' (Max)':''}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+
+      <label class="row" style="cursor:pointer">
+        <input type="checkbox" data-field="prof-bool" data-k="auraReminders" ${p.auraReminders!==false?'checked':''} style="width:18px;height:18px;accent-color:var(--indigo-bright)">
+        <span><b>Periodic Attention Reminders</b> (Upcoming, overdue, or idle nudges while app is open)</span>
+      </label>
+    </div>`;
+}
+
 function viewPrefs(){
   const p=state.profile||{};
   const allRecs=RECIPES.concat(p.customDishes||[]);
@@ -1327,7 +1447,7 @@ function viewPrefs(){
     <header class="page-head">
       <div>
         <p class="eyebrow">Personalization &amp; Account Settings · ${esc(currentUser?currentUser.email:'')}</p>
-        <h1>Preferences, Aura Avatar &amp; Voice</h1>
+        <h1>Preferences, Voice Studio &amp; Avatar</h1>
       </div>
       <div class="row">
         <button class="btn indigo" data-act="open-wizard">Launch 6-Module Setup Wizard</button>
@@ -1338,7 +1458,7 @@ function viewPrefs(){
       <div class="stack">
         <section class="card indigo">
           <div class="hd">
-            <h3>Aura Avatar, Speaker Voice &amp; Reminders</h3>
+            <h3>Aura Avatar, Voice Studio &amp; Reminders</h3>
             <span class="tag indigo">Home Focal Point</span>
           </div>
           <div class="hd">
@@ -1365,64 +1485,7 @@ function viewPrefs(){
               </button>`;
             }).join('')}
           </div>
-          <div class="sec">
-            <label class="row" style="cursor:pointer;margin-bottom:8px">
-              <input type="checkbox" data-field="prof-bool" data-k="auraAudio" ${p.auraAudio?'checked':''} style="width:18px;height:18px;accent-color:var(--indigo-bright)">
-              <span><b>Enable Aura Speaker Audio</b> (Speak readouts &amp; check-ins aloud)</span>
-            </label>
-
-            <div>
-              <div class="hd" style="margin-bottom:6px">
-                <span class="lab" style="margin:0">Realistic Gemini Voice Personas (Click to Select &amp; Preview)</span>
-                <span class="tag ${p.geminiApiKey?'good':'indigo'}">${p.geminiApiKey?'Gemini HD TTS Active':'Natural Persona Match'}</span>
-              </div>
-              <div class="voice-grid">
-                ${GEMINI_VOICES.map(gv=>{
-                  const sel=(p.auraGeminiVoice||'Aoede')===gv.id;
-                  return `<button type="button" class="voice-card ${sel?'sel':''}" data-act="pref-gemini-voice" data-voice="${gv.id}">
-                    <b>${esc(gv.name)} · ${esc(gv.gender)}</b>
-                    <small>${esc(gv.style)}</small>
-                  </button>`;
-                }).join('')}
-              </div>
-            </div>
-
-            <div class="card soft" style="padding:10px 12px">
-              <div class="hd">
-                <label class="lab" for="geminiKeyIn" style="margin:0">Gemini API Key (Optional · Ultra-Realistic HD Voice)</label>
-                <a class="btn xs link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get Free Key ↗</a>
-              </div>
-              <input type="password" id="geminiKeyIn" data-field="prof" data-k="geminiApiKey" value="${esc(p.geminiApiKey||'')}" placeholder="Optional Google AI Studio key for live Gemini HD voices…">
-              <p class="hint small">Stored privately in your browser only. Without a key, Aura filters out robotic voices and picks your device’s most natural human voice matching your selected persona.</p>
-            </div>
-
-            <div class="grid-2 equal" style="gap:10px">
-              <div>
-                <label class="lab">Device Natural Voice Fallback (${voices.length} Natural Voices)</label>
-                <select data-field="prof" data-k="auraVoiceName">
-                  <option value="">Auto-Match Selected Gemini Persona</option>
-                  ${voices.map(v=>`<option value="${esc(v.name)}" ${p.auraVoiceName===v.name?'selected':''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('')}
-                </select>
-              </div>
-              <div>
-                <label class="lab">Speech Speed (${esc(p.auraVoiceRate||1.0)}x)</label>
-                <div class="inline">
-                  <input type="range" min="0.85" max="1.25" step="0.05" value="${esc(p.auraVoiceRate||1.0)}" data-field="prof-float" data-k="auraVoiceRate">
-                  <button class="btn sm" type="button" data-act="test-aura-voice">Test Voice</button>
-                </div>
-              </div>
-            </div>
-            <label class="row" style="cursor:pointer;margin-top:6px">
-              <input type="checkbox" data-field="prof-bool" data-k="auraReminders" ${p.auraReminders!==false?'checked':''} style="width:18px;height:18px;accent-color:var(--indigo-bright)">
-              <span><b>Periodic Attention Reminders</b> (Upcoming, overdue, or idle nudges while app is open)</span>
-            </label>
-            <div style="margin-top:4px">
-              <label class="lab">Reminder / Idle Check Interval (Max 10 min)</label>
-              <select data-field="prof-float" data-k="auraReminderMins">
-                ${[2,5,8,10].map(m=>`<option value="${m}" ${Math.min(10,+p.auraReminderMins||10)===m?'selected':''}>Every ${m} minutes${m===10?' (Max)':''}</option>`).join('')}
-              </select>
-            </div>
-          </div>
+          ${renderVoiceStudioPanel(p,voices)}
         </section>
 
         <section class="card">
@@ -1539,6 +1602,27 @@ function bindPrefsListeners(){
         toast('Custom Aura avatar saved!');
       });
     };
+  }
+  const spSl=$('#studioSpeedSlider'),spVal=$('#studioSpeedVal');
+  if(spSl&&spVal){
+    spSl.addEventListener('input',()=>{
+      const v=Math.min(2.0,Math.max(0.5,parseFloat(spSl.value)||1.0));
+      spVal.textContent=v.toFixed(2)+'x';
+    });
+  }
+  const piSl=$('#studioPitchSlider'),piVal=$('#studioPitchVal');
+  if(piSl&&piVal){
+    piSl.addEventListener('input',()=>{
+      const v=Math.min(6,Math.max(-6,parseFloat(piSl.value)||0));
+      piVal.textContent=voicePitchLabel(v);
+    });
+  }
+  const emSl=$('#studioEmotionSlider'),emVal=$('#studioEmotionVal');
+  if(emSl&&emVal){
+    emSl.addEventListener('input',()=>{
+      const v=Math.min(100,Math.max(0,Math.round(parseFloat(emSl.value)||0)));
+      emVal.textContent=v+'% · '+voiceEmotionMeta(v).label;
+    });
   }
 }
 
@@ -1764,10 +1848,18 @@ function act(a,el){
     case 'pref-gemini-voice':{
       state.profile.auraGeminiVoice=d.voice||'Aoede';
       save();
-      render();
-      const gv=GEMINI_VOICES.find(x=>x.id===state.profile.auraGeminiVoice)||GEMINI_VOICES[0];
-      speakAura(`Hi, I'm Aura speaking in the ${gv.name} style.`,{force:true});
-      toast('Aura voice persona set to '+gv.name);
+      if($('#voiceStudioPanel')){
+        document.querySelectorAll('.voice-card[data-voice]').forEach(btn=>{
+          const isSel=btn.dataset.voice===state.profile.auraGeminiVoice;
+          btn.classList.toggle('sel',isSel);
+          const lbl=btn.querySelector('.voice-card-foot span:first-child');
+          if(lbl)lbl.textContent=isSel?'✓ Selected':'Select';
+        });
+      } else {
+        render();
+      }
+      const gv=previewStudioVoice(state.profile.auraGeminiVoice);
+      toast('Previewing '+gv.name+'…');
       break;
     }
     case 'pref-avatar-preset':{
@@ -1779,11 +1871,24 @@ function act(a,el){
       toast('Aura avatar updated!');
       break;
     }
+    case 'studio-preview':
     case 'test-aura-voice':{
-      const ro=generateAuraReadout('tap',null);
-      playAuraChime('tap');
-      speakAura(ro.headline+'. '+ro.body,{force:true});
-      toast('Testing Aura speaker voice…');
+      const gv=previewStudioVoice(state.profile.auraGeminiVoice||'Aoede');
+      toast('Previewing '+gv.name+' with current Studio Controls…');
+      break;
+    }
+    case 'studio-stop':{
+      stopAuraSpeech();
+      toast('Voice preview stopped.');
+      break;
+    }
+    case 'studio-reset':{
+      state.profile.auraVoiceRate=1.0;
+      state.profile.auraVoicePitch=0;
+      state.profile.auraVoiceEmotion=50;
+      save();
+      render();
+      toast('Voice Studio controls reset.');
       break;
     }
     case 'block-time':openBlockTimeModal();break;
@@ -1950,11 +2055,14 @@ function field(f,el){
       break;
     }
     case 'prof-float':{
-      let val=parseFloat(el.value)||1.0;
-      if(d.k==='auraReminderMins')val=Math.min(10,Math.max(1,val));
+      const rawNum=parseFloat(el.value);
+      let val=isNaN(rawNum)?0:rawNum;
+      if(d.k==='auraReminderMins')val=Math.min(10,Math.max(1,val||10));
+      else if(d.k==='auraVoiceRate')val=Math.min(2.0,Math.max(0.5,val||1.0));
+      else if(d.k==='auraVoicePitch')val=Math.min(6,Math.max(-6,val));
+      else if(d.k==='auraVoiceEmotion')val=Math.min(100,Math.max(0,Math.round(val)));
       state.profile[d.k]=val;
       save();
-      if(d.k==='auraVoiceRate')render();
       toast('Setting updated.');
       break;
     }
