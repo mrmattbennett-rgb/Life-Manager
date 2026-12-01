@@ -99,14 +99,14 @@ const AVATAR_PRESETS=[
 ];
 
 const GEMINI_VOICES=[
-  {id:'Aoede',name:'Aoede',gender:'Female',style:'Warm, breezy & natural'},
-  {id:'Kore',name:'Kore',gender:'Female',style:'Calm, firm & grounded'},
-  {id:'Zephyr',name:'Zephyr',gender:'Female',style:'Bright, clear & upbeat'},
-  {id:'Leda',name:'Leda',gender:'Female',style:'Gentle, youthful & soothing'},
-  {id:'Charon',name:'Charon',gender:'Male',style:'Deep, steady & informative'},
-  {id:'Puck',name:'Puck',gender:'Male',style:'Lively, upbeat & conversational'},
-  {id:'Fenrir',name:'Fenrir',gender:'Male',style:'Energetic, confident & direct'},
-  {id:'Orus',name:'Orus',gender:'Male',style:'Focused, steady & clear'}
+  {id:'Aoede',name:'Aoede',gender:'Female',style:'Warm, breezy & natural',sample:"Hey, I'm Aoede. Take a breath—let's lock in on your next win together."},
+  {id:'Kore',name:'Kore',gender:'Female',style:'Calm, firm & grounded',sample:"I'm Kore. Calm, steady, and grounded. One block at a time, you've got this."},
+  {id:'Zephyr',name:'Zephyr',gender:'Female',style:'Bright, clear & upbeat',sample:"Hi! I'm Zephyr. Energy is high—ready to knock out your top priority?"},
+  {id:'Leda',name:'Leda',gender:'Female',style:'Gentle, youthful & soothing',sample:"Hello, I'm Leda. Let's ease into your rhythm with clarity and zero pressure."},
+  {id:'Charon',name:'Charon',gender:'Male',style:'Deep, steady & informative',sample:"This is Charon. Clear signal, zero noise. Here's your next focus block."},
+  {id:'Puck',name:'Puck',gender:'Male',style:'Lively, upbeat & conversational',sample:"Hey there, I'm Puck! Let's turn momentum up and get something shipped right now."},
+  {id:'Fenrir',name:'Fenrir',gender:'Male',style:'Energetic, confident & direct',sample:"I'm Fenrir. Eyes forward—start the clock and execute the first two minutes."},
+  {id:'Orus',name:'Orus',gender:'Male',style:'Focused, steady & clear',sample:"I'm Orus. Sharp focus, clean plan. Ready when you are."}
 ];
 
 const ORBS=[
@@ -548,7 +548,7 @@ const VIEWS=[
   {id:'diy',group:'topics',orbId:'diy',label:'Home & Auto',icon:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>'},
   {id:'family',group:'topics',orbId:'family',label:'Family & Sports',icon:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'},
   {id:'connect',group:'system',label:'Integrations',icon:'<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>'},
-  {id:'prefs',group:'system',label:'Settings & Avatar',icon:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'},
+  {id:'prefs',group:'system',label:'Voice Studio & Settings',icon:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'},
   {id:'team',group:'system',label:'Agents & Brand',icon:'<circle cx="12" cy="6.5" r="3"/><circle cx="5.5" cy="17" r="3"/><circle cx="18.5" cy="17" r="3"/>'}
 ];
 
@@ -599,6 +599,8 @@ function founderPreset(email,name){
       geminiApiKey:'',
       auraVoiceName:'',
       auraVoiceRate:1.0,
+      auraVoicePitch:0,
+      auraVoiceEmotion:50,
       auraReminders:true,
       auraReminderMins:10,
       onboarded:true,
@@ -728,6 +730,8 @@ function freshUserDefaults(email,name){
       geminiApiKey:'',
       auraVoiceName:'',
       auraVoiceRate:1.0,
+      auraVoicePitch:0,
+      auraVoiceEmotion:50,
       auraReminders:true,
       auraReminderMins:10,
       onboarded:false,
@@ -786,7 +790,9 @@ function normalize(s,isFresh,email,name){
   if(typeof o.profile.geminiApiKey!=='string')o.profile.geminiApiKey='';
   if(typeof o.profile.auraReminders!=='boolean')o.profile.auraReminders=true;
   o.profile.auraReminderMins=Math.min(10,Math.max(1,+o.profile.auraReminderMins||10));
-  if(!o.profile.auraVoiceRate)o.profile.auraVoiceRate=1.0;
+  o.profile.auraVoiceRate=Math.min(2.0,Math.max(0.5,parseFloat(o.profile.auraVoiceRate)||1.0));
+  o.profile.auraVoicePitch=(o.profile.auraVoicePitch===undefined||o.profile.auraVoicePitch===''||isNaN(parseFloat(o.profile.auraVoicePitch)))?0:Math.min(6,Math.max(-6,parseFloat(o.profile.auraVoicePitch)));
+  o.profile.auraVoiceEmotion=(o.profile.auraVoiceEmotion===undefined||o.profile.auraVoiceEmotion===''||isNaN(parseFloat(o.profile.auraVoiceEmotion)))?50:Math.min(100,Math.max(0,Math.round(parseFloat(o.profile.auraVoiceEmotion))));
 
   ['morningDone','big3','checks','inProgress','postponed','missed','social','focus','week','nudges','water','protein','workoutDone','mealPlan','groceryChecked','tradeRules','targets','bridge','connections'].forEach(k=>{
     if(!o[k]||typeof o[k]!=='object'||Array.isArray(o[k]))o[k]=d[k];
