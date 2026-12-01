@@ -142,11 +142,34 @@ Marketplace Business Development and Enterprise Sales Leader with over a decade 
     let allJobs = (window.INITIAL_JOBS || []);
     let filteredJobs = [...allJobs];
     let selectedId = null;
-    let resumeViewMode = 'track';
     let currentFilter = 'All';
     let searchQuery = '';
     let trackedBlocksByJob = {};
+    let gdocGeneratedByJob = {};
 
+    const LOCAL_STATUS_KEY = 'matthew_job_status_overrides';
+    const GDOC_GEN_KEY = 'matthew_gdoc_generated_v2';
+    const TRACKED_BLOCKS_KEY = 'matthew_tracked_blocks_v2';
+
+    try {
+      gdocGeneratedByJob = JSON.parse(localStorage.getItem(GDOC_GEN_KEY) || '{}') || {};
+    } catch (e) {
+      gdocGeneratedByJob = {};
+    }
+    try {
+      trackedBlocksByJob = JSON.parse(localStorage.getItem(TRACKED_BLOCKS_KEY) || '{}') || {};
+    } catch (e) {
+      trackedBlocksByJob = {};
+    }
+
+    function saveGeneratedState() {
+      try { localStorage.setItem(GDOC_GEN_KEY, JSON.stringify(gdocGeneratedByJob)); } catch (e) {}
+    }
+    function saveTrackedBlocksState() {
+      try { localStorage.setItem(TRACKED_BLOCKS_KEY, JSON.stringify(trackedBlocksByJob)); } catch (e) {}
+    }
+
+    // Merge job details into allJobs
     const details = window.JOB_DETAILS || {};
     allJobs.forEach(j => {
       if (details[j.id]) {
@@ -154,7 +177,6 @@ Marketplace Business Development and Enterprise Sales Leader with over a decade 
       }
     });
 
-    const LOCAL_STATUS_KEY = 'matthew_job_status_overrides';
     function getStatusOverrides() {
       try { return JSON.parse(localStorage.getItem(LOCAL_STATUS_KEY) || '{}'); }
       catch(e) { return {}; }
@@ -167,11 +189,13 @@ Marketplace Business Development and Enterprise Sales Leader with over a decade 
       if (job) job.status = newStatus;
     }
 
+    // Apply stored overrides
     const overrides = getStatusOverrides();
     allJobs.forEach(j => {
       if (overrides[j.id]) j.status = overrides[j.id];
     });
 
+    // Client-side LCS diff engine
     function computeTrackedBlocks(baseText, tailoredText) {
       function cleanLines(txt) {
         return (txt || '').replace(/^### Tailoring & Match Highlights[\s\S]*$/m, '')
@@ -226,20 +250,20 @@ Marketplace Business Development and Enterprise Sales Leader with over a decade 
             if (rawDiffs[k].tail) tailParts.push(rawDiffs[k].tail);
             k++;
           }
-          const baseText = baseParts.join('\n');
-          const tailText = tailParts.join('\n');
+          const baseTextChunk = baseParts.join('\n');
+          const tailTextChunk = tailParts.join('\n');
           let label = 'Modified from Base Resume';
           let type = 'replace';
-          if (!baseText) { type = 'insert'; label = 'New Tailored Addition'; }
-          else if (!tailText) { type = 'delete'; label = 'Removed from Base Resume'; }
+          if (!baseTextChunk) { type = 'insert'; label = 'New Tailored Addition'; }
+          else if (!tailTextChunk) { type = 'delete'; label = 'Removed from Base Resume'; }
 
           blocks.push({
             id: 'chg_' + changeIdx,
             change_num: changeIdx,
             type: type,
             label: label,
-            base_text: baseText,
-            tailored_text: tailText,
+            base_text: baseTextChunk,
+            tailored_text: tailTextChunk,
             status: 'pending'
           });
           changeIdx++;
@@ -356,19 +380,195 @@ Marketplace Business Development and Enterprise Sales Leader with over a decade 
       }).join('');
     }
 
+    async function createGoogleDocWithChanges(jobId) {
+      const btn = document.getElementById('btnPlusGdoc_' + jobId);
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '⏳ Creating Google Doc with Tracked Changes...';
+      }
+
+      const job = allJobs.find(j => j.id === jobId);
+      if (!job) return;
+
+      // Attempt local backend API to generate/sync live Google Doc with Tracked Changes
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 2500);
+        const res = await fetch('http://localhost:8501/api/gdoc', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({id: jobId}),
+          signal: controller.signal
+        });
+        clearTimeout(timer);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.ok) {
+            if (data.gdoc_url && data.gdoc_url.includes('docs.google.com')) {
+              job.gdoc_url = data.gdoc_url;
+              job.pdf_export_url = data.pdf_export_url || getPdfExportUrl(data.gdoc_url);
+            }
+            if (data.tailored_resume_md) job.tailored_resume_md = data.tailored_resume_md;
+            if (data.tracked_blocks && data.tracked_blocks.length > 0) {
+              trackedBlocksByJob[jobId] = data.tracked_blocks;
+            }
+          }
+        }
+      } catch (e) {
+        // Static GitHub Pages fallback when local backend server is not running
+      }
+
+      if (!trackedBlocksByJob[jobId] || trackedBlocksByJob[jobId].length === 0) {
+        trackedBlocksByJob[jobId] = computeTrackedBlocks(FALLBACK_BASE_RESUME, job.tailored_resume_md || '');
+      }
+
+      gdocGeneratedByJob[jobId] = true;
+      saveGeneratedState();
+      saveTrackedBlocksState();
+      showToast('Google Doc with Tracked Changes generated');
+      selectJob(jobId);
+    }
+
+    function onBlockEdit(jobId, blockId, newText) {
+      const blocks = trackedBlocksByJob[jobId] || [];
+      const blk = blocks.find(b => b.id === blockId);
+      if (!blk) return;
+      if (blk.status === 'pending') {
+        blk.tailored_text = newText;
+      } else {
+        blk.edited_text = newText;
+      }
+      saveTrackedBlocksState();
+    }
+
+    function focusBlockForEdit(jobId, blockId) {
+      const el = document.getElementById(`edit_blk_${jobId}_${blockId}`);
+      if (!el) return;
+      el.scrollIntoView({behavior: 'smooth', block: 'center'});
+      el.focus();
+      try {
+        const range = document.createRange();
+        const sel = window.getSelection();
+        range.selectNodeContents(el);
+        range.collapse(false);
+        sel.removeAllRanges();
+        sel.addRange(range);
+      } catch (e) {}
+    }
+
+    function buildCompiledFinalMarkdown(jobId) {
+      const blocks = trackedBlocksByJob[jobId] || [];
+      const parts = [];
+      for (const blk of blocks) {
+        if (blk.edited_text !== undefined) {
+          if (blk.edited_text.trim()) parts.push(blk.edited_text);
+        } else if (blk.type === 'equal') {
+          if (blk.tailored_text) parts.push(blk.tailored_text);
+        } else if (blk.status === 'rejected') {
+          if (blk.base_text) parts.push(blk.base_text);
+        } else {
+          if (blk.tailored_text) parts.push(blk.tailored_text);
+        }
+      }
+      return parts.join('\n\n');
+    }
+
+    function exportCleanPdf(jobId) {
+      const job = allJobs.find(j => j.id === jobId) || {};
+      const compiledMd = buildCompiledFinalMarkdown(jobId);
+      const title = `Matthew Bennett — ${job.company || ''} - ${job.title || ''}`;
+      const htmlDoc = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>${escapeHtml(title)}</title>
+  <style>
+    body { font-family: Arial, -apple-system, BlinkMacSystemFont, sans-serif; max-width: 800px; margin: 28px auto; padding: 32px 42px; color: #111827; line-height: 1.55; }
+    .no-print { margin-bottom: 20px; padding: 10px 14px; background: #f1f5f9; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; }
+    @media print { .no-print { display: none; } body { margin: 0; padding: 0; } }
+    pre { white-space: pre-wrap; font-family: inherit; font-size: 13.5px; margin: 0; }
+  </style>
+</head>
+<body>
+  <div class="no-print">
+    <strong>${escapeHtml(title)}</strong>
+    <button onclick="window.print()" style="padding:8px 14px; background:#0284c7; color:#fff; border:none; border-radius:6px; cursor:pointer; font-weight:600;">🖨️ Save as PDF / Print</button>
+  </div>
+  <pre>${escapeHtml(compiledMd)}</pre>
+</body>
+</html>`;
+      const win = window.open('', '_blank');
+      if (win) {
+        win.document.write(htmlDoc);
+        win.document.close();
+      } else {
+        showToast('Pop-up blocked — allow pop-ups to export PDF.');
+      }
+    }
+
+    async function openOrCreateNewGoogleDoc(jobId) {
+      const compiledMd = buildCompiledFinalMarkdown(jobId);
+      if (navigator.clipboard && compiledMd) {
+        try {
+          await navigator.clipboard.writeText(compiledMd);
+          showToast('Resume copied to clipboard — paste into Google Docs!');
+        } catch (e) {}
+      }
+      window.open('https://docs.new', '_blank', 'noopener');
+    }
+
     function selectJob(id) {
       selectedId = id;
       renderJobList();
       const job = allJobs.find(j => j.id === id);
       if (!job) return;
 
-      if (!trackedBlocksByJob[job.id]) {
+      const isGenerated = Boolean(gdocGeneratedByJob[job.id]);
+      if (isGenerated && (!trackedBlocksByJob[job.id] || trackedBlocksByJob[job.id].length === 0)) {
         trackedBlocksByJob[job.id] = computeTrackedBlocks(FALLBACK_BASE_RESUME, job.tailored_resume_md || '');
       }
 
       const gdocUrl = job.gdoc_url || '';
-      const pdfExportUrl = job.pdf_export_url || (gdocUrl ? getPdfExportUrl(gdocUrl) : '');
+      const hasRemoteGdoc = gdocUrl && gdocUrl.includes('docs.google.com');
       const fitSummaryHtml = (job.match_summary || '').replace('### Tailoring & Match Highlights', '').trim();
+
+      const blocks = trackedBlocksByJob[job.id] || [];
+      const totalChanges = blocks.filter(b => b.type !== 'equal').length;
+      const pendingChanges = blocks.filter(b => b.type !== 'equal' && b.status === 'pending').length;
+
+      const toolbarLeftHtml = isGenerated
+        ? `
+            <span style="font-weight:700; font-size:14px; color:#38bdf8;">✨ Tailored Resume</span>
+            <span class="badge" style="background:rgba(56,189,248,0.18); color:#38bdf8; border:1px solid rgba(56,189,248,0.4);">
+              📄 Google Doc — Tracked Changes &amp; Editor (${pendingChanges}/${totalChanges} Pending)
+            </span>
+          `
+        : `
+            <span style="font-weight:700; font-size:14px; color:#38bdf8;">✨ Tailored Resume</span>
+            <button class="btn-plus-gdoc" id="btnPlusGdoc_${job.id}" onclick="createGoogleDocWithChanges(${job.id})">+ Google Doc</button>
+          `;
+
+      const toolbarRightHtml = isGenerated
+        ? `
+            <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+              <button onclick="handleAllSuggestions(${job.id}, 'accepted')" style="padding:5px 9px; font-size:11.5px; background:#15803d; color:#fff; border:none; border-radius:4px; cursor:pointer; font-weight:600;">✓ Accept All</button>
+              <button onclick="handleAllSuggestions(${job.id}, 'rejected')" style="padding:5px 9px; font-size:11.5px; background:#334155; color:#fff; border:none; border-radius:4px; cursor:pointer; font-weight:600;">✕ Reject All</button>
+              <button onclick="exportCleanPdf(${job.id})" class="approve-btn" style="padding:5px 10px; font-size:11.5px; border-radius:4px;">🖨️ Export / Download Clean PDF</button>
+              ${hasRemoteGdoc
+                ? `<a href="${gdocUrl}" target="_blank" rel="noopener" class="primary" style="text-decoration:none; padding:5px 10px; border-radius:4px; font-size:11.5px; display:inline-flex; align-items:center; gap:4px; color:#fff; font-weight:600;">🔗 Open in Google Docs ↗</a>`
+                : `<button onclick="openOrCreateNewGoogleDoc(${job.id})" class="primary" style="padding:5px 10px; font-size:11.5px; border-radius:4px;">🔗 Open in Google Docs ↗</button>`}
+            </div>
+          `
+        : '';
+
+      const resumeBodyHtml = isGenerated
+        ? renderTrackChangesView(job)
+        : `
+            <div class="gdoc-empty-state">
+              <div style="font-size:15px; font-weight:600; color:#f8fafc; margin-bottom:6px;">Google Doc Resume Not Created Yet</div>
+              <div>Click <strong>+ Google Doc</strong> above to create the resume with tracked changes in Google Docs and surface it here to accept, reject, or edit changes.</div>
+            </div>
+          `;
 
       const detailEl = document.getElementById('detailPane');
       detailEl.innerHTML = `
@@ -391,8 +591,6 @@ Marketplace Business Development and Enterprise Sales Leader with over a decade 
               <option value="Interviewing" ${job.status === 'Interviewing' ? 'selected' : ''}>Interviewing</option>
               <option value="Offer" ${job.status === 'Offer' ? 'selected' : ''}>Offer</option>
             </select>
-            ${gdocUrl ? `<a href="${gdocUrl}" target="_blank" class="approve-btn" style="text-decoration:none; padding:7px 12px; border-radius:6px; font-size:12.5px; display:inline-flex; align-items:center; gap:5px;">🔗 Open Google Doc ↗</a>` : ''}
-            ${pdfExportUrl ? `<a href="${pdfExportUrl}" target="_blank" class="primary" style="text-decoration:none; padding:7px 12px; border-radius:6px; font-size:12.5px; display:inline-flex; align-items:center; gap:5px;">📥 Download PDF ↗</a>` : ''}
           </div>
         </div>
 
@@ -409,35 +607,16 @@ Marketplace Business Development and Enterprise Sales Leader with over a decade 
         </div>
 
         <div class="resume-fullwidth-card">
-          <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:10px;">
-            <div style="display:flex; align-items:center; gap:8px;">
-              <span style="font-weight:700; font-size:14px; color:#38bdf8;">✨ Tailored Resume</span>
-              <button onclick="setResumeViewMode('track')" class="${resumeViewMode === 'track' ? 'primary' : ''}" style="padding:4px 10px; font-size:11.5px;">📝 Track Changes (Suggesting)</button>
-              <button onclick="setResumeViewMode('gdoc')" class="${resumeViewMode === 'gdoc' ? 'primary' : ''}" style="padding:4px 10px; font-size:11.5px;">📄 Embedded Live Google Doc</button>
+          <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:10px; gap:10px; flex-wrap:wrap;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              ${toolbarLeftHtml}
             </div>
-            ${resumeViewMode === 'track' ? `
-              <div style="display:flex; gap:6px;">
-                <button onclick="handleAllSuggestions(${job.id}, 'accepted')" style="padding:4px 8px; font-size:11px; background:#15803d; color:#fff; border:none; border-radius:4px; cursor:pointer;">✓ Accept All</button>
-                <button onclick="handleAllSuggestions(${job.id}, 'rejected')" style="padding:4px 8px; font-size:11px; background:#334155; color:#fff; border:none; border-radius:4px; cursor:pointer;">✕ Reject All</button>
-              </div>
-            ` : ''}
+            ${toolbarRightHtml}
           </div>
 
-          ${resumeViewMode === 'track' ? renderTrackChangesView(job) : renderGoogleDocIframe(job)}
+          ${resumeBodyHtml}
         </div>
       `;
-    }
-
-    function renderGoogleDocIframe(job) {
-      if (!job.gdoc_url) {
-        return `
-          <div style="text-align:center; padding:60px 20px; color:var(--muted);">
-            No Google Doc link available for this role yet.<br/>
-            You can review the tailored content directly in Track Changes view.
-          </div>
-        `;
-      }
-      return `<iframe src="${job.gdoc_url}?rm=minimal" style="width:100%; height:750px; border:none; border-radius:6px; margin-top:10px; background:#fff;"></iframe>`;
     }
 
     function renderTrackChangesView(job) {
@@ -446,30 +625,48 @@ Marketplace Business Development and Enterprise Sales Leader with over a decade 
       let cardsHtml = '';
 
       for (const blk of blocks) {
+        const displayEditId = `edit_blk_${job.id}_${blk.id}`;
         if (blk.type === 'equal') {
-          paperHtml += `<div>${formatRichText(blk.tailored_text)}</div>\n`;
+          const txt = blk.edited_text !== undefined ? blk.edited_text : blk.tailored_text;
+          paperHtml += `<div class="editable-block" contenteditable="true" id="${displayEditId}" oninput="onBlockEdit(${job.id}, '${blk.id}', this.innerText)">${formatRichText(txt)}</div>\n`;
           continue;
         }
 
         if (blk.status === 'accepted') {
-          if (blk.tailored_text) {
-            paperHtml += `<div style="border-left:3px solid #16a34a; padding-left:8px; background:#f0fdf4; margin:4px 0;">${formatRichText(blk.tailored_text)}</div>\n`;
+          const txt = blk.edited_text !== undefined ? blk.edited_text : blk.tailored_text;
+          if (txt || blk.edited_text !== undefined) {
+            paperHtml += `<div class="editable-block" contenteditable="true" id="${displayEditId}" style="border-left:3px solid #16a34a; padding-left:8px; background:#f0fdf4; margin:4px 0;" oninput="onBlockEdit(${job.id}, '${blk.id}', this.innerText)">${formatRichText(txt)}</div>\n`;
           }
         } else if (blk.status === 'rejected') {
-          if (blk.base_text) {
-            paperHtml += `<div style="border-left:3px solid #64748b; padding-left:8px; background:#f8fafc; margin:4px 0;">${formatRichText(blk.base_text)}</div>\n`;
+          const txt = blk.edited_text !== undefined ? blk.edited_text : blk.base_text;
+          if (txt || blk.edited_text !== undefined) {
+            paperHtml += `<div class="editable-block" contenteditable="true" id="${displayEditId}" style="border-left:3px solid #64748b; padding-left:8px; background:#f8fafc; margin:4px 0;" oninput="onBlockEdit(${job.id}, '${blk.id}', this.innerText)">${formatRichText(txt)}</div>\n`;
           }
         } else {
-          paperHtml += `<div class="track-block-pending" id="doc_blk_${blk.id}" style="margin:6px 0; padding:4px; border:1px dashed #38bdf8; border-radius:4px; background:#f0f9ff;">`;
-          paperHtml += `<div style="font-size:10px; color:#0284c7; font-weight:700; margin-bottom:2px;">[Change #${blk.change_num} — Pending Review]</div>`;
+          paperHtml += `<div class="track-block-pending" id="doc_blk_${blk.id}" style="margin:6px 0; padding:6px 8px; border:1px dashed #38bdf8; border-radius:4px; background:#f0f9ff;">`;
+          paperHtml += `
+            <div class="inline-change-toolbar">
+              <span style="font-size:10.5px; color:#0284c7; font-weight:700;">[Change #${blk.change_num} — Pending Review]</span>
+              <div style="display:flex; gap:5px;">
+                <button class="btn-approve" onclick="handleSuggestionDecision(${job.id}, '${blk.id}', 'accepted')" title="Accept change">✓ Accept</button>
+                <button class="btn-reject" onclick="handleSuggestionDecision(${job.id}, '${blk.id}', 'rejected')" title="Reject change">✕ Reject</button>
+                <button class="btn-edit" onclick="focusBlockForEdit(${job.id}, '${blk.id}')" title="Edit text directly">✏️ Edit</button>
+              </div>
+            </div>
+          `;
           if (blk.base_text) paperHtml += `<div><del class="track-del">${escapeHtml(blk.base_text)}</del></div>`;
-          if (blk.tailored_text) paperHtml += `<div><ins class="track-ins">${formatRichText(blk.tailored_text)}</ins></div>`;
+          if (blk.tailored_text) {
+            paperHtml += `<div><ins class="track-ins editable-block" contenteditable="true" id="${displayEditId}" oninput="onBlockEdit(${job.id}, '${blk.id}', this.innerText)">${formatRichText(blk.tailored_text)}</ins></div>`;
+          } else {
+            paperHtml += `<div class="editable-block" contenteditable="true" id="${displayEditId}" style="font-size:12px; color:#64748b; min-height:18px;" oninput="onBlockEdit(${job.id}, '${blk.id}', this.innerText)"></div>`;
+          }
           paperHtml += `</div>\n`;
         }
 
         const isAccepted = blk.status === 'accepted';
         const isRejected = blk.status === 'rejected';
         const cardClass = isAccepted ? 'accepted' : (isRejected ? 'rejected' : '');
+        const tailoredCurrent = blk.edited_text !== undefined ? blk.edited_text : blk.tailored_text;
 
         cardsHtml += `
           <div class="suggestion-card ${cardClass}" id="card_${blk.id}">
@@ -479,10 +676,11 @@ Marketplace Business Development and Enterprise Sales Leader with over a decade 
             </div>
             <div style="font-size:11px; color:var(--muted);">${escapeHtml(blk.label)}</div>
             ${blk.base_text ? `<div style="margin-top:4px; font-size:11px; color:#f87171; background:rgba(239,68,68,0.1); padding:4px; border-radius:3px;"><strong>Base:</strong> ${escapeHtml(blk.base_text.slice(0, 100))}${blk.base_text.length > 100 ? '...' : ''}</div>` : ''}
-            ${blk.tailored_text ? `<div style="margin-top:4px; font-size:11px; color:#4ade80; background:rgba(34,197,94,0.1); padding:4px; border-radius:3px;"><strong>Tailored:</strong> ${escapeHtml(blk.tailored_text.slice(0, 100))}${blk.tailored_text.length > 100 ? '...' : ''}</div>` : ''}
-            <div style="display:flex; gap:6px; margin-top:8px;">
-              <button class="btn-approve" onclick="handleSuggestionDecision(${job.id}, '${blk.id}', 'accepted')">✓ Approve</button>
+            ${tailoredCurrent ? `<div style="margin-top:4px; font-size:11px; color:#4ade80; background:rgba(34,197,94,0.1); padding:4px; border-radius:3px;"><strong>Tailored:</strong> ${escapeHtml(tailoredCurrent.slice(0, 100))}${tailoredCurrent.length > 100 ? '...' : ''}</div>` : ''}
+            <div style="display:flex; gap:6px; margin-top:8px; flex-wrap:wrap;">
+              <button class="btn-approve" onclick="handleSuggestionDecision(${job.id}, '${blk.id}', 'accepted')">✓ Accept</button>
               <button class="btn-reject" onclick="handleSuggestionDecision(${job.id}, '${blk.id}', 'rejected')">✕ Reject</button>
+              <button class="btn-edit" onclick="focusBlockForEdit(${job.id}, '${blk.id}')">✏️ Edit</button>
             </div>
           </div>
         `;
@@ -495,32 +693,35 @@ Marketplace Business Development and Enterprise Sales Leader with over a decade 
           </div>
           <div class="track-sidebar">
             <div style="font-weight:700; font-size:12.5px; margin-bottom:8px; color:var(--muted); display:flex; justify-content:space-between;">
-              <span>Suggested Edits</span>
+              <span>Tracked Changes</span>
               <span style="font-size:11px;">${blocks.filter(b=>b.type!=='equal').length} changes</span>
             </div>
-            ${cardsHtml || '<div style="color:var(--muted); font-size:12px;">No suggestions.</div>'}
+            ${cardsHtml || '<div style="color:var(--muted); font-size:12px;">No differences detected. Click any line on the document to edit directly.</div>'}
           </div>
         </div>
       `;
     }
 
-    function setResumeViewMode(mode) {
-      resumeViewMode = mode;
-      if (selectedId) selectJob(selectedId);
-    }
-
     function handleSuggestionDecision(jobId, blockId, decision) {
       const blocks = trackedBlocksByJob[jobId] || [];
       const blk = blocks.find(b => b.id === blockId);
-      if (blk) blk.status = decision;
+      if (blk) {
+        blk.status = decision;
+        delete blk.edited_text;
+        saveTrackedBlocksState();
+      }
       selectJob(jobId);
     }
 
     function handleAllSuggestions(jobId, decision) {
       const blocks = trackedBlocksByJob[jobId] || [];
       for (const blk of blocks) {
-        if (blk.type !== 'equal') blk.status = decision;
+        if (blk.type !== 'equal') {
+          blk.status = decision;
+          delete blk.edited_text;
+        }
       }
+      saveTrackedBlocksState();
       selectJob(jobId);
     }
 
