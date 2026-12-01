@@ -1,8 +1,43 @@
-/* ---------- Multi-User Auth Gate & Session Controller (Firebase Google Sign-In + Approval) ---------- */
-const ADMIN_EMAIL = 'mrmattbennett@gmail.com';
-let authMode = 'login';
-let authStatusMsg = '';
-let pendingRequestsCache = [];
+/* ---------- Navigation Drawer & Topbar Chrome Controller ---------- */
+let activeOrbId=null;
+let orbCloseTimer=null;
+let lastPointerType='mouse';
+
+function openDrawer(){
+  const d=$('#navDrawer'),b=$('#drawerBackdrop'),m=$('#menuBtn');
+  if(!d||!b)return;
+  b.hidden=false;
+  d.classList.add('open');
+  d.setAttribute('aria-hidden','false');
+  if(m)m.setAttribute('aria-expanded','true');
+}
+
+function closeDrawer(){
+  const d=$('#navDrawer'),b=$('#drawerBackdrop'),m=$('#menuBtn');
+  if(!d||!b)return;
+  b.hidden=true;
+  d.classList.remove('open');
+  d.setAttribute('aria-hidden','true');
+  if(m)m.setAttribute('aria-expanded','false');
+}
+
+function updateTopbarChrome(){
+  const p=(state&&state.profile)||{};
+  const vBtn=$('#audioToggleBtn');
+  if(vBtn){
+    vBtn.classList.toggle('on',!!p.auraAudio);
+    vBtn.textContent=p.auraAudio?'🔊 Aura Voice':'🔇 Aura Voice';
+  }
+  const hBtn=$('#homeAuraBtn');
+  if(hBtn){
+    hBtn.hidden=(VIEW==='today');
+  }
+  refreshAllAvatarImgs();
+}
+
+/* ---------- Multi-User Auth Gate & Session Controller ---------- */
+let authMode='login';
+let resetState={email:'',code:'',sent:false};
 
 function updateUserChip(){
   const nm=$('#userNameDisp'),em=$('#userEmailDisp');
@@ -18,267 +53,534 @@ function loginUser(user,isNewAccount){
   $('#appShell').hidden=false;
   updateUserChip();
   setSync();
+  loadAvatarFromIDB(user.email);
+  triggerAuraReadout('init',null,{speak:false});
+  startAuraWatcher();
   route();
+  updateTopbarChrome();
   if(isNewAccount||!state.profile.onboarded){
     openOnboardingModal(1);
-  }
-  if(user.email&&user.email.toLowerCase()===ADMIN_EMAIL){
-    loadPendingRequests();
   }
 }
 
 function logoutUser(){
   if(focus)finishFocus(false);
+  stopAuraSpeech();
+  closeDrawer();
   currentUser=null;
   try{localStorage.removeItem(SESS_KEY);}catch(e){}
-  if(window.firebase&&firebase.auth){
-    firebase.auth().signOut().catch(()=>{});
-  }
   $('#modalRoot').innerHTML='';
   $('#appShell').hidden=true;
   $('#authRoot').hidden=false;
   authMode='login';
-  authStatusMsg='';
   renderAuthScreen();
   toast('Logged out. Your data is safely stored in your private account.');
 }
 
-async function loadPendingRequests(){
-  if(!window.firebase||!firebase.firestore)return;
-  try{
-    const snap=await firebase.firestore().collection('access_requests').where('status','==','pending').get();
-    pendingRequestsCache=snap.docs.map(d=>({id:d.id,...d.data()}));
-    const badge=document.getElementById('adminReqBadge');
-    if(badge){
-      badge.textContent=pendingRequestsCache.length?`${pendingRequestsCache.length} pending`:'';
-      badge.style.display=pendingRequestsCache.length?'inline-block':'none';
-    }
-    const listEl=document.getElementById('adminApprovalList');
-    if(listEl)renderAdminApprovalList(listEl);
-  }catch(e){
-    console.warn('Could not load pending requests:',e);
-  }
-}
-
-function renderAdminApprovalList(container){
-  if(!container)return;
-  if(!pendingRequestsCache.length){
-    container.innerHTML='<p class="hint small">No pending access requests.</p>';
-    return;
-  }
-  container.innerHTML=pendingRequestsCache.map(r=>`
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:rgba(255,255,255,0.02)">
-      <div>
-        <div style="font-weight:600;font-size:13px">${esc(r.name||r.email)}</div>
-        <div class="mono small hint">${esc(r.email)}</div>
-        ${r.note?`<div class="small hint" style="margin-top:4px">"${esc(r.note)}"</div>`:''}
-      </div>
-      <div style="display:flex;gap:6px;flex-shrink:0">
-        <button class="btn sm" type="button" onclick="handleApproval('${esc(r.email)}','${esc(r.name||'')}',true)" style="background:rgba(34,197,94,0.15);border-color:rgba(34,197,94,0.4);color:#4ade80">✓ Approve</button>
-        <button class="btn sm" type="button" onclick="handleApproval('${esc(r.email)}','${esc(r.name||'')}',false)" style="background:rgba(239,68,68,0.12);border-color:rgba(239,68,68,0.35);color:#f87171">✕ Deny</button>
-      </div>
-    </div>
-  `).join('');
-}
-
-window.handleApproval=async function(email,name,approve){
-  if(!window.firebase||!firebase.firestore)return;
-  const db=firebase.firestore();
-  const cleanEmail=email.toLowerCase();
-  try{
-    if(approve){
-      await db.collection('approved_users').doc(cleanEmail).set({
-        email:cleanEmail,
-        name:name||cleanEmail.split('@')[0],
-        approvedAt:new Date().toISOString(),
-        approvedBy:ADMIN_EMAIL
-      });
-      await db.collection('access_requests').doc(cleanEmail).update({
-        status:'approved',
-        reviewedAt:new Date().toISOString()
-      });
-      toast(`Approved ${cleanEmail}`);
-    }else{
-      await db.collection('access_requests').doc(cleanEmail).update({
-        status:'denied',
-        reviewedAt:new Date().toISOString()
-      });
-      toast(`Denied ${cleanEmail}`);
-    }
-    await loadPendingRequests();
-  }catch(e){
-    toast('Error updating approval: '+e.message);
-  }
-};
-
 function renderAuthScreen(){
   const root=$('#authRoot');if(!root)return;
+  const accs=Object.values(loadAccounts());
   let formHtml='';
 
   if(authMode==='login'){
     formHtml=`
       <div>
         <p class="eyebrow">Private Multi-User Life OS</p>
-        <h2 style="margin:6px 0 10px;font-size:24px">Sign in to Life Lock In</h2>
-        <p class="hint small" style="margin-bottom:18px;line-height:1.5">
-          Access is invite-only. Sign in with your approved Google account, or request access below.
-        </p>
-        ${authStatusMsg?`<div class="auth-err" style="margin-bottom:14px;padding:10px 12px;border-radius:8px;background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.3);color:#bae6fd">${esc(authStatusMsg)}</div>`:''}
-        <button class="btn primary" id="googleSignInBtn" type="button" style="width:100%;display:flex;align-items:center;justify-content:center;gap:10px;padding:11px 16px;font-weight:600">
-          <svg viewBox="0 0 24 24" style="width:18px;height:18px" aria-hidden="true">
-            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
-            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
-            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
-            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
-          </svg>
-          <span>Sign in with Google</span>
-        </button>
-        <div class="auth-err" id="authErr"></div>
-        <div class="auth-links" style="margin-top:16px">
-          <button class="btn link sm" type="button" id="toRequestBtn">New here? Request access</button>
+        <h1 style="margin-top:4px">Sign in to Life Lock In</h1>
+        <p class="hint">Each account keeps its own private data, Aura avatar, app integrations, meal plan, and preferences.</p>
+      </div>
+      <form class="stack" id="loginForm" style="gap:12px">
+        <div>
+          <label class="lab" for="authEmail">Username (Email Address)</label>
+          <input type="email" id="authEmail" placeholder="you@example.com" required autocomplete="username">
         </div>
+        <div>
+          <div class="hd">
+            <label class="lab" for="authPass">Password</label>
+            <button class="btn sm link" type="button" id="goResetBtn">Forgot password?</button>
+          </div>
+          <input type="password" id="authPass" placeholder="Enter your password" required autocomplete="current-password">
+        </div>
+        <button class="btn indigo" type="submit">Sign In to Aura</button>
+      </form>
+      <div class="sec">
+        <div class="hd">
+          <span class="hint small">New to Life Lock In? Start fresh with guided setup:</span>
+          <button class="btn sm sun" type="button" id="goSignupBtn">Create New Account</button>
+        </div>
+      </div>
+      ${accs.length?`
+        <div class="sec">
+          <span class="lab">Saved Profiles on This Device (Isolated Data)</span>
+          <div class="stack" style="gap:6px">
+            ${accs.map(a=>`
+              <div class="card soft" style="padding:10px 12px">
+                <div class="hd">
+                  <div>
+                    <b>${esc(a.name)}</b> ${a.isFounder?'<span class="tag sun">Founder Preset</span>':'<span class="tag">Personal</span>'}
+                    <p class="hint small mono">${esc(a.email)}</p>
+                  </div>
+                  <button class="btn sm" type="button" data-quick-email="${esc(a.email)}">${a.isFounder?'1-Click Founder Login':'Select'}</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `:''}`;
+  } else if(authMode==='signup'){
+    formHtml=`
+      <div>
+        <p class="eyebrow">Start From Scratch · Guided Personalization</p>
+        <h1 style="margin-top:4px">Create Your Account</h1>
+        <p class="hint">Your new account starts fresh and launches a 6-module wizard to choose your Aura avatar, voice reminders, dishes, workouts, ventures, and activities.</p>
+      </div>
+      <form class="stack" id="signupForm" style="gap:12px">
+        <div>
+          <label class="lab" for="regName">Your First Name</label>
+          <input type="text" id="regName" placeholder="e.g., Alex" required>
+        </div>
+        <div>
+          <label class="lab" for="regEmail">Username (Email Address)</label>
+          <input type="email" id="regEmail" placeholder="alex@example.com" required autocomplete="username">
+        </div>
+        <div>
+          <label class="lab" for="regPass">Create Password (min 4 chars)</label>
+          <input type="password" id="regPass" placeholder="Create a password" required autocomplete="new-password">
+        </div>
+        <button class="btn indigo" type="submit">Create Account &amp; Meet Aura →</button>
+      </form>
+      <div class="sec">
+        <button class="btn sm link" type="button" id="backLoginBtn">← Already have an account? Sign In</button>
       </div>`;
   } else {
     formHtml=`
-      <form id="reqForm">
-        <p class="eyebrow">Request Access</p>
-        <h2 style="margin:6px 0 10px;font-size:24px">Request an invite</h2>
-        <p class="hint small" style="margin-bottom:14px">
-          New accounts require approval before accessing the app. Once approved, you can sign in with Google.
-        </p>
-        <div class="field"><label>Your Name</label><input class="input" id="rName" required placeholder="e.g. Alex Rivera"></div>
-        <div class="field"><label>Google Email</label><input class="input" id="rEmail" type="email" required placeholder="you@gmail.com"></div>
-        <div class="field"><label>Note (optional)</label><input class="input" id="rNote" placeholder="How do you know Matt?"></div>
-        <div class="auth-err" id="authErr"></div>
-        <button class="btn primary" type="submit" style="width:100%;margin-top:6px">Submit Access Request</button>
-        <div class="auth-links"><button class="btn link sm" type="button" id="toLoginBtn">← Back to Sign In</button></div>
-      </form>`;
+      <div>
+        <p class="eyebrow">Account Recovery</p>
+        <h1 style="margin-top:4px">Reset Password via Email</h1>
+        <p class="hint">Enter your account email address to generate a 6-digit recovery code and set a new password.</p>
+      </div>
+      <form class="stack" id="resetReqForm" style="gap:10px">
+        <div>
+          <label class="lab" for="rstEmail">Account Email Address</label>
+          <div class="inline">
+            <input type="email" id="rstEmail" value="${esc(resetState.email)}" placeholder="you@example.com" required>
+            <button class="btn sm indigo" type="submit">Send Reset Code</button>
+          </div>
+        </div>
+      </form>
+      ${resetState.sent?`
+        <div class="card indigo">
+          <p class="small"><b>Recovery Email Prepared for ${esc(resetState.email)}</b></p>
+          <p class="hint small">Your 6-digit recovery token is <b class="mono">${esc(resetState.code)}</b>. You can also open it in mail below:</p>
+          <div class="row">
+            <a class="btn sm" href="mailto:${encodeURIComponent(resetState.email)}?subject=${encodeURIComponent('Life Lock In Password Reset Code: '+resetState.code)}&body=${encodeURIComponent('Your Life Lock In 6-digit password reset code is: '+resetState.code)}">Open in Apple Mail ↗</a>
+            <a class="btn sm" href="https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(resetState.email)}&su=${encodeURIComponent('Life Lock In Password Reset Code: '+resetState.code)}&body=${encodeURIComponent('Your Life Lock In 6-digit password reset code is: '+resetState.code)}" target="_blank" rel="noopener">Send via Gmail ↗</a>
+          </div>
+        </div>
+        <form class="stack" id="resetConfirmForm" style="gap:10px">
+          <div>
+            <label class="lab" for="rstCodeIn">Enter 6-Digit Recovery Code</label>
+            <input type="text" id="rstCodeIn" value="${esc(resetState.code)}" placeholder="6-digit code" required>
+          </div>
+          <div>
+            <label class="lab" for="rstNewPass">New Password</label>
+            <input type="password" id="rstNewPass" placeholder="Enter new password" required>
+          </div>
+          <button class="btn indigo" type="submit">Verify Code &amp; Update Password</button>
+        </form>
+      `:''}
+      <div class="sec">
+        <button class="btn sm link" type="button" id="backLoginBtn">← Back to Sign In</button>
+      </div>`;
   }
 
   root.innerHTML=`
     <div class="auth-wrap">
       <div class="auth-card">
-        <div class="auth-brand">
-          <svg class="brand-mark" viewBox="0 0 200 200" style="width:42px;height:42px" aria-hidden="true">
-            <circle cx="100" cy="98" r="78" fill="none" stroke="#E87A5D" stroke-width="12"/>
-            <circle cx="100" cy="98" r="14" fill="#E87A5D"/>
+        <div class="auth-lockup">
+          <svg viewBox="0 0 200 200" aria-hidden="true">
+            <defs>
+              <linearGradient id="authCoralSlate" x1="20%" y1="10%" x2="85%" y2="85%">
+                <stop offset="0%" stop-color="#F08B6D"/>
+                <stop offset="55%" stop-color="#E87A5D"/>
+                <stop offset="100%" stop-color="#5B677A"/>
+              </linearGradient>
+              <linearGradient id="authWarmCoral" x1="15%" y1="0%" x2="80%" y2="95%">
+                <stop offset="0%" stop-color="#F28E71"/>
+                <stop offset="65%" stop-color="#E87A5D"/>
+                <stop offset="100%" stop-color="#B56A63"/>
+              </linearGradient>
+              <linearGradient id="authSlateBlue" x1="25%" y1="15%" x2="85%" y2="95%">
+                <stop offset="0%" stop-color="#8C6D68"/>
+                <stop offset="45%" stop-color="#58677B"/>
+                <stop offset="100%" stop-color="#4A607A"/>
+              </linearGradient>
+            </defs>
+            <path d="M126 39 C139 43 151 48 161 53 C162 72 160 91 154 108" fill="none" stroke="url(#authSlateBlue)" stroke-width="11.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M62 46 C53 49 45 51 39 54 C38 86 45 117 65 137 C83 153 113 149 126 128 C135 114 132 94 118 83" fill="none" stroke="url(#authCoralSlate)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M124 72 C124 47 121 25 100 25 C79 25 75 48 75 72 C75 96 61 112 76 129" fill="none" stroke="url(#authWarmCoral)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M68 96 C73 74 97 64 119 72 C141 80 151 106 141 131 C134 147 121 159 106 167" fill="none" stroke="url(#authSlateBlue)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M63 151 C72 162 82 171 93 178" fill="none" stroke="#4A607A" stroke-width="11" stroke-linecap="round"/>
+            <path d="M104 159 L104 185 M104 175 L116 175 M118 175 C127 169 136 160 143 150" fill="none" stroke="#4A607A" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="100" cy="98" r="8.5" fill="#E87A5D"/>
+            <path d="M95.5 103 L92.5 121 C92.2 122.8 93.6 124.5 95.5 124.5 L104.5 124.5 C106.4 124.5 107.8 122.8 107.5 121 L104.5 103 Z" fill="#E87A5D"/>
           </svg>
-          <div><b class="wordmark" style="font-size:18px">LIFE LOCK IN</b><small style="display:block;color:var(--muted);font-size:11px">The Adaptive Path · Chief of Staff OS</small></div>
+          <div>
+            <b class="wordmark">LIFE LOCK IN</b>
+            <small>Aura · The Adaptive Path</small>
+          </div>
         </div>
         ${formHtml}
       </div>
     </div>`;
 
-  const errEl=$('#authErr',root);
-  const gBtn=$('#googleSignInBtn',root);
-  if(gBtn){
-    gBtn.onclick=async()=>{
-      errEl.textContent='';
-      try{
-        const provider=new firebase.auth.GoogleAuthProvider();
-        await firebase.auth().signInWithPopup(provider);
-      }catch(e){
-        errEl.textContent=e.message||'Google sign-in failed.';
-      }
-    };
-  }
-  const toReq=$('#toRequestBtn',root);
-  if(toReq)toReq.onclick=()=>{authMode='request';authStatusMsg='';renderAuthScreen();};
-  const toLogin=$('#toLoginBtn',root);
-  if(toLogin)toLogin.onclick=()=>{authMode='login';renderAuthScreen();};
+  const goSignup=$('#goSignupBtn');
+  if(goSignup)goSignup.onclick=()=>{authMode='signup';renderAuthScreen();};
+  const goReset=$('#goResetBtn');
+  if(goReset)goReset.onclick=()=>{
+    const emEl=$('#authEmail');
+    if(emEl&&emEl.value)resetState.email=emEl.value.trim().toLowerCase();
+    authMode='reset';renderAuthScreen();
+  };
+  const backLogin=$('#backLoginBtn');
+  if(backLogin)backLogin.onclick=()=>{authMode='login';resetState.sent=false;renderAuthScreen();};
 
-  const rf=$('#reqForm',root);
-  if(rf){
-    rf.onsubmit=async(e)=>{
-      e.preventDefault();
-      errEl.textContent='';
-      const name=$('#rName',root).value.trim();
-      const email=$('#rEmail',root).value.trim().toLowerCase();
-      const note=$('#rNote',root).value.trim();
-      if(!name||!email){errEl.textContent='Please enter your name and Google email.';return;}
-      try{
-        await firebase.firestore().collection('access_requests').doc(email).set({
-          name,email,note,status:'pending',requestedAt:new Date().toISOString()
-        });
-        authMode='login';
-        authStatusMsg=`Request sent for approval (${email}). Once approved by Matt, click "Sign in with Google".`;
-        renderAuthScreen();
-        toast('Access request sent for approval!');
-      }catch(err){
-        errEl.textContent='Could not submit request: '+(err.message||err);
+  root.querySelectorAll('[data-quick-email]').forEach(btn=>{
+    btn.onclick=()=>{
+      const em=btn.dataset.quickEmail;
+      const acc=loadAccounts()[em];
+      if(!acc)return;
+      if(acc.isFounder){
+        loginUser(acc,false);
+        toast('Signed in to Matt’s Palm Springs Founder Account.');
+      } else {
+        const emIn=$('#authEmail'),pIn=$('#authPass');
+        if(emIn)emIn.value=em;
+        if(pIn)pIn.focus();
+        toast('Enter password for '+em+' (or click Forgot password).');
       }
     };
-  }
+  });
+
+  const loginForm=$('#loginForm');
+  if(loginForm)loginForm.onsubmit=e=>{
+    e.preventDefault();
+    const em=$('#authEmail').value.trim().toLowerCase();
+    const pw=$('#authPass').value;
+    const accs=loadAccounts();
+    const acc=accs[em];
+    if(!acc){toast('No account found for '+em+'. Click "Create New Account" below.');return;}
+    if(acc.passHash!==simpleHash(pw)&&!(acc.isFounder&&pw==='steady')){
+      toast('Incorrect password. Try again or click "Forgot password?".');
+      return;
+    }
+    loginUser(acc,false);
+    toast('Welcome back, '+acc.name+'!');
+  };
+
+  const signupForm=$('#signupForm');
+  if(signupForm)signupForm.onsubmit=e=>{
+    e.preventDefault();
+    const nm=$('#regName').value.trim();
+    const em=$('#regEmail').value.trim().toLowerCase();
+    const pw=$('#regPass').value;
+    if(pw.length<4){toast('Please choose a password with at least 4 characters.');return;}
+    const accs=loadAccounts();
+    if(accs[em]){toast('An account with '+em+' already exists. Please sign in.');authMode='login';renderAuthScreen();return;}
+    const newUser={email:em,name:nm||em.split('@')[0],passHash:simpleHash(pw),isFounder:false,createdAt:Date.now()};
+    accs[em]=newUser;
+    saveAccounts(accs);
+    const fresh=freshUserDefaults(em,newUser.name);
+    localStorage.setItem('steady.user.'+em,JSON.stringify(fresh));
+    loginUser(newUser,true);
+    toast('Account created! Personalize Aura and your modules.');
+  };
+
+  const resetReqForm=$('#resetReqForm');
+  if(resetReqForm)resetReqForm.onsubmit=e=>{
+    e.preventDefault();
+    const em=$('#rstEmail').value.trim().toLowerCase();
+    const accs=loadAccounts();
+    if(!accs[em]){toast('No account registered under '+em+'.');return;}
+    resetState.email=em;
+    resetState.code=String(Math.floor(100000+Math.random()*900000));
+    resetState.sent=true;
+    renderAuthScreen();
+    toast('Recovery code generated for '+em+'.');
+  };
+
+  const resetConfirmForm=$('#resetConfirmForm');
+  if(resetConfirmForm)resetConfirmForm.onsubmit=e=>{
+    e.preventDefault();
+    const code=$('#rstCodeIn').value.trim();
+    const newPw=$('#rstNewPass').value;
+    if(code!==resetState.code){toast('Invalid 6-digit recovery code.');return;}
+    if(newPw.length<4){toast('New password must be at least 4 characters.');return;}
+    const accs=loadAccounts();
+    const acc=accs[resetState.email];
+    if(!acc)return;
+    acc.passHash=simpleHash(newPw);
+    saveAccounts(accs);
+    resetState={email:'',code:'',sent:false};
+    loginUser(acc,false);
+    toast('Password updated! You are now signed in.');
+  };
 }
 
 /* ---------- Views ---------- */
 let VIEW='today';
 
 function viewToday(){
+  const k=dkey(),n=slotNow(),cur=n.cur;
+  const ck=state.checks[k]||{},mDone=(state.morningDone[k]||{}).done;
+  const ro=auraState.lastReadout||generateAuraReadout('init',null);
+  const avatarSrc=getAvatarSrc();
+  const ds=new Date().toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'});
+  const prof=state.profile||{};
+
+  const orbStates=ORBS.map((o,i)=>{
+    const angle=(-90+i*(360/ORBS.length))*Math.PI/180;
+    const oxD=(216*Math.cos(angle)).toFixed(1)+'px';
+    const oyD=(162*Math.sin(angle)).toFixed(1)+'px';
+    const oxM=(124*Math.cos(angle)).toFixed(1)+'px';
+    const oyM=(122*Math.sin(angle)).toFixed(1)+'px';
+    const st=getTopicStatus(o.id);
+    return Object.assign({},o,{oxD,oyD,oxM,oyM,st});
+  });
+
+  const greenN=orbStates.filter(o=>o.st.ryg==='green').length;
+  const yellowN=orbStates.filter(o=>o.st.ryg==='yellow').length;
+  const redN=orbStates.filter(o=>o.st.ryg==='red').length;
+  const indigoOrb=orbStates.find(o=>o.st.status==='indigo');
+  const curIsDone=!!ck[cur.id];
+  const curAg=(AG[cur.agent]&&AG[cur.agent].name)||'Aura';
+  const shortName=(prof.name||'').split(' (')[0];
+
+  return `
+    <div class="home-aura-shell">
+      <div class="home-ryg-bar" aria-label="Daily progress status summary">
+        <span class="eyebrow">${esc(ds)}${shortName?' · '+esc(shortName):''}</span>
+        <div class="ryg-counts">
+          ${indigoOrb?`<span class="ryg-chip c-indigo"><i></i>Now: ${esc(indigoOrb.short)}</span>`:''}
+          <span class="ryg-chip c-green"><i></i>${greenN} Ready/Done</span>
+          <span class="ryg-chip c-yellow"><i></i>${yellowN} Active</span>
+          ${redN?`<span class="ryg-chip c-red"><i></i>${redN} Attention</span>`:''}
+        </div>
+      </div>
+
+      <section class="solar-stage" id="solarStage" aria-label="Aura Personal Guide and Orbiting Life Topics">
+        <div class="orbit-ring outer"></div>
+        <div class="orbit-ring"></div>
+
+        <div class="aura-core">
+          <button class="aura-avatar-btn ${auraState.speaking?'is-speaking':''}" id="auraAvatarBtn" type="button" aria-label="Tap Aura for a spoken check-in and ripple">
+            <div class="aura-ripple-layer" id="auraRippleLayer" aria-hidden="true"></div>
+            <div class="aura-img-wrap" id="auraImgWrap">
+              <img id="auraAvatarImg" src="${esc(avatarSrc)}" alt="Aura Avatar">
+            </div>
+          </button>
+          <span class="aura-core-label">Tap Aura</span>
+        </div>
+
+        ${orbStates.map(o=>`
+          <button type="button"
+            class="orb-anchor"
+            data-orb="${o.id}"
+            style="--ox-d:${o.oxD};--oy-d:${o.oyD};--ox-m:${o.oxM};--oy-m:${o.oyM}"
+            aria-label="${esc(o.label)} — ${esc(o.st.badge)}: ${esc(o.st.summary)}">
+            <span class="orb-sphere st-${o.st.status}">
+              <img src="${esc(o.img)}" alt="">
+            </span>
+            <span class="orb-caption">${esc(o.short)}</span>
+          </button>
+        `).join('')}
+
+        <div class="orb-spotlight-card" id="orbSpotlight" hidden role="region" aria-live="polite"></div>
+      </section>
+
+      <section class="aura-dialogue" id="auraDialogueCard" data-mood="${esc(ro.mood)}" aria-live="polite">
+        <div class="aura-speech-hd">
+          <span class="ryg-pill st-${esc(ro.mood==='green'?'green':ro.mood==='red'?'red':ro.mood==='yellow'?'yellow':'indigo')}">Aura · Daily Voice</span>
+          <div class="row" style="gap:6px">
+            <button class="btn xs" type="button" data-act="aura-speak" title="Have Aura read this aloud">🔊 Listen</button>
+            <a class="btn xs link" href="#aura">Full Conversation →</a>
+          </div>
+        </div>
+        <div class="aura-headline" id="auraHeadline">${esc(ro.headline)}</div>
+        <p class="aura-message" id="auraMessage">${esc(ro.body)}</p>
+
+        ${!mDone&&nowMin()<720?`
+          <div class="now-strip">
+            <div class="now-strip-info">
+              <span class="ryg-pill st-indigo">Morning Gate</span>
+              <div class="now-strip-title">2-Minute Morning Ignition (Reaffirmation &amp; Breathing)</div>
+            </div>
+            <div class="now-strip-actions">
+              <button class="btn sm indigo" type="button" data-act="open-morning">Begin Ritual</button>
+            </div>
+          </div>
+        `:`
+          <div class="now-strip">
+            <div class="now-strip-info">
+              <div class="row" style="gap:6px">
+                <span class="ryg-pill st-${cur.isOverdue?'red':'indigo'}">${cur.isOverdue?'OVERDUE':n.before?'NEXT UP':'NOW · '+fmtMin(slotMin(cur))}</span>
+                <span class="tag">${esc(curAg)}</span>
+              </div>
+              <div class="now-strip-title">${esc(cur.title)}</div>
+            </div>
+            <div class="now-strip-actions">
+              <button class="btn xs indigo" type="button" data-act="slot-complete" data-id="${cur.id}">${curIsDone?'✓ Undo':'✓ Complete'}</button>
+              <button class="btn xs" type="button" data-act="slot-postpone" data-id="${cur.id}">⏱ +30m</button>
+              <button class="btn xs" type="button" data-act="slot-miss" data-id="${cur.id}">Skip</button>
+              <button class="dots-btn" type="button" data-act="slot-menu" data-id="${cur.id}" title="Edit, frequency &amp; share" aria-label="Block options">⋯</button>
+            </div>
+          </div>
+        `}
+
+        <form class="inline" data-form="aura-inline">
+          <input type="text" placeholder="Talk to Aura (e.g. “I’m distracted”, “Market check”, “Dinner plan”)…" autocomplete="off">
+          <button class="btn sm indigo" type="submit">Ask Aura</button>
+        </form>
+      </section>
+    </div>`;
+}
+
+function bindHomeStage(){
+  const stage=$('#solarStage'),spot=$('#orbSpotlight'),avBtn=$('#auraAvatarBtn');
+  if(!stage)return;
+
+  if(avBtn){
+    avBtn.onclick=()=>{
+      triggerAuraReadout('tap',null,{
+        speak:true,
+        forceSpeak:!(state.profile&&state.profile.auraAudio)?false:true,
+        ripple:true,
+        chime:true
+      });
+    };
+  }
+
+  function showOrbSpotlight(orbId){
+    clearTimeout(orbCloseTimer);
+    activeOrbId=orbId;
+    stage.classList.add('has-active-orb');
+    stage.querySelectorAll('.orb-anchor').forEach(el=>{
+      el.classList.toggle('is-active',el.dataset.orb===orbId);
+    });
+    const orbDef=ORBS.find(o=>o.id===orbId);
+    if(!orbDef||!spot)return;
+    const st=getTopicStatus(orbId);
+    spot.innerHTML=`
+      <div class="spot-hd">
+        <b>${esc(orbDef.label)}</b>
+        <span class="ryg-pill st-${st.status}">${esc(st.badge)}</span>
+      </div>
+      <p>${esc(st.summary)}</p>
+      <span class="spot-cta">Click orb to open ${esc(orbDef.short)} →</span>`;
+    spot.hidden=false;
+    spot.onclick=()=>{location.hash=orbId;};
+  }
+
+  function scheduleClearOrb(){
+    clearTimeout(orbCloseTimer);
+    orbCloseTimer=setTimeout(()=>{
+      activeOrbId=null;
+      stage.classList.remove('has-active-orb');
+      stage.querySelectorAll('.orb-anchor').forEach(el=>el.classList.remove('is-active'));
+      if(spot)spot.hidden=true;
+    },220);
+  }
+
+  stage.querySelectorAll('.orb-anchor').forEach(anchor=>{
+    const oid=anchor.dataset.orb;
+    anchor.addEventListener('pointerdown',e=>{lastPointerType=e.pointerType||'mouse';});
+    anchor.addEventListener('mouseenter',()=>showOrbSpotlight(oid));
+    anchor.addEventListener('mouseleave',scheduleClearOrb);
+    anchor.addEventListener('focus',()=>showOrbSpotlight(oid));
+    anchor.addEventListener('blur',scheduleClearOrb);
+    anchor.addEventListener('click',e=>{
+      e.preventDefault();
+      if(lastPointerType==='touch' && activeOrbId!==oid){
+        showOrbSpotlight(oid);
+        return;
+      }
+      location.hash=oid;
+    });
+  });
+
+  if(spot){
+    spot.addEventListener('mouseenter',()=>clearTimeout(orbCloseTimer));
+    spot.addEventListener('mouseleave',scheduleClearOrb);
+  }
+}
+
+/* ---------- Full Aura Conversation View (#aura / #chief) ---------- */
+function viewAura(){
+  const chips=Object.keys(QUICK).map(k=>`<button class="chip" data-act="quick" data-q="${k}">${esc(QUICK[k].label)}</button>`).join('');
+  const msgs=state.messages,prof=state.profile||{},avSrc=getAvatarSrc();
+  return `
+    <header class="page-head">
+      <div class="row" style="gap:14px">
+        <img src="${esc(avSrc)}" alt="Aura Avatar" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:2.5px solid var(--indigo-bright);box-shadow:0 0 18px rgba(99,102,241,0.65)">
+        <div>
+          <p class="eyebrow">Aura · Personal Guide &amp; Daily Voice</p>
+          <h1>Conversation with Aura</h1>
+        </div>
+      </div>
+      <div class="row">
+        <a class="btn sm" href="#prefs">Customize Avatar &amp; Voice</a>
+        <button class="btn sm" data-act="clear-chat">Clear History</button>
+      </div>
+    </header>
+    <div class="chips">${chips}</div>
+    <div class="thread" id="thread">
+      ${!msgs.length?`<div class="msg bot"><p class="meta"><img class="msg-av" src="${esc(avSrc)}" alt="">Aura · Ready</p><p class="body">Hello ${esc(prof.name||'friend')}. I’m Aura (${esc(prof.programPack||'Life Lock In')}). I’m here as your grounded voice throughout the day across:\n• Structure &amp; Schedule (Anchor + Spark) · Body &amp; Workouts · Meals &amp; Protein (Nourish)\n• Morning Stock Markets (Ticker) · Deals &amp; Reselling (Scout) · Home &amp; Auto DIY (Wrench)\n• Career &amp; Ventures (Launch) · Family &amp; ${(prof.favoriteSports||[]).slice(0,3).join(', ')||'Sports'} (Circle)\n\nTap any prompt above or tell me what’s pulling at your focus right now.</p></div>`:''}
+      ${msgs.map(m=>{
+        const you=m.from==='you',who=you?'You':'Aura';
+        return `<div class="msg ${you?'you':'bot'}"><p class="meta">${!you?`<img class="msg-av" src="${esc(avSrc)}" alt="">`:''}${esc(who)} · ${esc(clockOf(m.ts))}</p><div class="body">${esc(m.t)}</div>${m.tasks&&m.tasks.length?`<div class="issued"><b>Actions Issued:</b> ${m.tasks.map(t=>`<span class="tag">${esc((AG[t.agent]||AG.aura).name)}</span> ${esc(t.title)}`).join(' · ')}</div>`:''}</div>`;
+      }).join('')}
+    </div>
+    <form class="card" data-form="chat" style="max-width:820px">
+      <label class="lab" for="chatIn">Message Aura</label>
+      <textarea id="chatIn" rows="2" placeholder="Ask Aura to plan your next 90 minutes, evaluate a trade/flip, or adjust your schedule…"></textarea>
+      <div class="hd">
+        <span class="hint small">Aura updates your daily progression and specialist topic tasks automatically.</span>
+        <button class="btn indigo" type="submit">Send to Aura</button>
+      </div>
+    </form>`;
+}
+
+/* ---------- Dedicated Full Schedule, Focus & Progression View (#schedule) ---------- */
+function viewSchedule(){
   const k=dkey(),ck=state.checks[k]||{};
   const todayDayIdx=new Date().getDay();
   const dayList=buildDaySchedule(selectedDayIdx);
   const doneN=dayList.filter(s=>ck[s.id]).length,pct=dayList.length?Math.round(doneN/dayList.length*100):0;
   const n=slotNow(),cur=n.cur,b=getBig3(k),mDone=(state.morningDone[k]||{}).done;
-  const prof=state.profile||{},pTarget=prof.proteinTarget||180,wTarget=prof.waterTarget||10;
-  const prot=state.protein[k]||0,wat=state.water[k]||0,soc=state.social[k]||0;
-  const lastMsg=state.messages.slice().reverse().find(m=>m.from!=='you');
-  const ds=new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+  const prof=state.profile||{};
 
-  const guideBanner=prof.showGuide?`
-    <div class="card" style="margin-bottom:18px;border-color:var(--accent)">
-      <div class="hd">
-        <div>
-          <p class="eyebrow">App Guidance · Getting Started with Life Lock In</p>
-          <h2>Welcome to your personal Chief of Staff${prof.name?', '+esc(prof.name):''}</h2>
-        </div>
-        <div class="row">
-          <button class="btn sm solid" data-act="open-wizard">Customize Modules (1–6)</button>
-          <button class="btn sm" data-act="dismiss-guide">Got It ✓</button>
-        </div>
-      </div>
-      <div class="grid-3" style="gap:10px">
-        <div class="card soft" style="padding:10px"><b>1. Morning Ignition</b><p class="hint small">Tap "Morning Ignition" every morning for your reaffirmation, 60s breathing, reflection &amp; #1 priority.</p></div>
-        <div class="card soft" style="padding:10px"><b>2. 3-Dot (⋯) Block Menu</b><p class="hint small">Click <b>⋯</b> on any activity block to edit content, change days/frequency (e.g. no weekend stock trading), share events, or block personal obligations.</p></div>
-        <div class="card soft" style="padding:10px"><b>3. Edit Preferences</b><p class="hint small">Visit <b>Preferences</b> anytime to update your favorite dishes, workouts, ventures, or sports.</p></div>
-      </div>
-    </div>`:'';
-
-  const morningGateBanner=!mDone?`
-    <div class="card sun" style="margin-bottom:18px">
-      <div class="hd">
-        <div>
-          <p class="eyebrow">Spark · Morning Gate Required</p>
-          <h2>Start with your 3-Minute Morning Ignition</h2>
-          <p class="hint">Reaffirmation, self-reflection, 60s breathing, and your #1 priority before markets or feeds.</p>
-        </div>
-        <button class="btn sun" data-act="open-morning">Start Morning Ritual</button>
-      </div>
-    </div>`:'';
-
-  const curAgName=(AG[cur.agent]&&AG[cur.agent].name)||'Life Lock In';
   const nowCard=`
     <section class="card accent">
       <div class="hd">
-        <p class="eyebrow">${n.before?'Starts at ':'Right Now · '}${fmtMin(slotMin(cur))}</p>
+        <p class="eyebrow">${n.before?'Starts at ':'Right Now (Indigo Focus) · '}${fmtMin(slotMin(cur))}</p>
         <div class="row">
-          <span class="agent-pill">${esc(curAgName)}</span>
-          <button class="btn sm ghost-accent" type="button" data-act="slot-menu" data-id="${cur.id}" title="Edit, Frequency &amp; Share">⋯ Options</button>
+          <span class="agent-pill">${esc((AG[cur.agent]&&AG[cur.agent].name)||'Aura')}</span>
+          <button class="btn sm ghost-accent" type="button" data-act="slot-menu" data-id="${cur.id}">⋯ Options</button>
         </div>
       </div>
       <h2>${esc(cur.title)}</h2>
       <p>${esc(cur.detail)}</p>
       <div class="row">
-        <button class="btn on-accent" data-act="slot" data-id="${cur.id}">${ck[cur.id]?'Completed ✓ (Undo)':'Mark Step Done'}</button>
-        <button class="btn ghost-accent" data-act="focus-start" data-min="25">Start 25m Focus</button>
-        <button class="btn ghost-accent" data-act="focus-start" data-min="50">50m Deep Block</button>
+        <button class="btn on-accent" data-act="slot-complete" data-id="${cur.id}">${ck[cur.id]?'Completed ✓ (Undo)':'Mark Step Done'}</button>
+        <button class="btn ghost-accent" data-act="slot-postpone" data-id="${cur.id}">Postpone +30m</button>
+        <button class="btn ghost-accent" data-act="focus-start" data-min="25">25m Focus</button>
       </div>
-      ${n.next?`<p class="small" style="opacity:.88">Up next at ${fmtMin(slotMin(n.next))}: <b>${esc(n.next.title)}</b></p>`:''}
+      ${n.next?`<p class="small" style="opacity:.9">Up next at ${fmtMin(slotMin(n.next))}: <b>${esc(n.next.title)}</b></p>`:''}
     </section>`;
 
   const big3Card=`
     <section class="card">
-      <div class="hd"><h3>Today’s Big 3 Outcomes</h3><span class="tag">Anchor + Launch</span></div>
+      <div class="hd"><h3>Today’s Big 3 Outcomes</h3><span class="tag indigo">Anchor + Launch</span></div>
       <ul class="big3">
         ${b.map((x,i)=>`<li class="${x.done?'done':''}"><label class="chk"><input type="checkbox" data-field="big3d" data-i="${i}" ${x.done?'checked':''}></label><input type="text" data-field="big3" data-i="${i}" value="${esc(x.t)}" placeholder="${i===0?'#1 Revenue / Venture / Career move':'Outcome #'+(i+1)}"></li>`).join('')}
       </ul>
@@ -286,16 +588,16 @@ function viewToday(){
 
   const focusAndParking=`
     <section class="card">
-      <div class="hd"><h3>Focus Timer &amp; Distraction Parking Lot</h3><span class="tag">Shield</span></div>
+      <div class="hd"><h3>Focus Timer &amp; Distraction Parking Lot</h3><span class="tag">Shield · ${state.social[k]||0}/${state.budget}m social</span></div>
       ${focus?`
         <div class="clock" id="clock">${fmtClock(focus.end-Date.now())}</div>
         <p class="hint">Single-task mode. Do not switch tabs—park stray thoughts below.</p>
         <div class="row"><button class="btn" data-act="focus-end">Finish / Log Minutes</button></div>
       `:`
         <div class="row">
-          <button class="btn solid sm" data-act="focus-start" data-min="25">25m Sprint</button>
+          <button class="btn indigo sm" data-act="focus-start" data-min="25">25m Sprint</button>
           <button class="btn sm" data-act="focus-start" data-min="45">45m Deep</button>
-          <button class="btn sm" data-act="focus-start" data-min="15">15m Ignition</button>
+          <button class="btn sm" data-act="social" data-n="5">+5m Social</button>
           <span class="hint">Focused today: <b class="mono">${state.focus[k]||0} min</b></span>
         </div>
       `}
@@ -306,49 +608,12 @@ function viewToday(){
       ${state.parking.length?`<ul class="list">${state.parking.slice(-5).reverse().map(p=>`<li><div>${esc(p.t)}</div><button class="btn sm link" data-act="park-del" data-id="${p.id}">Clear</button></li>`).join('')}</ul>`:'<p class="hint small">Parking lot is clear.</p>'}
     </section>`;
 
-  const pulseMetrics=`
-    <section class="card">
-      <div class="hd"><h3>Daily Discipline Pulse</h3><button class="btn sm link" data-act="open-morning">${mDone?'Morning Ritual ✓':'Morning Ritual'}</button></div>
-      <div class="grid-3" style="gap:12px">
-        <div class="card soft" style="padding:12px">
-          <span class="lab">Protein (Goal ${pTarget}g)</span>
-          <p class="stat">${prot}g</p>
-          <div class="row"><button class="btn sm" data-act="prot" data-n="30">+30g</button><button class="btn sm" data-act="prot" data-n="50">+50g</button></div>
-        </div>
-        <div class="card soft" style="padding:12px">
-          <span class="lab">Hydration (Glasses)</span>
-          <p class="stat">${wat} <small>/ ${wTarget}</small></p>
-          <div class="row"><button class="btn sm" data-act="water" data-n="1">+1 Glass</button><button class="btn sm" data-act="water" data-n="-1">−1</button></div>
-        </div>
-        <div class="card soft" style="padding:12px">
-          <span class="lab">Social Media (${state.budget}m cap)</span>
-          <p class="stat">${soc}m</p>
-          <div class="row"><button class="btn sm" data-act="social" data-n="5">+5m</button><button class="btn sm" data-act="social" data-n="15">+15m</button></div>
-        </div>
-      </div>
-    </section>`;
-
-  const chiefCard=`
-    <section class="card">
-      <div class="hd">
-        <div><p class="eyebrow">Chief of Staff</p><h2>Executive Summary &amp; Quick Commands</h2></div>
-        <a class="btn sm" href="#chief">Full Chat</a>
-      </div>
-      <p style="white-space:pre-wrap" class="hint">${esc(clip(lastMsg?lastMsg.t:'Tap any command below and Chief will coordinate your 8 agents.',360))}</p>
-      <div class="row">
-        <button class="btn solid sm" data-act="quick" data-q="morning">Morning Brief</button>
-        <button class="btn sm" data-act="quick" data-q="stuck">I’m Stuck</button>
-        <button class="btn sm" data-act="quick" data-q="trade">Market Check</button>
-        <button class="btn sm" data-act="quick" data-q="evening">Evening Debrief</button>
-      </div>
-    </section>`;
-
   const timelineCard=`
     <section class="card">
       <div class="hd">
         <div>
           <h3>${DAY_NAMES[selectedDayIdx]}${selectedDayIdx===todayDayIdx?' (Today)':''} Wake-to-Bed Schedule (${doneN}/${dayList.length})</h3>
-          <p class="hint small">Tap <b>⋯</b> on any block to edit, change frequency/days, move (auto-fills gaps), or share.</p>
+          <p class="hint small">Indigo = Immediate Now · Green = Done · Yellow = Upcoming/Postponed · Red = Overdue/Missed</p>
         </div>
         <div class="row">
           <button class="btn sm sun" type="button" data-act="block-time">+ Block Personal Obligation</button>
@@ -363,17 +628,20 @@ function viewToday(){
       <div class="bar good"><i style="width:${pct}%"></i></div>
       <ol class="tl">
         ${dayList.map(s=>{
-          const isCur=(selectedDayIdx===todayDayIdx)&&!n.before&&s.id===cur.id;
-          const agName=(AG[s.agent]&&AG[s.agent].name)||'Life Lock In';
+          const isCur=(selectedDayIdx===todayDayIdx)&&!n.before&&s.id===cur.id&&!ck[s.id]&&!s.isMissed;
+          const agName=(AG[s.agent]&&AG[s.agent].name)||'Aura';
           const freqStr=fmtFreq(s.days,s.specificDate);
-          const rowCls=[ck[s.id]?'done':'',isCur?'cur':'',s.isObligation?'ob':'',s.isAutoFill?'autofill':''].filter(Boolean).join(' ');
+          const rowCls=[ck[s.id]?'done':'',isCur?'cur':'',s.isOverdue?'overdue':'',s.isMissed?'missed':'',s.wasPostponed?'postponed':'',s.isObligation?'ob':'',s.isAutoFill?'autofill':''].filter(Boolean).join(' ');
           return `<li class="${rowCls}">
             <span class="t">${fmtMin(slotMin(s)).replace(' am','a').replace(' pm','p')}${s.dur?`<br><small class="hint" style="font-size:10px">${s.dur}m</small>`:''}</span>
             <div>
               <div class="ttl">
                 <span>${esc(s.title)}</span>
                 ${s.isObligation?'<span class="tag sun">Personal Obligation</span>':`<span class="tag">${esc(agName)}</span>`}
-                ${s.isAutoFill?'<span class="tag good">Auto-Filled Gap</span>':''}
+                ${s.isAutoFill?'<span class="tag good">Auto-Filled</span>':''}
+                ${s.wasPostponed?`<span class="tag warn">+${s.postponeMins}m Postponed</span>`:''}
+                ${s.isOverdue?'<span class="tag crit">Overdue</span>':''}
+                ${s.isMissed?'<span class="tag crit">Missed</span>':''}
                 ${freqStr!=='Daily' && !s.isAutoFill?`<span class="freq-pill">${esc(freqStr)}</span>`:''}
                 ${isCur?'<span class="flag">NOW</span>':''}
               </div>
@@ -395,12 +663,12 @@ function viewToday(){
   const tasksAndWins=`
     <section class="card">
       <div class="hd"><h3>Active Agent Tasks (${state.tasks.filter(t=>!t.done).length})</h3><button class="btn sm link" data-act="tasks-clear">Clear Done</button></div>
-      ${state.tasks.length?`<ul class="list">${state.tasks.slice(-7).reverse().map(t=>`<li><label class="chk"><input type="checkbox" data-field="task" data-id="${t.id}" ${t.done?'checked':''}></label><div style="${t.done?'text-decoration:line-through;color:var(--ink-2)':''}"><span class="tag">${esc((AG[t.agent]||AG.chief).name)}</span> ${esc(t.title)}</div></li>`).join('')}</ul>`:'<p class="hint small">Tap "Morning Brief" above to have Chief issue today’s agent tasks.</p>'}
+      ${state.tasks.length?`<ul class="list">${state.tasks.slice(-7).reverse().map(t=>`<li><label class="chk"><input type="checkbox" data-field="task" data-id="${t.id}" ${t.done?'checked':''}></label><div style="${t.done?'text-decoration:line-through;color:var(--ink-2)':''}"><span class="tag">${esc((AG[t.agent]||AG.aura).name)}</span> ${esc(t.title)}</div></li>`).join('')}</ul>`:'<p class="hint small">Ask Aura for your Morning Brief to issue today’s domain tasks.</p>'}
       <div class="sec">
         <h3>Win Log &amp; Momentum</h3>
         <form class="inline" data-form="win">
           <input type="text" placeholder="Log a win (shipped an offer, hit workout, great family moment)…" autocomplete="off">
-          <button class="btn sm solid" type="submit">Log Win</button>
+          <button class="btn sm indigo" type="submit">Log Win</button>
         </form>
         ${state.wins.length?`<ul class="list" style="margin-top:6px">${state.wins.slice(-4).reverse().map(w=>`<li><div>✓ ${esc(w.t)}</div><span class="hint small mono">${esc(w.d.slice(5))}</span></li>`).join('')}</ul>`:''}
       </div>
@@ -409,69 +677,104 @@ function viewToday(){
   return `
     <header class="page-head">
       <div>
-        <p class="eyebrow">${esc(ds)}${prof.city?' · '+esc(prof.city):''} · ${esc(prof.programPack||'Life Lock In OS')}</p>
-        <h1>${esc(prof.name?prof.name+'’s ':'')}Life Lock In Command Center</h1>
+        <p class="eyebrow">Schedule &amp; Focus · ${esc(prof.wakeTime||'06:00')} Wake-to-Bed Timeline</p>
+        <h1>Daily Schedule, Big 3 &amp; Progression</h1>
       </div>
       <div class="row">
-        <button class="btn sun" data-act="open-morning">Morning Ignition</button>
+        <button class="btn indigo" data-act="open-morning">${mDone?'Morning Ignition ✓':'Morning Ignition'}</button>
         <button class="btn" data-act="block-time">+ Block Obligation</button>
-        <button class="btn" data-act="open-wizard">Personalize</button>
-        <button class="btn" data-act="export-ics">Add to Calendar</button>
+        <button class="btn" data-act="export-ics">Export .ics</button>
       </div>
     </header>
-    ${guideBanner}
-    ${morningGateBanner}
     <div class="grid-2">
-      <div class="stack">${nowCard}${big3Card}${pulseMetrics}${timelineCard}</div>
-      <div class="stack">${chiefCard}${focusAndParking}${tasksAndWins}</div>
+      <div class="stack">${nowCard}${timelineCard}</div>
+      <div class="stack">${big3Card}${focusAndParking}${tasksAndWins}</div>
     </div>`;
 }
 
-function viewChief(){
-  const chips=Object.keys(QUICK).map(k=>`<button class="chip" data-act="quick" data-q="${k}">${esc(QUICK[k].label)}</button>`).join('');
-  const msgs=state.messages,prof=state.profile||{};
+/* ---------- Separated Topic 1: Body & Fitness (#body) ---------- */
+function viewBody(){
+  const k=dkey(),prof=state.profile||{},wTarget=prof.waterTarget||10;
+  const wat=state.water[k]||0,wDone=state.workoutDone[k]||{};
+  const watPct=Math.min(100,Math.round(wat/wTarget*100));
+  const bodyBlocks=buildDaySchedule(new Date().getDay()).filter(s=>s.agent==='body');
+  const ck=state.checks[k]||{};
+
   return `
     <header class="page-head">
-      <div><p class="eyebrow">Chief of Staff · Central Orchestrator</p><h1>Command &amp; Daily Briefings</h1></div>
-      <button class="btn sm" data-act="clear-chat">Clear History</button>
-    </header>
-    <div class="chips">${chips}</div>
-    <div class="thread" id="thread">
-      ${!msgs.length?`<div class="msg bot"><p class="meta">Chief · Ready</p><p class="body">Hello ${esc(prof.name||'friend')}. I am your Chief of Staff (${esc(prof.programPack||'Life Lock In OS')}). I coordinate your 8 specialist agents:\n• Anchor (Structure & Shield) · Spark (Morning Mindset) · Body (Workouts & ${prof.proteinTarget||180}g Protein Meals)\n• Ticker (Morning Stock Trades) · Scout (Deals & Reseller Flips) · Wrench (Home & Auto DIY)\n• Launch (Ventures & Outreach) · Circle (Family & ${(prof.favoriteSports||[]).slice(0,3).join(', ')||'Sports'})\n\nTap a command chip above or tell me what’s on your mind.</p></div>`:''}
-      ${msgs.map(m=>{
-        const you=m.from==='you',who=you?'You':'Chief of Staff';
-        return `<div class="msg ${you?'you':'bot'}"><p class="meta">${esc(who)} · ${esc(clockOf(m.ts))}</p><div class="body">${esc(m.t)}</div>${m.tasks&&m.tasks.length?`<div class="issued"><b>Tasks Issued:</b> ${m.tasks.map(t=>`<span class="tag">${esc(AG[t.agent].name)}</span> ${esc(t.title)}`).join(' · ')}</div>`:''}</div>`;
-      }).join('')}
-    </div>
-    <form class="card" data-form="chat" style="max-width:820px">
-      <label class="lab" for="chatIn">Message Chief of Staff</label>
-      <textarea id="chatIn" rows="2" placeholder="Ask Chief to plan your next 90 minutes, evaluate a trade/flip, or adjust your schedule…"></textarea>
-      <div class="hd">
-        <span class="hint small">Chief automatically issues tasks to the right specialist agents.</span>
-        <button class="btn solid" type="submit">Send to Chief</button>
+      <div><p class="eyebrow">Body Agent · ${esc(prof.workoutStyle||'Movement, Fitness & Hydration')}</p><h1>Body, Workouts &amp; Physical Recovery</h1></div>
+      <div class="row">
+        <span class="tag ${wat>=wTarget?'good':'indigo'}">Hydration: ${wat} / ${wTarget} glasses</span>
+        <a class="btn sm" href="#meals">Open Meals &amp; Nutrition →</a>
       </div>
-    </form>`;
+    </header>
+    ${domainIntegrationsBar('body',[
+      {svc:'gcalendar',op:'WRITE',key:'gcal_push_now',label:'Google Calendar: Lock Workout Window'},
+      {svc:'youtube_ios',op:'WRITE',key:'ios_reminders_push',label:'iOS Reminders: Sync Recovery Checklist'}
+    ])}
+    <div class="grid-2">
+      <div class="stack">
+        <section class="card">
+          <div class="hd"><h3>Forced Daily Workouts &amp; Wellbeing Resets</h3><span class="tag">${esc(prof.workoutStyle||'Strength')}</span></div>
+          ${WORKOUTS.map(w=>`
+            <div class="card soft">
+              <div class="hd">
+                <div><b>${esc(w.name)}</b><p class="hint small">${esc(w.focus)}</p></div>
+                <button class="btn sm ${wDone[w.id]?'solid':'indigo'}" data-act="workout-toggle" data-id="${w.id}">${wDone[w.id]?'Completed ✓':'Mark Done'}</button>
+              </div>
+              <ul class="list">${w.blocks.map(b=>`<li><div>• ${esc(b)}</div></li>`).join('')}</ul>
+            </div>
+          `).join('')}
+        </section>
+      </div>
+      <div class="stack">
+        <section class="card">
+          <div class="hd"><h3>Hydration &amp; Physical Targets</h3><span class="ryg-pill st-${wat>=wTarget?'green':wat>=wTarget*0.5?'yellow':'red'}">${watPct}%</span></div>
+          <p class="stat">${wat} <small>/ ${wTarget} glasses today</small></p>
+          <div class="bar good"><i style="width:${watPct}%"></i></div>
+          <div class="row">
+            <button class="btn sm indigo" data-act="water" data-n="1">+1 Glass (8oz)</button>
+            <button class="btn sm" data-act="water" data-n="2">+2 Bottle (16oz)</button>
+            <button class="btn sm" data-act="water" data-n="-1">−1</button>
+          </div>
+          <div class="sec">
+            <div class="grid-2 equal" style="gap:10px">
+              <div class="card soft" style="padding:12px"><span class="lab">Current Weight</span><p class="stat">${esc(prof.weightLbs||'—')} <small>lbs</small></p></div>
+              <div class="card soft" style="padding:12px"><span class="lab">Goal Weight</span><p class="stat">${esc(prof.goalWeightLbs||'—')} <small>lbs</small></p></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h3>Today’s Body &amp; Sleep Blocks</h3>
+          <ul class="list">
+            ${bodyBlocks.map(s=>`
+              <li>
+                <label class="chk"><input type="checkbox" data-field="slot" data-id="${s.id}" ${ck[s.id]?'checked':''}></label>
+                <div><b>${esc(s.title)}</b> <span class="mono small">(${fmtMin(slotMin(s))})</span><p class="hint small">${esc(s.detail)}</p></div>
+              </li>
+            `).join('')}
+          </ul>
+        </section>
+      </div>
+    </div>`;
 }
 
-function viewBody(){
+/* ---------- Separated Topic 2: Meals & Nutrition (#meals) ---------- */
+function viewMeals(){
   const k=dkey(),prof=state.profile||{},pTarget=prof.proteinTarget||180;
-  const prot=state.protein[k]||0,wDone=state.workoutDone[k]||{};
+  const prot=state.protein[k]||0,protPct=Math.min(100,Math.round(prot/pTarget*100));
   const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
   const recs=activeRecipes();
-  const servingsMap=state.mealServings||{};
   const shopMap={'Meat & Seafood':[],'Dairy & Eggs':[],'Produce':[],'Pantry':[]};
   const seen={};
   days.forEach(d=>{
     const r=recs.find(x=>x.id===state.mealPlan[d])||RECIPES.find(x=>x.id===state.mealPlan[d])||recs[0];
-    const ppl=+(servingsMap[d]||r.baseServings||2);
-    const base=+(r.baseServings||2);
-    const mult=ppl!==base?` (${ppl} ppl · ${(ppl/base).toFixed(1).replace(/\.0$/,'')}x)`:` (${ppl} ppl)`;
     if(r&&r.ingredients){
       r.ingredients.forEach(ing=>{
-        const label=ing.item+(ppl!==base?mult:'');
-        if(!seen[label]){
-          seen[label]=true;
-          (shopMap[ing.cat]=shopMap[ing.cat]||[]).push(label);
+        if(!seen[ing.item]){
+          seen[ing.item]=true;
+          (shopMap[ing.cat]=shopMap[ing.cat]||[]).push(ing.item);
         }
       });
     }
@@ -480,26 +783,19 @@ function viewBody(){
     if(!seen[g]){seen[g]=true;shopMap['Pantry'].push(g);}
   });
 
-  // Group favorite recipes by category
-  const byCat={};
-  recs.forEach(r=>{
-    const cat=r.category||'Custom & Favorites';
-    (byCat[cat]=byCat[cat]||[]).push(r);
-  });
-
   return `
     <header class="page-head">
       <div>
-        <p class="eyebrow">Body Agent · ${esc(prof.workoutStyle||'Fitness')} &amp; ${esc(prof.dietStyle||'High-Protein Nutrition')}</p>
-        <h1>Workouts, High-Protein Meals &amp; Shopping List</h1>
+        <p class="eyebrow">Nourish Agent · ${esc(prof.dietStyle||'High-Protein Whole Foods')}</p>
+        <h1>Meals, High-Protein Recipes &amp; Shopping List</h1>
       </div>
       <div class="row">
-        <span class="tag good">Today’s Protein: ${prot}g / ${pTarget}g</span>
-        <button class="btn sm solid" data-act="prot" data-n="40">+40g Protein Shake/Meal</button>
+        <span class="tag ${prot>=pTarget?'good':'indigo'}">Protein: ${prot}g / ${pTarget}g</span>
+        <button class="btn sm indigo" data-act="prot" data-n="40">+40g Protein</button>
         <a class="btn sm" href="#prefs">Edit Favorite Dishes</a>
       </div>
     </header>
-    ${domainIntegrationsBar('body',[
+    ${domainIntegrationsBar('meals',[
       {svc:'gsheets',op:'WRITE',key:'gsheets_grocery',label:'Google Sheets: Sync Weekly Grocery List'},
       {svc:'youtube_ios',op:'WRITE',key:'ios_reminders_push',label:'Apple Reminders: Push Grocery Checklist'},
       {svc:'imessage',op:'WRITE',key:'imessage_wife',label:'Apple Messages: Text Partner Tonight’s Recipe'}
@@ -507,36 +803,28 @@ function viewBody(){
     <div class="grid-2">
       <div class="stack">
         <section class="card">
-          <div class="hd"><h3>Forced Daily Workouts &amp; Wellbeing Resets</h3><span class="tag">${esc(prof.workoutStyle||'Body')}</span></div>
-          ${WORKOUTS.map(w=>`
-            <div class="card soft">
-              <div class="hd">
-                <div><b>${esc(w.name)}</b><p class="hint small">${esc(w.focus)}</p></div>
-                <button class="btn sm ${wDone[w.id]?'solid':''}" data-act="workout-toggle" data-id="${w.id}">${wDone[w.id]?'Completed ✓':'Mark Done'}</button>
-              </div>
-              <ul class="list">${w.blocks.map(b=>`<li><div>• ${esc(b)}</div></li>`).join('')}</ul>
-            </div>
-          `).join('')}
+          <div class="hd"><h3>Daily Protein Target</h3><span class="ryg-pill st-${prot>=pTarget?'green':prot>=pTarget*0.5?'yellow':'red'}">${protPct}%</span></div>
+          <p class="stat">${prot}g <small>/ ${pTarget}g goal</small></p>
+          <div class="bar good"><i style="width:${protPct}%"></i></div>
+          <div class="row">
+            <button class="btn sm indigo" data-act="prot" data-n="30">+30g</button>
+            <button class="btn sm" data-act="prot" data-n="50">+50g</button>
+            <button class="btn sm" data-act="prot" data-n="-20">−20g</button>
+          </div>
         </section>
 
         <section class="card">
-          <div class="hd"><h3>Weekly High-Protein Meal Plan</h3><span class="hint small">Select dish &amp; people cooking for</span></div>
+          <div class="hd"><h3>Weekly High-Protein Meal Plan</h3><span class="hint small">From your Favorite Dishes</span></div>
           <table class="tbl">
-            <thead><tr><th>Day</th><th>Selected High-Protein Recipe</th><th>People</th><th>Protein</th></tr></thead>
+            <thead><tr><th>Day</th><th>Selected High-Protein Recipe</th><th>Protein</th></tr></thead>
             <tbody>
               ${days.map(d=>{
                 const curR=recs.find(r=>r.id===state.mealPlan[d])||RECIPES.find(r=>r.id===state.mealPlan[d])||recs[0];
-                const ppl=+(servingsMap[d]||curR.baseServings||2);
                 return `<tr>
                   <td><b>${d}</b></td>
                   <td>
                     <select data-field="meal-day" data-day="${d}">
                       ${recs.map(r=>`<option value="${r.id}" ${r.id===curR.id?'selected':''}>${esc(r.name)} (${r.protein}g)</option>`).join('')}
-                    </select>
-                  </td>
-                  <td>
-                    <select data-field="meal-servings" data-day="${d}" style="width:70px">
-                      ${[1,2,3,4,5,6,7,8].map(n=>`<option value="${n}" ${n===ppl?'selected':''}>${n} ppl</option>`).join('')}
                     </select>
                   </td>
                   <td class="mono"><b>${curR.protein}g</b></td>
@@ -546,56 +834,22 @@ function viewBody(){
           </table>
         </section>
 
-        <details class="card" open>
-          <summary style="cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between">
-            <div>
-              <h3 style="margin:0">Favorite Recipes &amp; URL Importer (${recs.length})</h3>
-              <p class="hint small" style="margin:2px 0 0">Categorized favorites · Import any recipe URL · Add directly to Meal Plan &amp; Shopping List</p>
-            </div>
-            <span class="tag">Expand / Collapse</span>
-          </summary>
-
-          <form class="card soft" data-form="import-recipe-url" style="margin-top:12px;padding:12px">
-            <span class="lab">Import Recipe from URL (Parses Ingredients, Single-Serving Macros &amp; Steps)</span>
-            <div class="inline" style="margin-top:6px">
-              <input type="url" name="url" placeholder="https://www.allrecipes.com/recipe/..." required>
-              <button class="btn sm solid" type="submit" id="importRecipeBtn">Import Recipe</button>
-            </div>
-          </form>
-
-          ${Object.keys(byCat).map(cat=>`
-            <div class="sec" style="padding-top:12px">
-              <span class="lab" style="color:var(--accent)">${esc(cat)} (${byCat[cat].length})</span>
-              ${byCat[cat].map(r=>`
-                <details class="card soft" style="padding:10px 12px;margin-top:8px">
-                  <summary style="cursor:pointer;font-weight:600;font-size:14px">
-                    ${esc(r.name)} — <span class="tag good">${r.protein}g P</span> <span class="hint small">(${r.cals||550} kcal · ${r.carbs||30}g C · ${r.fat||18}g F / serving · ${r.prep||'20 min'})</span>
-                  </summary>
-                  <div style="margin-top:10px">
-                    <p class="small" style="margin-bottom:6px"><b>Ingredients:</b> ${(r.ingredients||[]).map(i=>esc(i.item)).join(' · ')}</p>
-                    <p class="hint small" style="white-space:pre-line;margin-bottom:10px"><b>Steps:</b> ${esc(r.steps||'')}</p>
-                    <div class="row" style="gap:8px;align-items:center;padding-top:8px;border-top:1px solid var(--line)">
-                      <span class="small"><b>Add to Plan:</b></span>
-                      <select id="planDay_${r.id}" style="width:auto;padding:4px 8px">
-                        ${days.map(d=>`<option value="${d}">${d}</option>`).join('')}
-                      </select>
-                      <select id="planPpl_${r.id}" style="width:auto;padding:4px 8px">
-                        ${[1,2,3,4,5,6,7,8].map(n=>`<option value="${n}" ${n===(r.baseServings||2)?'selected':''}>${n} ${n===1?'person':'people'}</option>`).join('')}
-                      </select>
-                      <button class="btn sm solid" type="button" data-act="add-recipe-to-plan" data-id="${r.id}">+ Add to Meal Plan &amp; List</button>
-                    </div>
-                  </div>
-                </details>
-              `).join('')}
-            </div>
+        <section class="card">
+          <div class="hd"><h3>Your Active High-Protein Recipes (${recs.length})</h3><a class="btn sm link" href="#prefs">+ Add/Manage Favorites</a></div>
+          ${recs.map(r=>`
+            <details class="sec" style="padding-top:10px">
+              <summary style="cursor:pointer;font-weight:600">${esc(r.name)} — <span class="tag good">${r.protein}g protein</span> <span class="hint small">(${r.cals||550} kcal · ${r.prep||'15 min'})</span></summary>
+              <p class="hint" style="margin:8px 0">${esc(r.steps||'')}</p>
+              <p class="small"><b>Ingredients:</b> ${(r.ingredients||[]).map(i=>esc(i.item)).join(' · ')}</p>
+            </details>
           `).join('')}
-        </details>
+        </section>
       </div>
 
       <div class="stack">
         <section class="card">
           <div class="hd">
-            <div><h3>Weekly Grocery Shopping List</h3><p class="hint small">Auto-built from your Weekly Meal Plan above</p></div>
+            <div><h3>Weekly Grocery Shopping List</h3><p class="hint small">Auto-built from your Weekly Meal Plan</p></div>
             <button class="btn sm" data-act="copy-grocery">Copy List</button>
           </div>
           <form class="inline" data-form="grocery">
@@ -671,7 +925,7 @@ function viewMarkets(){
           <form class="grid-3" data-form="watch" style="gap:8px;margin-top:8px">
             <input type="text" name="sym" placeholder="Ticker (e.g. AAPL)" required>
             <input type="text" name="level" placeholder="Key level / trigger" required>
-            <div class="inline"><input type="text" name="note" placeholder="Catalyst / thesis"><button class="btn sm solid" type="submit">Add</button></div>
+            <div class="inline"><input type="text" name="note" placeholder="Catalyst / thesis"><button class="btn sm indigo" type="submit">Add</button></div>
           </form>
         </section>
       </div>
@@ -682,7 +936,7 @@ function viewMarkets(){
           <form class="grid-3" data-form="trade" style="gap:8px">
             <input type="text" name="sym" placeholder="Ticker (e.g. NVDA)" required>
             <input type="number" name="pnl" placeholder="Net P&L $ (e.g. 150 or -80)" required>
-            <div class="inline"><input type="text" name="setup" placeholder="Setup / lesson learned" required><button class="btn sm solid" type="submit">Log</button></div>
+            <div class="inline"><input type="text" name="setup" placeholder="Setup / lesson learned" required><button class="btn sm indigo" type="submit">Log</button></div>
           </form>
           <table class="tbl" style="margin-top:10px">
             <thead><tr><th>Date</th><th>Ticker</th><th>Setup &amp; Notes</th><th>P&amp;L</th></tr></thead>
@@ -710,7 +964,7 @@ function viewDeals(){
       <div><p class="eyebrow">Scout Agent · Deal Hunter, Arbitrage &amp; Reseller Engine</p><h1>Marketplaces, Liquidators &amp; Flip Tracker</h1></div>
       <div class="row">
         <span class="tag good">Pipeline Net Profit: $${totalProfit}</span>
-        <button class="btn sm solid" data-act="focus-start" data-min="30">Start 30m Deal-Hunt Timer</button>
+        <button class="btn sm indigo" data-act="focus-start" data-min="30">Start 30m Deal-Hunt Timer</button>
       </div>
     </header>
     ${domainIntegrationsBar('scout',[
@@ -746,7 +1000,7 @@ function viewDeals(){
           <form class="grid-3" data-form="hunt" style="gap:8px;margin-top:8px">
             <input type="text" name="item" placeholder="Product to hunt (e.g. Espresso Machine, Golf Cart)" required>
             <input type="number" name="maxBuy" placeholder="Max buy price ($)" required>
-            <div class="inline"><input type="number" name="estSell" placeholder="Est resale $ (0 if personal)"><button class="btn sm solid" type="submit">Add Target</button></div>
+            <div class="inline"><input type="number" name="estSell" placeholder="Est resale $ (0 if personal)"><button class="btn sm indigo" type="submit">Add Target</button></div>
           </form>
         </section>
 
@@ -770,7 +1024,7 @@ function viewDeals(){
             <input type="number" name="fees" placeholder="Fees/Ship ($)" value="25" required>
             <input type="number" name="sell" placeholder="Target Sell ($)" required>
             <select name="status"><option>Sourced / Prep</option><option>Listed (FB + eBay)</option><option>Sold</option></select>
-            <button class="btn sm solid" type="submit">Add Flip</button>
+            <button class="btn sm indigo" type="submit">Add Flip</button>
           </form>
           <table class="tbl" style="margin-top:10px">
             <thead><tr><th>Item</th><th>Buy+Fees</th><th>Sell</th><th>Net / ROI</th><th>Status</th></tr></thead>
@@ -809,7 +1063,7 @@ function viewDiy(){
           <section class="card">
             <div class="hd">
               <div><span class="tag">${esc(p.cat)}</span> <span class="tag good">Saves ~$${p.estSave}</span><h2 style="margin-top:6px">${esc(p.title)}</h2></div>
-              <a class="btn sm solid" href="https://www.youtube.com/results?search_query=${encodeURIComponent(p.ytQuery||p.title)}" target="_blank" rel="noopener">Watch YouTube Guide ↗</a>
+              <a class="btn sm indigo" href="https://www.youtube.com/results?search_query=${encodeURIComponent(p.ytQuery||p.title)}" target="_blank" rel="noopener">Watch YouTube Guide ↗</a>
             </div>
             <p class="hint small"><b>Tools &amp; Parts Needed:</b> ${esc(p.parts)}</p>
             <ul class="list">
@@ -838,7 +1092,7 @@ function viewDiy(){
             </div>
             <div><label class="lab">Tools &amp; Parts Required</label><input type="text" name="parts" placeholder="List sockets, replacement parts, sealant…" required></div>
             <div><label class="lab">First 3 Steps (comma-separated)</label><input type="text" name="steps" placeholder="Turn off breaker/water, remove mounting ring, install new unit" required></div>
-            <button class="btn solid" type="submit">Create DIY Guide</button>
+            <button class="btn indigo" type="submit">Create DIY Guide</button>
           </form>
         </section>
       </div>
@@ -851,24 +1105,24 @@ function viewLaunch(){
   const prof=state.profile||{};
   return `
     <header class="page-head">
-      <div><p class="eyebrow">Launch Agent · Business Execution${prof.careerBackground?' ('+esc(prof.careerBackground)+')':''}</p><h1>Ventures, Partnerships &amp; Income Scoreboard</h1></div>
+      <div><p class="eyebrow">Launch Agent · Business &amp; Career Execution${prof.careerBackground?' ('+esc(prof.careerBackground)+')':''}</p><h1>Career, Ventures &amp; Income Scoreboard</h1></div>
     </header>
     ${domainIntegrationsBar('launch',[
       {svc:'gmail',op:'WRITE',key:'gmail_bd_outreach',label:'Gmail: Draft Warm Partnership / BD Outreach Email'},
       {svc:'gdocs',op:'WRITE',key:'gdocs_venture_pitch',label:'Google Docs: Draft Venture Partnership 1-Pager'},
       {svc:'whatsapp',op:'WRITE',key:'whatsapp_bd',label:'WhatsApp: Message Partner / Founder Contact'}
     ])}
-    <div class="card sun" style="margin-bottom:20px">
+    <div class="card indigo" style="margin-bottom:20px">
       <b>The Founder Focus Rule: One Active Venture at a Time.</b> Park secondary business ideas below so you can drive your active venture all the way to revenue.
     </div>
     <div class="grid-2">
       <div class="stack">
         ${state.ventures.map(v=>`
-          <section class="card" style="${v.active?'border:2px solid var(--accent)':''}">
+          <section class="card" style="${v.active?'border:2px solid var(--indigo-bright)':''}">
             <div class="hd">
-              <span class="tag ${v.active?'good':''}">${v.active?'ACTIVE VENTURE':'PARKED / SECONDARY'}</span>
+              <span class="tag ${v.active?'indigo':''}">${v.active?'ACTIVE VENTURE':'PARKED / SECONDARY'}</span>
               <div class="row">
-                <button class="btn sm ${v.active?'solid':''}" data-act="v-active" data-id="${v.id}">${v.active?'Active':'Make Active'}</button>
+                <button class="btn sm ${v.active?'indigo':''}" data-act="v-active" data-id="${v.id}">${v.active?'Active':'Make Active'}</button>
                 <button class="btn sm link" data-act="v-del" data-id="${v.id}">Delete</button>
               </div>
             </div>
@@ -949,7 +1203,7 @@ function viewFamily(){
                   <div style="font-weight:600;margin-top:4px">${esc(f.title)}</div>
                   <p class="hint small">${esc(f.note)}</p>
                 </div>
-                <button class="btn sm solid" data-act="fam-schedule" data-id="${f.id}">Log / Play</button>
+                <button class="btn sm indigo" data-act="fam-schedule" data-id="${f.id}">Log / Play</button>
               </li>
             `).join('')}
           </ul>
@@ -963,7 +1217,7 @@ function viewFamily(){
               <input type="text" name="who" placeholder="Who (e.g. Partner, Kids, Friends)" required>
               <input type="text" name="activity" placeholder="Sport or activity (e.g. Pickleball, Golf, Dinner)" required>
             </div>
-            <div class="inline"><input type="text" name="note" placeholder="Highlight or memory from today…" required><button class="btn sm solid" type="submit">Save</button></div>
+            <div class="inline"><input type="text" name="note" placeholder="Highlight or memory from today…" required><button class="btn sm indigo" type="submit">Save</button></div>
           </form>
           <ul class="list" style="margin-top:8px">
             ${state.familyLog.slice().reverse().map(l=>`
@@ -989,10 +1243,10 @@ function viewConnect(){
         <h1>App Integrations &amp; Agent Permissions (${linkedCount}/${INTEGRATIONS.length} Linked)</h1>
       </div>
       <div class="row">
-        <button class="btn sm solid" data-act="link-all-demo">Quick-Link All Services</button>
+        <button class="btn sm indigo" data-act="link-all-demo">Quick-Link All Services</button>
       </div>
     </header>
-    <p class="lede">Grant or revoke granular <b>READ</b>, <b>WRITE</b>, and <b>MODIFY</b> permissions per app so your Chief of Staff and 8 specialist agents can read schedules/alerts, write docs/sheets/messages, and modify calendars or inventory on your behalf.</p>
+    <p class="lede">Grant or revoke granular <b>READ</b>, <b>WRITE</b>, and <b>MODIFY</b> permissions per app so Aura and your 9 domain agents can read schedules/alerts, write docs/sheets/messages, and modify calendars or inventory on your behalf.</p>
     ${domainIntegrationsBar('anchor',[
       {svc:'gcalendar',op:'WRITE',key:'gcal_push_now',label:'Google Calendar: Push Current Block'},
       {svc:'gcalendar',op:'MODIFY',key:'gcal_modify_shift',label:'Google Calendar: Sync Shifted Schedule'},
@@ -1004,18 +1258,18 @@ function viewConnect(){
         ${INTEGRATIONS.map(svc=>{
           const c=getConn(svc.id);
           const scopes=['read','write','modify'].filter(k=>c[k]).map(k=>k.toUpperCase());
-          return `<section class="card" style="${c.linked?'border-color:var(--accent)':''}">
+          return `<section class="card" style="${c.linked?'border-color:var(--indigo-bright)':''}">
             <div class="hd">
               <div>
                 <span class="tag ${c.linked?'good':'sun'}">${c.linked?'LINKED ✓':'NOT LINKED'}</span>
                 <span class="tag">${esc(svc.cat)}</span>
                 <h2 style="margin-top:6px">${esc(svc.name)}</h2>
               </div>
-              <button class="btn sm ${c.linked?'':'solid'}" data-act="open-connect" data-svc="${svc.id}">${c.linked?'Permissions / Account':'Link Service'}</button>
+              <button class="btn sm ${c.linked?'':'indigo'}" data-act="open-connect" data-svc="${svc.id}">${c.linked?'Permissions / Account':'Link Service'}</button>
             </div>
             <p class="hint">${esc(svc.desc)}</p>
             <div class="row">
-              <span class="small"><b>Agents:</b> ${svc.agents.map(a=>`<span class="tag">${esc(AG[a].name)}</span>`).join(' ')}</span>
+              <span class="small"><b>Agents:</b> ${svc.agents.map(a=>`<span class="tag">${esc((AG[a]||AG.aura).name)}</span>`).join(' ')}</span>
             </div>
             <div class="card soft" style="padding:10px 12px">
               <div class="hd">
@@ -1037,14 +1291,14 @@ function viewConnect(){
             <h3>Live Agent Read / Write / Modify Audit Log</h3>
             <button class="btn sm link" data-act="clear-synclog">Clear Log</button>
           </div>
-          <p class="hint small">Every time an agent reads, writes, or modifies a connected service, Chief records the operation below.</p>
+          <p class="hint small">Every time Aura or an agent reads, writes, or modifies a connected service, the operation is recorded below.</p>
           <ul class="list">
             ${state.syncLog.slice().reverse().map(l=>{
               const svc=getSvc(l.svc);
               return `<li>
                 <div>
-                  <span class="tag">${esc((AG[l.agent]||AG.chief).name)}</span>
-                  <span class="tag ${l.op==='WRITE'||l.op==='AUTH'?'good':l.op==='MODIFY'?'sun':''}">${esc(l.op)}</span>
+                  <span class="tag">${esc((AG[l.agent]||AG.aura).name)}</span>
+                  <span class="tag ${l.op==='WRITE'||l.op==='AUTH'?'good':l.op==='MODIFY'?'warn':''}">${esc(l.op)}</span>
                   <b>${esc(svc?svc.name:l.svc)}</b> · <span class="mono small">${esc(timeAgo(l.ts))}</span>
                   <p class="hint small" style="margin-top:2px">${esc(l.detail)}</p>
                 </div>
@@ -1059,30 +1313,85 @@ function viewConnect(){
 function viewPrefs(){
   const p=state.profile||{};
   const allRecs=RECIPES.concat(p.customDishes||[]);
+  const curAvSrc=getAvatarSrc();
+  const voices=getAuraVoices();
+
   return `
     <header class="page-head">
       <div>
         <p class="eyebrow">Personalization &amp; Account Settings · ${esc(currentUser?currentUser.email:'')}</p>
-        <h1>Preferences &amp; Custom Modules</h1>
+        <h1>Preferences, Aura Avatar &amp; Voice</h1>
       </div>
       <div class="row">
-        <button class="btn sun" data-act="open-wizard">Launch 6-Module Setup Wizard</button>
+        <button class="btn indigo" data-act="open-wizard">Launch 6-Module Setup Wizard</button>
         <button class="btn" data-act="export-json">Export My Private Data</button>
       </div>
     </header>
-    ${(currentUser&&currentUser.email.toLowerCase()===ADMIN_EMAIL)?(()=>{setTimeout(loadPendingRequests,50);return `
-    <section class="panel" style="margin-bottom:18px;border:1px solid rgba(56,189,248,0.3)">
-      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px">
-        <div>
-          <p class="eyebrow" style="color:#38bdf8">Admin · Access Control</p>
-          <h2 style="margin:2px 0 0;font-size:18px">Pending Access Requests</h2>
-        </div>
-        <button class="btn sm" type="button" onclick="loadPendingRequests()">↻ Refresh</button>
-      </div>
-      <div id="adminApprovalList"><p class="hint small">Loading requests...</p></div>
-    </section>`;})():''}
     <div class="grid-2">
       <div class="stack">
+        <section class="card indigo">
+          <div class="hd">
+            <h3>Aura Avatar, Speaker Voice &amp; Reminders</h3>
+            <span class="tag indigo">Home Focal Point</span>
+          </div>
+          <div class="hd">
+            <div class="row" style="gap:14px">
+              <img id="prefAvatarPreviewImg" class="avatar-preview-lg" src="${esc(curAvSrc)}" alt="Current Aura Avatar">
+              <div>
+                <b>Circular Personal Avatar</b>
+                <p class="hint small">Centered on your home screen with a glowing indigo aura. Supports PNG, JPG, WebP, or animated GIF.</p>
+                <div class="row" style="margin-top:8px">
+                  <label class="btn sm indigo" style="cursor:pointer">
+                    Import Image / GIF
+                    <input type="file" id="prefAvatarFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="avatar-grid">
+            ${AVATAR_PRESETS.map(av=>{
+              const sel=(p.avatarType||'preset')==='preset' && (p.avatarPreset||'aura_nebula')===av.id;
+              return `<button type="button" class="avatar-option ${sel?'sel':''}" data-act="pref-avatar-preset" data-preset="${av.id}">
+                <img src="${av.src}" alt="${esc(av.name)}">
+                <span>${esc(av.name)}</span>
+              </button>`;
+            }).join('')}
+          </div>
+          <div class="sec">
+            <label class="row" style="cursor:pointer;margin-bottom:8px">
+              <input type="checkbox" data-field="prof-bool" data-k="auraAudio" ${p.auraAudio?'checked':''} style="width:18px;height:18px;accent-color:var(--indigo-bright)">
+              <span><b>Enable Aura Speaker Audio</b> (Speak readouts &amp; chimes over device speakers)</span>
+            </label>
+            <div class="grid-2 equal" style="gap:10px">
+              <div>
+                <label class="lab">Aura Voice</label>
+                <select data-field="prof" data-k="auraVoiceName">
+                  <option value="">Auto (Best Natural English Voice)</option>
+                  ${voices.map(v=>`<option value="${esc(v.name)}" ${p.auraVoiceName===v.name?'selected':''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="lab">Speech Speed (${esc(p.auraVoiceRate||1.0)}x)</label>
+                <div class="inline">
+                  <input type="range" min="0.8" max="1.35" step="0.05" value="${esc(p.auraVoiceRate||1.0)}" data-field="prof-float" data-k="auraVoiceRate">
+                  <button class="btn sm" type="button" data-act="test-aura-voice">Test Voice</button>
+                </div>
+              </div>
+            </div>
+            <label class="row" style="cursor:pointer;margin-top:10px">
+              <input type="checkbox" data-field="prof-bool" data-k="auraReminders" ${p.auraReminders!==false?'checked':''} style="width:18px;height:18px;accent-color:var(--indigo-bright)">
+              <span><b>Periodic Attention Reminders</b> (Upcoming, overdue, or idle nudges while app is open)</span>
+            </label>
+            <div style="margin-top:8px">
+              <label class="lab">Reminder / Idle Check Interval</label>
+              <select data-field="prof-float" data-k="auraReminderMins">
+                ${[5,10,15,30].map(m=>`<option value="${m}" ${(+p.auraReminderMins||15)===m?'selected':''}>Every ${m} minutes</option>`).join('')}
+              </select>
+            </div>
+          </div>
+        </section>
+
         <section class="card">
           <h3>Module 1 · Demographics, Location &amp; Daily Rhythm</h3>
           <div class="grid-2 equal" style="gap:10px">
@@ -1104,9 +1413,11 @@ function viewPrefs(){
             </select>
           </div>
         </section>
+      </div>
 
+      <div class="stack">
         <section class="card">
-          <h3>Module 2 &amp; 3 · Exercise, Nutrition &amp; Favorite Dishes</h3>
+          <h3>Module 2 &amp; 3 · Body, Meals &amp; Favorite Dishes</h3>
           <div class="grid-2 equal" style="gap:10px">
             <div><label class="lab">Current Weight (lbs)</label><input type="number" data-field="prof" data-k="weightLbs" value="${esc(p.weightLbs||'')}"></div>
             <div><label class="lab">Goal Weight (lbs)</label><input type="number" data-field="prof" data-k="goalWeightLbs" value="${esc(p.goalWeightLbs||'')}"></div>
@@ -1120,7 +1431,7 @@ function viewPrefs(){
             <div><label class="lab">Dietary Approach</label><input type="text" data-field="prof" data-k="dietStyle" value="${esc(p.dietStyle||'')}"></div>
           </div>
           <div>
-            <label class="lab">Favorite High-Protein Dishes (Tap to toggle in your Meal Plan)</label>
+            <label class="lab">Favorite High-Protein Dishes (Tap to toggle in Meals)</label>
             <div class="chips">
               ${allRecs.map(r=>{
                 const sel=(p.favoriteDishes||[]).indexOf(r.id)>=0;
@@ -1136,13 +1447,11 @@ function viewPrefs(){
             </div>
             <div class="inline">
               <input type="text" name="ings" placeholder="Ingredients (comma-separated for shopping list)" required>
-              <button class="btn sm solid" type="submit">Add Dish</button>
+              <button class="btn sm indigo" type="submit">Add Dish</button>
             </div>
           </form>
         </section>
-      </div>
 
-      <div class="stack">
         <section class="card">
           <h3>Module 4 &amp; 5 · Career, Family &amp; Favorite Activities</h3>
           <div>
@@ -1172,15 +1481,32 @@ function viewPrefs(){
           <h3>Account Security &amp; Session (${esc(currentUser?currentUser.email:'')})</h3>
           <form class="inline" data-form="change-pass">
             <input type="password" name="newpass" placeholder="Enter new password to update…" required>
-            <button class="btn sm solid" type="submit">Update Password</button>
+            <button class="btn sm indigo" type="submit">Update Password</button>
           </form>
-          <div class="row" style="justify-content:space-between;margin-top:8px">
-            <button class="btn sm" type="button" data-act="show-guide">Show App Guidance Banner</button>
+          <div class="row" style="justify-content:flex-end;margin-top:8px">
             <button class="btn sm" type="button" data-act="logout">Log Out / Switch User</button>
           </div>
         </section>
       </div>
     </div>`;
+}
+
+function bindPrefsListeners(){
+  const fileEl=$('#prefAvatarFile');
+  if(fileEl){
+    fileEl.onchange=e=>{
+      const f=e.target.files&&e.target.files[0];
+      handleAvatarFileUpload(f,(storedVal,previewUrl)=>{
+        state.profile.avatarType='upload';
+        state.profile.avatarData=storedVal;
+        if(currentUser)avatarCache[currentUser.email]=previewUrl;
+        save();
+        updateTopbarChrome();
+        render();
+        toast('Custom Aura avatar saved!');
+      });
+    };
+  }
 }
 
 function hubSvg(){
@@ -1193,13 +1519,13 @@ function hubSvg(){
     nodes+=`<circle class="hub-node" cx="${x}" cy="${y}" r="${r}"/><text class="hub-t" x="${x}" y="${y}">${AG[id].name}</text>`;
     if(open[id]){const bx=(+x+r*0.75).toFixed(1),by=(+y-r*0.75).toFixed(1);nodes+=`<circle class="hub-badge" cx="${bx}" cy="${by}" r="9"/><text class="hub-bt" x="${bx}" y="${by}">${open[id]}</text>`;}
   });
-  return `<svg viewBox="0 0 380 330" role="img" aria-label="Chief of Staff connected to 8 specialist agents">${lines}${nodes}<circle class="hub-chief" cx="${cx}" cy="${cy}" r="36"/><text class="hub-ct" x="${cx}" y="${cy}">Chief</text></svg>`;
+  return `<svg viewBox="0 0 380 330" role="img" aria-label="Aura connected to 9 specialist agents">${lines}${nodes}<circle class="hub-aura" cx="${cx}" cy="${cy}" r="36"/><text class="hub-ct" x="${cx}" y="${cy}">Aura</text></svg>`;
 }
 
 function viewTeam(){
   return `
     <header class="page-head">
-      <div><p class="eyebrow">Multi-Agent Backbone &amp; Public SaaS Architecture</p><h1>Chief of Staff + 8 Specialist Agents</h1></div>
+      <div><p class="eyebrow">Multi-Agent Backbone &amp; Brand Architecture</p><h1>Aura + 9 Specialist Agents</h1></div>
       <div class="row">
         <button class="btn sm" data-act="export-json">Backup Data (.json)</button>
       </div>
@@ -1208,16 +1534,16 @@ function viewTeam(){
       <div class="stack">
         <section class="card">
           <h3>Brand Identity · LIFE LOCK IN — The Adaptive Path</h3>
-          <p class="hint"><b>The Adaptive Path</b> intertwines a protective outer shield with a fluid, continuous padlock shackle and central keyhole—balancing emotional warmth and personal agency in a safe, grounded space where users unlock stability and take control of their daily lives.</p>
+          <p class="hint"><b>The Adaptive Path</b> intertwines a protective outer shield with a fluid padlock shackle and central keyhole—paired with <b>Aura</b>, your glowing indigo personal guide, and clear RYG task clarity.</p>
           <div class="grid-2 equal" style="gap:8px;margin-top:4px">
-            <div class="card soft" style="padding:10px;border-left:4px solid #E87A5D"><b>Warm Coral</b><span class="mono small">#E87A5D · Primary Accent</span></div>
-            <div class="card soft" style="padding:10px;border-left:4px solid #4A607A"><b>Calming Slate Blue</b><span class="mono small">#4A607A · Secondary Accent</span></div>
-            <div class="card soft" style="padding:10px;border-left:4px solid #EDF2EB"><b>Soft Off-White</b><span class="mono small">#EDF2EB · Wordmark &amp; Ink</span></div>
-            <div class="card soft" style="padding:10px;border-left:4px solid #2B2B2B"><b>Deep Charcoal</b><span class="mono small">#2B2B2B · Canvas Backdrop</span></div>
+            <div class="card soft" style="padding:10px;border-left:4px solid #6366F1"><b>Aura Indigo</b><span class="mono small">#6366F1 · Active Focus &amp; Avatar</span></div>
+            <div class="card soft" style="padding:10px;border-left:4px solid #E87A5D"><b>Warm Coral</b><span class="mono small">#E87A5D · Human Warmth</span></div>
+            <div class="card soft" style="padding:10px;border-left:4px solid #4A607A"><b>Calming Slate Blue</b><span class="mono small">#4A607A · Grounding</span></div>
+            <div class="card soft" style="padding:10px;border-left:4px solid #2B2B2B"><b>Deep Charcoal</b><span class="mono small">#2B2B2B · Soothing Backdrop</span></div>
           </div>
         </section>
         <section class="card">
-          <h3>Live Agent Topology</h3>
+          <h3>Live Aura Agent Topology</h3>
           <div class="hub">${hubSvg()}</div>
           <p class="hint small">iOS &amp; Desktop Install Tip: On iPhone Safari, tap <b>Share → Add to Home Screen</b> to run Life Lock In full-screen like a native iOS app.</p>
         </section>
@@ -1235,7 +1561,7 @@ function viewTeam(){
           return `<section class="card">
             <div class="hd">
               <div><h2>${esc(a.name)}</h2><p class="eyebrow">${esc(a.role)}</p></div>
-              <button class="btn sm solid" data-act="nudge" data-agent="${id}">Get Nudge</button>
+              <button class="btn sm indigo" data-act="nudge" data-agent="${id}">Get Nudge</button>
             </div>
             <p class="hint">${esc(a.owns)}</p>
             ${nu?`<div class="nudge"><small>Latest Nudge · ${esc(timeAgo(nu.ts))}</small>${esc(nu.t)}</div>`:''}
@@ -1248,7 +1574,7 @@ function viewTeam(){
 function foot(){
   const prof=state.profile||{};
   return `<footer class="foot">
-    <span><b>LIFE LOCK IN — The Adaptive Path</b> · Private Account: ${esc(currentUser?currentUser.email:'Guest')}${prof.city?' · '+esc(prof.city):''} · Coaching &amp; productivity architecture (not medical or financial advice; in a US crisis call/text 988).</span>
+    <span><b>LIFE LOCK IN — Aura</b> · Private Account: ${esc(currentUser?currentUser.email:'Guest')}${prof.city?' · '+esc(prof.city):''} · Coaching &amp; productivity architecture (not medical or financial advice; in a US crisis call/text 988).</span>
     <span>lifelockin.com · iOS &amp; Desktop Ready</span>
   </footer>`;
 }
@@ -1256,6 +1582,25 @@ function foot(){
 /* ---------- Render & Routing ---------- */
 const main=$('#main');
 function isTyping(){const a=document.activeElement;return !!a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.type!=='checkbox';}
+
+function renderDrawerNav(){
+  const openTasks=state.tasks.filter(t=>!t.done).length;
+  const linkedCount=INTEGRATIONS.filter(x=>getConn(x.id).linked).length;
+  const groups=[
+    {id:'core',label:'Core Guide'},
+    {id:'topics',label:'Actionable Topics'},
+    {id:'system',label:'Settings & Network'}
+  ];
+  $('#nav').innerHTML=groups.map(g=>{
+    const items=VIEWS.filter(v=>v.group===g.id);
+    return `<div class="nav-group-label">${esc(g.label)}</div>`+items.map(v=>{
+      const dot=v.orbId?`<span class="nav-dot st-${getTopicStatus(v.orbId).status}"></span>`:'';
+      const badge=v.id==='schedule'&&openTasks?`<span class="badge">${openTasks}</span>`:v.id==='connect'?`<span class="badge">${linkedCount}/${INTEGRATIONS.length}</span>`:'';
+      return `<a href="#${v.id}"${v.id===VIEW?' aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${v.icon}</svg><span>${esc(v.label)}</span>${badge||dot}</a>`;
+    }).join('');
+  }).join('');
+}
+
 function render(){
   if(!currentUser){
     $('#appShell').hidden=true;
@@ -1266,23 +1611,75 @@ function render(){
   $('#authRoot').hidden=true;
   $('#appShell').hidden=false;
   updateUserChip();
-  const fn={today:viewToday,chief:viewChief,body:viewBody,markets:viewMarkets,deals:viewDeals,diy:viewDiy,launch:viewLaunch,family:viewFamily,connect:viewConnect,prefs:viewPrefs,team:viewTeam}[VIEW]||viewToday;
-  main.innerHTML=fn()+foot();
-  const openTasks=state.tasks.filter(t=>!t.done).length;
-  const linkedCount=INTEGRATIONS.filter(x=>getConn(x.id).linked).length;
-  $('#nav').innerHTML=VIEWS.map(v=>`<a href="#${v.id}"${v.id===VIEW?' aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${v.icon}</svg><span>${esc(v.label)}</span>${v.id==='today'&&openTasks?`<span class="badge">${openTasks}</span>`:v.id==='connect'?`<span class="badge">${linkedCount}/${INTEGRATIONS.length}</span>`:''}</a>`).join('');
-  if(VIEW==='chief'){const t=$('#thread');if(t&&t.lastElementChild)t.lastElementChild.scrollIntoView({block:'nearest'});}
+  updateTopbarChrome();
+  const fn={
+    today:viewToday,
+    aura:viewAura,
+    chief:viewAura,
+    schedule:viewSchedule,
+    body:viewBody,
+    meals:viewMeals,
+    markets:viewMarkets,
+    deals:viewDeals,
+    diy:viewDiy,
+    launch:viewLaunch,
+    family:viewFamily,
+    connect:viewConnect,
+    prefs:viewPrefs,
+    team:viewTeam
+  }[VIEW]||viewToday;
+
+  main.innerHTML=fn()+(VIEW==='today'?'':foot());
+  renderDrawerNav();
+  if(VIEW==='today')bindHomeStage();
+  if(VIEW==='prefs')bindPrefsListeners();
+  if(VIEW==='aura'||VIEW==='chief'){const t=$('#thread');if(t&&t.lastElementChild)t.lastElementChild.scrollIntoView({block:'nearest'});}
 }
+
 function renderIfIdle(force){if(force||!isTyping())render();}
 function route(){
   if(!currentUser){render();return;}
-  const h=location.hash.replace('#','');
+  let h=location.hash.replace('#','');
+  if(h==='chief')h='aura';
   const v=VIEWS.some(x=>x.id===h)?h:'today';
-  const changed=v!==VIEW;VIEW=v;render();
+  const changed=v!==VIEW;VIEW=v;
+  closeDrawer();
+  render();
   if(changed)window.scrollTo(0,0);
 }
+
 window.addEventListener('hashchange',route);
-$('#wakeBtn').addEventListener('click',openMorningModal);
+window.addEventListener('keydown',e=>{if(e.key==='Escape')closeDrawer();});
+
+const menuBtn=$('#menuBtn');
+if(menuBtn)menuBtn.addEventListener('click',openDrawer);
+const closeBtn=$('#drawerCloseBtn');
+if(closeBtn)closeBtn.addEventListener('click',closeDrawer);
+const backdropEl=$('#drawerBackdrop');
+if(backdropEl)backdropEl.addEventListener('click',closeDrawer);
+const navEl=$('#nav');
+if(navEl)navEl.addEventListener('click',e=>{if(e.target.closest('a'))closeDrawer();});
+
+const homeAuraBtn=$('#homeAuraBtn');
+if(homeAuraBtn)homeAuraBtn.addEventListener('click',()=>{location.hash='today';});
+
+const audioBtn=$('#audioToggleBtn');
+if(audioBtn)audioBtn.addEventListener('click',()=>{
+  state.profile.auraAudio=!state.profile.auraAudio;
+  save();
+  updateTopbarChrome();
+  if(state.profile.auraAudio){
+    playAuraChime('tap');
+    const ro=auraState.lastReadout||generateAuraReadout('init',null);
+    speakAura('Aura speaker audio enabled. '+ro.headline,{force:true});
+    toast('Aura speaker voice ON.');
+  } else {
+    stopAuraSpeech();
+    toast('Aura speaker voice muted.');
+  }
+});
+
+$('#wakeBtn').addEventListener('click',()=>{closeDrawer();openMorningModal();});
 const lBtn=$('#logoutBtn');
 if(lBtn)lBtn.addEventListener('click',logoutUser);
 
@@ -1297,6 +1694,31 @@ function act(a,el){
     case 'show-guide':state.profile.showGuide=true;save();location.hash='today';render();break;
     case 'close-modal':clearInterval(breathInterval);$('#modalRoot').innerHTML='';break;
     case 'slot-menu':openSlotMenuModal(d.id);break;
+    case 'slot-complete':completeSlot(d.id);break;
+    case 'slot-postpone':postponeSlot(d.id,30);break;
+    case 'slot-miss':markMissedSlot(d.id);break;
+    case 'aura-speak':{
+      const ro=auraState.lastReadout||generateAuraReadout('tap',null);
+      spawnWaterRipples();
+      speakAura(ro.headline+'. '+ro.body,{force:true});
+      break;
+    }
+    case 'pref-avatar-preset':{
+      state.profile.avatarType='preset';
+      state.profile.avatarPreset=d.preset;
+      save();
+      updateTopbarChrome();
+      render();
+      toast('Aura avatar updated!');
+      break;
+    }
+    case 'test-aura-voice':{
+      const ro=generateAuraReadout('tap',null);
+      playAuraChime('tap');
+      speakAura(ro.headline+'. '+ro.body,{force:true});
+      toast('Testing Aura speaker voice…');
+      break;
+    }
     case 'block-time':openBlockTimeModal();break;
     case 'select-day':selectedDayIdx=+d.day;render();break;
     case 'add-custom-slot':{
@@ -1318,7 +1740,7 @@ function act(a,el){
       toast('Schedule reset to default wake-to-bed template.');
       break;
     }
-    case 'slot':{const c=state.checks[k]=state.checks[k]||{};c[d.id]=!c[d.id];save();render();break;}
+    case 'slot':completeSlot(d.id);break;
     case 'focus-start':startFocus(+d.min);break;
     case 'focus-end':finishFocus(false);break;
     case 'park-del':state.parking=state.parking.filter(p=>p.id!==d.id);save();render();break;
@@ -1329,22 +1751,19 @@ function act(a,el){
     case 'export-ics':exportIcs();break;
     case 'enable-notif':
       if(!('Notification' in window))toast('Browser notifications not supported in this view.');
-      else Notification.requestPermission().then(p=>toast(p==='granted'?'Chief notifications enabled!':'Notification permission: '+p));
+      else Notification.requestPermission().then(p=>toast(p==='granted'?'Aura notifications enabled!':'Notification permission: '+p));
       break;
     case 'tasks-clear':state.tasks=state.tasks.filter(t=>!t.done);save();render();break;
-    case 'quick':{const q=QUICK[d.q];if(!q)break;location.hash='chief';sendChief(q.text);break;}
+    case 'quick':{const q=QUICK[d.q];if(!q)break;location.hash='aura';sendAura(q.text);break;}
     case 'clear-chat':state.messages=[];save();render();break;
-    case 'workout-toggle':{const w=state.workoutDone[k]=state.workoutDone[k]||{};w[d.id]=!w[d.id];if(w[d.id])(state.checks[k]=state.checks[k]||{})['workout']=true;save();render();toast('Workout logged!');break;}
-    case 'add-recipe-to-plan':{
-      const dayEl=document.getElementById('planDay_'+d.id);
-      const pplEl=document.getElementById('planPpl_'+d.id);
-      const day=dayEl?dayEl.value:'Mon';
-      const ppl=pplEl?+pplEl.value:2;
-      state.mealPlan[day]=d.id;
-      state.mealServings=state.mealServings||{};
-      state.mealServings[day]=ppl;
-      save();render();
-      toast(`Added to ${day} for ${ppl} ${ppl===1?'person':'people'} — shopping list updated!`);
+    case 'workout-toggle':{
+      const w=state.workoutDone[k]=state.workoutDone[k]||{};
+      w[d.id]=!w[d.id];
+      if(w[d.id]){
+        (state.checks[k]=state.checks[k]||{})['workout']=true;
+        triggerAuraReadout('complete',{title:'Daily Workout'},{speak:true,chime:true,chimeKind:'complete'});
+      }
+      save();render();toast('Workout logged!');
       break;
     }
     case 'copy-grocery':{
@@ -1376,7 +1795,7 @@ function act(a,el){
       break;
     }
     case 'nudge':triggerAgentNudge(d.agent);break;
-    case 'open-connect':openConnectModal(d.svc,d.agent||'chief');break;
+    case 'open-connect':openConnectModal(d.svc,d.agent||'aura');break;
     case 'agent-int':runAgentIntegration(d.svc,d.agent,d.op,d.key);break;
     case 'link-all-demo':{
       INTEGRATIONS.forEach(it=>{
@@ -1384,7 +1803,7 @@ function act(a,el){
         c.linked=true;c.read=true;c.write=true;c.modify=true;
         if(!c.account)c.account=it.placeholder.split('(')[0].trim();
       });
-      logSync('chief','gcalendar','AUTH','Authorized all 8 external app integrations with READ/WRITE/MODIFY permissions.');
+      logSync('aura','gcalendar','AUTH','Authorized all 8 external app integrations with READ/WRITE/MODIFY permissions.');
       render();
       toast('All 8 services linked with Read/Write/Modify permissions!');
       break;
@@ -1418,12 +1837,11 @@ function act(a,el){
 function field(f,el){
   const d=el.dataset,k=dkey();
   switch(f){
-    case 'slot':{const c=state.checks[k]=state.checks[k]||{};c[d.id]=el.checked;save();render();break;}
+    case 'slot':{completeSlot(d.id);break;}
     case 'big3':ensureBig3(k)[+d.i].t=el.value.trim();save();break;
     case 'big3d':ensureBig3(k)[+d.i].done=el.checked;save();render();break;
     case 'task':{const t=state.tasks.find(x=>x.id===d.id);if(t){t.done=el.checked;save();render();}break;}
     case 'meal-day':state.mealPlan[d.day]=el.value;save();render();break;
-    case 'meal-servings':state.mealServings=state.mealServings||{};state.mealServings[d.day]=+el.value||2;save();render();break;
     case 'groc-chk':state.groceryChecked[d.item]=el.checked;save();render();break;
     case 'tr-chk':state.tradeRules.checklist[+d.i]=el.checked;save();render();break;
     case 'diy-step':{const p=state.projects.find(x=>x.id===d.pid);if(p&&p.steps[+d.idx]){p.steps[+d.idx].done=el.checked;save();render();}break;}
@@ -1450,6 +1868,20 @@ function field(f,el){
       toast('Target updated.');
       break;
     }
+    case 'prof-bool':{
+      state.profile[d.k]=el.checked;
+      save();updateTopbarChrome();
+      if(d.k==='auraAudio'&&!el.checked)stopAuraSpeech();
+      toast('Setting updated.');
+      break;
+    }
+    case 'prof-float':{
+      state.profile[d.k]=parseFloat(el.value)||1.0;
+      save();
+      if(d.k==='auraVoiceRate')render();
+      toast('Setting updated.');
+      break;
+    }
   }
 }
 
@@ -1458,14 +1890,9 @@ function form(f,el){
   switch(f){
     case 'park':{const inp=el.querySelector('input'),v=inp.value.trim();if(v){state.parking.push({id:rid(),t:v,d:k});save();render();toast('Parked for later—stay on your current block.');}break;}
     case 'win':{const inp=el.querySelector('input'),v=inp.value.trim();if(v){state.wins.push({id:rid(),t:v,d:k});save();render();toast('Win logged!');}break;}
-    case 'chat':{const inp=el.querySelector('textarea'),v=inp.value.trim();if(v){inp.value='';sendChief(v);}break;}
+    case 'chat':{const inp=el.querySelector('textarea'),v=inp.value.trim();if(v){inp.value='';sendAura(v);}break;}
+    case 'aura-inline':{const inp=el.querySelector('input'),v=inp.value.trim();if(v){inp.value='';sendAura(v);spawnWaterRipples();}break;}
     case 'grocery':{const inp=el.querySelector('input'),v=inp.value.trim();if(v){state.customGroceries.push(v);save();render();}break;}
-    case 'import-recipe-url':{
-      const inp=el.querySelector('input[name="url"]');
-      const url=inp?inp.value.trim():'';
-      if(url)importRecipeFromUrl(url);
-      break;
-    }
     case 'watch':{
       const sym=el.sym.value.trim().toUpperCase(),level=el.level.value.trim(),note=el.note.value.trim();
       if(sym){state.watchlist.push({id:rid(),sym,bias:'Watch',level,note});save();render();}
@@ -1542,149 +1969,16 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
 document.addEventListener('change',e=>{const f=e.target.closest('[data-field]');if(f&&main.contains(f))field(f.dataset.field,f);});
 document.addEventListener('submit',e=>{const f=e.target.closest('form[data-form]');if(f&&main.contains(f)){e.preventDefault();form(f.dataset.form,f);}});
 
-function categorizeIngredient(txt){
-  const t=txt.toLowerCase();
-  if(/chicken|beef|steak|salmon|shrimp|turkey|pork|fish|tuna|bacon|sausage|lamb|meat/.test(t))return 'Meat & Seafood';
-  if(/milk|cheese|yogurt|egg|butter|cream|kefir|feta|cheddar|mozzarella|parmesan/.test(t))return 'Dairy & Eggs';
-  if(/spinach|tomato|lettuce|onion|garlic|pepper|potato|avocado|cucumber|asparagus|dill|lemon|lime|berry|berries|cilantro|carrot|broccoli|salad|apple|banana/.test(t))return 'Produce';
-  return 'Pantry';
-}
-
-function estimateMacrosFromIngredients(ings,servings){
-  let p=0,c=0,f=0;
-  ings.forEach(i=>{
-    const t=i.item.toLowerCase();
-    if(/chicken|turkey|beef|steak|salmon|shrimp|fish|tuna|protein/.test(t)){p+=28;f+=6;}
-    else if(/egg|cheese|yogurt|cottage|kefir/.test(t)){p+=12;f+=6;c+=4;}
-    else if(/rice|quinoa|pasta|orzo|oat|bread|pita|potato|bean|flour|sugar|honey/.test(t)){c+=28;p+=4;}
-    else if(/oil|butter|avocado|nut|almond|peanut/.test(t)){f+=12;}
-    else{c+=5;p+=1;}
-  });
-  const s=Math.max(1,servings||2);
-  const prot=Math.max(15,Math.round(p/s));
-  const carbs=Math.max(8,Math.round(c/s));
-  const fat=Math.max(5,Math.round(f/s));
-  return {protein:prot,carbs,fat,cals:prot*4+carbs*4+fat*9};
-}
-
-async function importRecipeFromUrl(url){
-  const btn=document.getElementById('importRecipeBtn');
-  if(btn){btn.disabled=true;btn.textContent='Importing…';}
-  try{
-    let html='';
-    try{
-      const r=await fetch('https://api.allorigins.win/raw?url='+encodeURIComponent(url));
-      if(r.ok)html=await r.text();
-    }catch(e){}
-    if(!html){
-      const r2=await fetch('https://corsproxy.io/?'+encodeURIComponent(url));
-      if(r2.ok)html=await r2.text();
-    }
-    if(!html)throw new Error('Could not fetch recipe page (CORS or network blocked).');
-
-    const doc=new DOMParser().parseFromString(html,'text/html');
-    let recipeObj=null;
-    doc.querySelectorAll('script[type="application/ld+json"]').forEach(sc=>{
-      if(recipeObj)return;
-      try{
-        const j=JSON.parse(sc.textContent);
-        const arr=Array.isArray(j)?j:(j['@graph']?j['@graph']:[j]);
-        recipeObj=arr.find(x=>x&&(x['@type']==='Recipe'||(Array.isArray(x['@type'])&&x['@type'].includes('Recipe'))));
-      }catch(e){}
-    });
-
-    let name=(recipeObj&&recipeObj.name)||(doc.querySelector('h1')&&doc.querySelector('h1').textContent.trim())||'Imported Recipe';
-    let rawIngs=(recipeObj&&Array.isArray(recipeObj.recipeIngredient))?recipeObj.recipeIngredient:[];
-    if(!rawIngs.length){
-      rawIngs=Array.from(doc.querySelectorAll('[class*="ingredient"] li, .ingredients li')).map(li=>li.textContent.trim()).filter(Boolean).slice(0,20);
-    }
-    const ingredients=rawIngs.map(txt=>({item:txt.replace(/\s+/g,' ').trim(),cat:categorizeIngredient(txt)}));
-
-    let stepsList=[];
-    if(recipeObj&&recipeObj.recipeInstructions){
-      const inst=Array.isArray(recipeObj.recipeInstructions)?recipeObj.recipeInstructions:[recipeObj.recipeInstructions];
-      inst.forEach(st=>{
-        if(typeof st==='string')stepsList.push(st.trim());
-        else if(st&&st.text)stepsList.push(st.text.trim());
-        else if(st&&Array.isArray(st.itemListElement))st.itemListElement.forEach(sub=>{if(sub&&sub.text)stepsList.push(sub.text.trim());});
-      });
-    }
-    if(!stepsList.length){
-      stepsList=Array.from(doc.querySelectorAll('[class*="instruction"] li, .instructions li, ol li')).map(li=>li.textContent.trim()).filter(Boolean).slice(0,12);
-    }
-    const steps=stepsList.length?stepsList.map((s,i)=>`${i+1}. ${s}`).join('\n'):'Follow source recipe instructions.';
-
-    let baseServings=2;
-    if(recipeObj&&recipeObj.recipeYield){
-      const y=Array.isArray(recipeObj.recipeYield)?recipeObj.recipeYield[0]:recipeObj.recipeYield;
-      const m=String(y).match(/\d+/);
-      if(m)baseServings=Math.max(1,Math.min(12,+m[0]));
-    }
-
-    const nut=(recipeObj&&recipeObj.nutrition)||{};
-    const num=v=>{const m=String(v||'').match(/\d+/);return m?+m[0]:0;};
-    const est=estimateMacrosFromIngredients(ingredients,baseServings);
-    const protein=num(nut.proteinContent)||est.protein;
-    const carbs=num(nut.carbohydrateContent)||est.carbs;
-    const fat=num(nut.fatContent)||est.fat;
-    const cals=num(nut.calories)||est.cals;
-
-    const id='imp_'+rid();
-    state.profile.customDishes=state.profile.customDishes||[];
-    state.profile.customDishes.unshift({
-      id,name:name.slice(0,90),category:'Imported Recipes',slot:'Imported',
-      protein,carbs,fat,cals,baseServings,prep:'25 min',
-      ingredients:ingredients.length?ingredients:[{item:'See source recipe: '+url,cat:'Pantry'}],
-      steps
-    });
-    state.profile.favoriteDishes=state.profile.favoriteDishes||[];
-    if(!state.profile.favoriteDishes.includes(id))state.profile.favoriteDishes.unshift(id);
-    save();render();
-    toast(`Imported "${name.slice(0,40)}"! Added to Favorites.`);
-  }catch(e){
-    toast('Import failed: '+e.message);
-  }finally{
-    const b=document.getElementById('importRecipeBtn');
-    if(b){b.disabled=false;b.textContent='Import Recipe';}
-  }
+if('speechSynthesis' in window){
+  window.speechSynthesis.onvoiceschanged=()=>{if(VIEW==='prefs')renderIfIdle(false);};
 }
 
 /* ---------- Boot Session or Prompt Login ---------- */
 (function initApp(){
-  if(window.firebase&&firebase.auth){
-    firebase.auth().onAuthStateChanged(async(fbUser)=>{
-      if(!fbUser){
-        if(currentUser)currentUser=null;
-        $('#appShell').hidden=true;
-        $('#authRoot').hidden=false;
-        renderAuthScreen();
-        return;
-      }
-      const email=(fbUser.email||'').toLowerCase();
-      if(email===ADMIN_EMAIL){
-        loginUser({email,name:fbUser.displayName||'Matt Bennett',isFounder:true},false);
-        return;
-      }
-      try{
-        const doc=await firebase.firestore().collection('approved_users').doc(email).get();
-        if(doc.exists){
-          loginUser({email,name:fbUser.displayName||doc.data().name||email.split('@')[0],isFounder:false},false);
-        }else{
-          await firebase.auth().signOut();
-          authMode='login';
-          authStatusMsg=`${email} is not approved yet. Submit an access request below and wait for approval.`;
-          $('#appShell').hidden=true;
-          $('#authRoot').hidden=false;
-          renderAuthScreen();
-        }
-      }catch(e){
-        authStatusMsg='Error verifying approval status: '+e.message;
-        $('#appShell').hidden=true;
-        $('#authRoot').hidden=false;
-        renderAuthScreen();
-      }
-    });
-  }else{
+  const sessUser=loadSessionUser();
+  if(sessUser){
+    loginUser(sessUser,false);
+  } else {
     render();
   }
 })();
