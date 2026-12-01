@@ -122,6 +122,7 @@ function handleAvatarFileUpload(file,onDone){
 }
 
 /* ---------- Dynamic Schedule, Frequency, Gap Auto-Refill & Personal Obligations ---------- */
+let selectedDateStr=dkey();
 let selectedDayIdx=new Date().getDay(); // 0=Sun .. 6=Sat
 
 const minToHHMM=m=>{m=((m%1440)+1440)%1440;return pad(Math.floor(m/60))+':'+pad(m%60);};
@@ -131,7 +132,7 @@ function slotMin(s){
 }
 
 function fmtFreq(days,specificDate){
-  if(specificDate)return 'Once ('+specificDate.slice(5)+')';
+  if(specificDate)return 'Scheduled ('+specificDate.slice(5)+')';
   const d=Array.isArray(days)?days.slice().sort():[0,1,2,3,4,5,6];
   if(d.length>=7)return 'Daily';
   const s=d.join(',');
@@ -155,27 +156,55 @@ function pickLogicalFill(mTime,origSlot){
   return {title:match.title,detail:match.detail,agent:match.agent};
 }
 
-function buildDaySchedule(dayIdx){
-  const dIdx=typeof dayIdx==='number'?dayIdx:selectedDayIdx;
+function buildDaySchedule(target){
+  let targetDateStr=selectedDateStr||dkey();
+  let dIdx=selectedDayIdx;
+  if(typeof target==='string' && /^\d{4}-\d{2}-\d{2}$/.test(target)){
+    targetDateStr=target;
+    dIdx=parseYmd(targetDateStr).getDay();
+  } else if(typeof target==='number'){
+    dIdx=target;
+    const wd=weekDatesFor(targetDateStr);
+    if(wd[dIdx])targetDateStr=wd[dIdx];
+  } else {
+    dIdx=parseYmd(targetDateStr).getDay();
+  }
+
   const slots=Array.isArray(state.customSlots)&&state.customSlots.length?state.customSlots:SLOTS;
-  const todayStr=dkey(),isToday=(dIdx===new Date().getDay());
+  const todayStr=dkey(),isToday=(targetDateStr===todayStr);
   const ck=isToday?(state.checks[todayStr]||{}):{};
+  const inProgMap=isToday?(state.inProgress&&state.inProgress[todayStr])||{}:{};
   const postMap=isToday?(state.postponed&&state.postponed[todayStr])||{}:{};
   const missMap=isToday?(state.missed&&state.missed[todayStr])||{}:{};
   const nMin=nowMin();
 
-  // 1. Separate Personal Obligations active on this day vs regular/custom agent blocks
+  // 1. Separate Personal Obligations vs regular/custom blocks vs specificDate one-off planned blocks
   const obligations=[];
   const activeRegular=[];
 
   slots.forEach(s=>{
+    // CRITICAL: One-off or specificDate blocks belong ONLY to their exact target date (never trigger off-day auto-fills)
+    if(s.specificDate || s.isOneOff){
+      if(s.specificDate===targetDateStr){
+        const copy=Object.assign({},s);
+        if(isToday&&postMap[s.id]&&postMap[s.id].shiftMins){
+          copy._postShift=postMap[s.id].shiftMins;
+          copy.wasPostponed=true;
+          copy.postponeMins=postMap[s.id].shiftMins;
+        }
+        if(s.isObligation)obligations.push(copy);
+        else activeRegular.push(copy);
+      }
+      return;
+    }
+
     const days=Array.isArray(s.days)?s.days:[0,1,2,3,4,5,6];
-    const dateMatch=s.specificDate?(s.specificDate===todayStr && isToday):days.indexOf(dIdx)>=0;
+    const dateMatch=days.indexOf(dIdx)>=0;
     if(s.isObligation){
       if(dateMatch)obligations.push(Object.assign({},s));
     } else if(dateMatch){
       const copy=Object.assign({},s);
-      if(postMap[s.id]&&postMap[s.id].shiftMins){
+      if(isToday&&postMap[s.id]&&postMap[s.id].shiftMins){
         copy._postShift=postMap[s.id].shiftMins;
         copy.wasPostponed=true;
         copy.postponeMins=postMap[s.id].shiftMins;
@@ -194,7 +223,7 @@ function buildDaySchedule(dayIdx){
         isAutoFill:true,
         origTitle:s.title
       };
-      if(postMap[s.id]&&postMap[s.id].shiftMins){
+      if(isToday&&postMap[s.id]&&postMap[s.id].shiftMins){
         copy._postShift=postMap[s.id].shiftMins;
         copy.wasPostponed=true;
         copy.postponeMins=postMap[s.id].shiftMins;
@@ -257,41 +286,46 @@ function buildDaySchedule(dayIdx){
     }
   }
 
-  // 4. Annotate RYG states (done / missed / overdue) for today
+  // 4. Annotate RYG states (done / in-progress / missed / overdue) for today
   withGaps.forEach(s=>{
     if(isToday){
       s.isDone=!!ck[s.id];
       s.isMissed=!!missMap[s.id];
-      s.isOverdue=!s.isDone && !s.isMissed && nMin>(slotMin(s)+(s.dur||45));
+      s.isInProgress=!s.isDone && !s.isMissed && !!inProgMap[s.id];
+      s.isOverdue=!s.isDone && !s.isMissed && !s.isInProgress && nMin>(slotMin(s)+(s.dur||45));
     }
   });
   return withGaps;
 }
 
 function slotNow(){
-  const list=buildDaySchedule(new Date().getDay());
-  const n=nowMin(),k=dkey(),ck=state.checks[k]||{},missMap=(state.missed&&state.missed[k])||{};
+  const k=dkey();
+  const list=buildDaySchedule(k);
+  const n=nowMin(),ck=state.checks[k]||{},missMap=(state.missed&&state.missed[k])||{};
+  const inProgMap=(state.inProgress&&state.inProgress[k])||{};
   let idx=-1;
   list.forEach((s,i)=>{if(slotMin(s)<=n)idx=i;});
   const windowCur=list[idx<0?0:idx]||SLOTS[0];
-  const overdue=list.filter(s=>!ck[s.id]&&!missMap[s.id]&&n>(slotMin(s)+(s.dur||45)));
-  // Find active immediate block: current window if unfinished, else next unfinished block, else windowCur
-  let immediate=windowCur;
+  const overdue=list.filter(s=>!ck[s.id]&&!missMap[s.id]&&!inProgMap[s.id]&&n>(slotMin(s)+(s.dur||45)));
+  // Prioritize any actively executing (inProgress) block as current focus, else time window
+  let immediate=list.find(s=>!ck[s.id]&&!missMap[s.id]&&inProgMap[s.id])||windowCur;
   if(ck[immediate.id]||missMap[immediate.id]){
     const upcoming=list.find(s=>!ck[s.id]&&!missMap[s.id]&&slotMin(s)>=slotMin(windowCur));
     if(upcoming)immediate=upcoming;
   }
-  const nxt=list.find(s=>slotMin(s)>slotMin(immediate)&&!ck[s.id]&&!missMap[s.id])||list[idx+1]||null;
+  const nxt=list.find(s=>s.id!==immediate.id&&slotMin(s)>slotMin(immediate)&&!ck[s.id]&&!missMap[s.id])||list[idx+1]||null;
   const doneCount=list.filter(s=>ck[s.id]).length;
+  const inProgressCount=list.filter(s=>s.isInProgress).length;
   return {
     cur:immediate,
     windowCur,
     next:nxt,
     idx,
-    before:idx<0,
+    before:idx<0 && !inProgressCount,
     list,
     overdue,
     doneCount,
+    inProgressCount,
     totalCount:list.length
   };
 }
@@ -317,13 +351,14 @@ function getTopicStatus(topicId){
     ? list
     : list.filter(s=>agentToTopic(s.agent)===topicId);
   const doneSlots=tSlots.filter(s=>ck[s.id]).length;
+  const hasInProg=tSlots.some(s=>s.isInProgress);
   const overdueSlots=tSlots.filter(s=>s.isOverdue||s.isMissed).length;
   const dueOrPassed=tSlots.filter(s=>nMin>=slotMin(s));
   const pendingDue=dueOrPassed.filter(s=>!ck[s.id]);
 
   let pct=tSlots.length?Math.round(doneSlots/tSlots.length*100):0;
   let ryg='yellow';
-  let badge='In Progress';
+  let badge='Active';
   let summary='';
 
   if(topicId==='body'){
@@ -415,7 +450,6 @@ function getTopicStatus(topicId){
     }
     summary=todayLog>0?`${todayLog} family moment logged today`:`Next idea: ${ideas[0]?clip(ideas[0].title,36):'Phone-free family time'}`;
   } else {
-    // schedule
     const bDone=getBig3(k).filter(x=>x.done).length;
     if(list.length && doneSlots===list.length){
       ryg='green';badge='Day Complete';
@@ -428,12 +462,19 @@ function getTopicStatus(topicId){
     summary=`${doneSlots} of ${list.length} blocks done · Big 3: ${bDone}/3 · ${state.focus[k]||0}m focused`;
   }
 
-  if(isNow){
+  // User manually marked executing -> bright Yellow 'In Progress' takes precedence
+  let status=ryg;
+  if(hasInProg){
+    status='yellow';
+    ryg='yellow';
+    badge='In Progress';
+  } else if(isNow){
+    status='indigo';
     badge='Right Now';
   }
-  const status=isNow?'indigo':ryg;
+
   return {
-    status,ryg,isCurrent:isNow,pct,
+    status,ryg,isCurrent:isNow,isExecuting:hasInProg,pct,
     done:doneSlots,total:tSlots.length,
     overdueCount:overdueSlots,pendingCount:pendingDue.length,
     badge,summary
@@ -444,14 +485,18 @@ function getBig3(k){const b=state.big3[k];return b&&b.length===3?b:[{t:'',done:f
 function ensureBig3(k){if(!state.big3[k]||state.big3[k].length!==3)state.big3[k]=[{t:'',done:false},{t:'',done:false},{t:'',done:false}];return state.big3[k];}
 function week(){const k=wkey();return state.week[k]||{convos:0,shipped:0,flipsListed:0};}
 
-/* ---------- Aura Audio, Chime, Water Ripples & Dynamic Dialogue ---------- */
+/* ---------- Aura Audio (Gemini TTS + Natural Voices), Water Ripples & Dynamic Dialogue ---------- */
 let auraCtxAudio=null;
 let auraWatcherTimer=null;
 let lastUserActivityTs=Date.now();
+let activeAuraAudioSource=null;
+let activeAuraAbort=null;
+const geminiAudioCache=new Map();
 const auraPingLog={upcoming:{},overdueAt:0,idleAt:0};
 const auraState={
   lastReadout:null,
   lastTrigger:'init',
+  topicReadouts:{},
   speaking:false
 };
 
@@ -459,90 +504,220 @@ const auraState={
   window.addEventListener(ev,()=>{lastUserActivityTs=Date.now();},{passive:true});
 });
 
+function ensureAudioCtx(){
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC)return null;
+  if(!auraCtxAudio)auraCtxAudio=new AC();
+  if(auraCtxAudio.state==='suspended')auraCtxAudio.resume().catch(()=>{});
+  return auraCtxAudio;
+}
+
 function playAuraChime(kind){
   if(!state||!state.profile||!state.profile.auraAudio)return;
   try{
-    const AC=window.AudioContext||window.webkitAudioContext;
-    if(!AC)return;
-    if(!auraCtxAudio)auraCtxAudio=new AC();
-    if(auraCtxAudio.state==='suspended')auraCtxAudio.resume().catch(()=>{});
-    const now=auraCtxAudio.currentTime;
+    const ctx=ensureAudioCtx();
+    if(!ctx)return;
+    const now=ctx.currentTime;
     const notes=kind==='complete'?[523.25,659.25,783.99]:kind==='alert'?[440,587.33]:[432,540];
     notes.forEach((freq,i)=>{
-      const osc=auraCtxAudio.createOscillator();
-      const gain=auraCtxAudio.createGain();
+      const osc=ctx.createOscillator();
+      const gain=ctx.createGain();
       osc.type='sine';
       osc.frequency.setValueAtTime(freq,now+i*0.09);
       gain.gain.setValueAtTime(0.0001,now+i*0.09);
       gain.gain.exponentialRampToValueAtTime(0.08,now+i*0.09+0.03);
       gain.gain.exponentialRampToValueAtTime(0.0001,now+i*0.09+0.38);
-      osc.connect(gain);gain.connect(auraCtxAudio.destination);
+      osc.connect(gain);gain.connect(ctx.destination);
       osc.start(now+i*0.09);osc.stop(now+i*0.09+0.42);
     });
   }catch(e){}
 }
 
-function getAuraVoices(){
+const ROBOTIC_VOICE_RE=/albert|bad news|bahh|bells|boing|bubbles|cellos|eddy|flo|good news|grandma|grandpa|jester|organ|ralph|reed|rocko|sandy|shelley|superstar|trinoids|whisper|wobble|zarvox|fred|junior|kathy|compact|espeak/i;
+const FEMALE_NATURAL_RE=/ava|zoe|allison|samantha|serena|victoria|karen|moira|tessa|aria|jenny|sonia|libby|female|natural/i;
+const MALE_NATURAL_RE=/evan|daniel|oliver|alex|nathan|tom|lee|ryan|guy|christopher|male|google uk english male/i;
+
+function scoreNaturalVoice(v){
+  const n=String(v.name||'');
+  let sc=0;
+  if(/natural|neural/i.test(n))sc+=50;
+  if(/siri|enhanced|premium/i.test(n))sc+=35;
+  if(/google us english|google uk english/i.test(n))sc+=25;
+  if(FEMALE_NATURAL_RE.test(n)||MALE_NATURAL_RE.test(n))sc+=15;
+  if(!v.localService)sc+=4;
+  return sc;
+}
+
+function getNaturalBrowserVoices(){
   if(!('speechSynthesis' in window))return [];
   const all=window.speechSynthesis.getVoices()||[];
   const eng=all.filter(v=>/^en/i.test(v.lang));
-  return eng.length?eng:all;
+  const pool=eng.length?eng:all;
+  const clean=pool.filter(v=>!ROBOTIC_VOICE_RE.test(v.name||''));
+  const list=clean.length?clean:pool;
+  return list.slice().sort((a,b)=>scoreNaturalVoice(b)-scoreNaturalVoice(a));
+}
+function getAuraVoices(){return getNaturalBrowserVoices();}
+
+function setSpeakingUI(on){
+  auraState.speaking=!!on;
+  document.querySelectorAll('.aura-avatar-btn').forEach(el=>el.classList.toggle('is-speaking',!!on));
 }
 
 function stopAuraSpeech(){
+  try{if(activeAuraAbort)activeAuraAbort.abort();}catch(e){}
+  activeAuraAbort=null;
+  try{if(activeAuraAudioSource){activeAuraAudioSource.stop();activeAuraAudioSource.disconnect();}}catch(e){}
+  activeAuraAudioSource=null;
   try{if('speechSynthesis' in window)window.speechSynthesis.cancel();}catch(e){}
-  auraState.speaking=false;
-  const btn=$('#audioAvatarSpeakBtn'),av=$('#auraAvatarBtn');
-  if(av)av.classList.remove('is-speaking');
-  if(btn)btn.textContent='🔊 Listen';
+  setSpeakingUI(false);
+}
+
+async function playBase64PcmAudio(b64,mimeType,rate){
+  const ctx=ensureAudioCtx();
+  if(!ctx)throw new Error('No AudioContext');
+  const bin=atob(b64);
+  const bytes=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+
+  const mt=String(mimeType||'').toLowerCase();
+  const isRiff=bytes.length>=4 && bytes[0]===0x52 && bytes[1]===0x49 && bytes[2]===0x46 && bytes[3]===0x46;
+  let audioBuf=null;
+
+  if(isRiff || /wav|mp3|mpeg|ogg/.test(mt)){
+    audioBuf=await ctx.decodeAudioData(bytes.buffer.slice(0));
+  } else {
+    const rateMatch=mt.match(/rate=(\d+)/i);
+    const sampleRate=rateMatch?(+rateMatch[1]||24000):24000;
+    const samples=Math.floor(bytes.length/2);
+    const floatData=new Float32Array(samples);
+    const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+    for(let i=0;i<samples;i++){
+      floatData[i]=view.getInt16(i*2,true)/32768;
+    }
+    audioBuf=ctx.createBuffer(1,samples,sampleRate);
+    audioBuf.copyToChannel(floatData,0);
+  }
+
+  return new Promise(resolve=>{
+    try{if(activeAuraAudioSource){activeAuraAudioSource.stop();activeAuraAudioSource.disconnect();}}catch(e){}
+    const src=ctx.createBufferSource();
+    src.buffer=audioBuf;
+    src.playbackRate.value=Math.max(0.75,Math.min(1.4,+rate||1.0));
+    src.connect(ctx.destination);
+    activeAuraAudioSource=src;
+    setSpeakingUI(true);
+    src.onended=()=>{
+      if(activeAuraAudioSource===src)activeAuraAudioSource=null;
+      setSpeakingUI(false);
+      resolve();
+    };
+    src.start(0);
+  });
+}
+
+function speakBrowserNatural(clean,geminiVoiceId,rate){
+  if(!('speechSynthesis' in window))return;
+  try{
+    window.speechSynthesis.cancel();
+    const utt=new SpeechSynthesisUtterance(clean);
+    const voices=getNaturalBrowserVoices();
+    const prefName=state.profile&&state.profile.auraVoiceName;
+    let chosen=voices.find(v=>v.name===prefName);
+    if(!chosen){
+      const gv=GEMINI_VOICES.find(g=>g.id===geminiVoiceId);
+      const wantMale=gv&&gv.gender==='Male';
+      chosen=voices.find(v=>wantMale?MALE_NATURAL_RE.test(v.name||''):FEMALE_NATURAL_RE.test(v.name||''))||voices[0];
+    }
+    if(chosen)utt.voice=chosen;
+    const isMaleVoice=chosen&&MALE_NATURAL_RE.test(chosen.name||'');
+    utt.rate=Math.max(0.85,Math.min(1.3,+rate||0.98));
+    utt.pitch=isMaleVoice?0.96:1.03;
+    utt.onstart=()=>setSpeakingUI(true);
+    utt.onend=utt.onerror=()=>setSpeakingUI(false);
+    window.speechSynthesis.speak(utt);
+  }catch(e){setSpeakingUI(false);}
+}
+
+async function speakWithGeminiTTS(clean,voiceName,apiKey,rate){
+  const vName=voiceName||'Aoede';
+  const cacheKey=vName+'|'+clean;
+  try{
+    if(geminiAudioCache.has(cacheKey)){
+      const cached=geminiAudioCache.get(cacheKey);
+      await playBase64PcmAudio(cached.data,cached.mimeType,rate);
+      return;
+    }
+    const ctrl=new AbortController();
+    activeAuraAbort=ctrl;
+    setSpeakingUI(true);
+    const url=`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const resp=await fetch(url,{
+      method:'POST',
+      signal:ctrl.signal,
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        contents:[{parts:[{text:clean}]}],
+        generationConfig:{
+          responseModalities:['AUDIO'],
+          speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:vName}}}
+        }
+      })
+    });
+    if(!resp.ok)throw new Error('Gemini TTS HTTP '+resp.status);
+    const json=await resp.json();
+    const parts=(json.candidates&&json.candidates[0]&&json.candidates[0].content&&json.candidates[0].content.parts)||[];
+    const audioPart=parts.find(p=>p.inlineData&&p.inlineData.data);
+    if(!audioPart)throw new Error('No Gemini audio data returned');
+    const item={data:audioPart.inlineData.data,mimeType:audioPart.inlineData.mimeType||'audio/L16;codec=pcm;rate=24000'};
+    if(geminiAudioCache.size>=16){
+      const oldest=geminiAudioCache.keys().next().value;
+      geminiAudioCache.delete(oldest);
+    }
+    geminiAudioCache.set(cacheKey,item);
+    activeAuraAbort=null;
+    await playBase64PcmAudio(item.data,item.mimeType,rate);
+  }catch(e){
+    activeAuraAbort=null;
+    setSpeakingUI(false);
+    if(e&&e.name==='AbortError')return;
+    speakBrowserNatural(clean,vName,rate);
+  }
 }
 
 function speakAura(text,opts){
   opts=opts||{};
-  if(!('speechSynthesis' in window))return;
   if(!opts.force && (!state.profile||!state.profile.auraAudio))return;
-  const clean=String(text||'').replace(/\*\*/g,'').replace(/[•✓]/g,'');
+  const clean=String(text||'').replace(/\*\*/g,'').replace(/[•✓▶]/g,'').trim();
   if(!clean)return;
-  try{
-    window.speechSynthesis.cancel();
-    const utt=new SpeechSynthesisUtterance(clean);
-    const voices=getAuraVoices();
-    const prefName=state.profile&&state.profile.auraVoiceName;
-    let chosen=voices.find(v=>v.name===prefName);
-    if(!chosen){
-      chosen=voices.find(v=>/samantha|ava|allison|google|natural|serena|daniel/i.test(v.name))||voices[0];
-    }
-    if(chosen)utt.voice=chosen;
-    utt.rate=+(state.profile&&state.profile.auraVoiceRate)||1.0;
-    utt.pitch=1.02;
-    utt.onstart=()=>{
-      auraState.speaking=true;
-      const av=$('#auraAvatarBtn');if(av)av.classList.add('is-speaking');
-    };
-    utt.onend=utt.onerror=()=>{
-      auraState.speaking=false;
-      const av=$('#auraAvatarBtn');if(av)av.classList.remove('is-speaking');
-    };
-    window.speechSynthesis.speak(utt);
-  }catch(e){}
+  stopAuraSpeech();
+  const prof=state.profile||{};
+  const gVoice=prof.auraGeminiVoice||'Aoede';
+  const apiKey=String(prof.geminiApiKey||'').trim();
+  const rate=+prof.auraVoiceRate||1.0;
+  if(apiKey){
+    speakWithGeminiTTS(clean,gVoice,apiKey,rate);
+  } else {
+    speakBrowserNatural(clean,gVoice,rate);
+  }
 }
 
 function spawnWaterRipples(){
-  const layer=$('#auraRippleLayer'),wrap=$('#auraImgWrap');
-  if(wrap){
+  document.querySelectorAll('.aura-img-wrap').forEach(wrap=>{
     wrap.classList.remove('is-rippling');
     void wrap.offsetWidth;
     wrap.classList.add('is-rippling');
     setTimeout(()=>wrap.classList.remove('is-rippling'),850);
-  }
-  if(!layer)return;
-  for(let i=0;i<3;i++){
-    const ring=document.createElement('span');
-    ring.className='water-ripple';
-    ring.style.animationDelay=(i*170)+'ms';
-    layer.appendChild(ring);
-    setTimeout(()=>{if(ring.parentNode)ring.parentNode.removeChild(ring);},1350);
-  }
+  });
+  document.querySelectorAll('.aura-ripple-layer').forEach(layer=>{
+    for(let i=0;i<3;i++){
+      const ring=document.createElement('span');
+      ring.className='water-ripple';
+      ring.style.animationDelay=(i*170)+'ms';
+      layer.appendChild(ring);
+      setTimeout(()=>{if(ring.parentNode)ring.parentNode.removeChild(ring);},1350);
+    }
+  });
 }
 
 function generateAuraReadout(trigger,ctx){
@@ -552,6 +727,13 @@ function generateAuraReadout(trigger,ctx){
   const prot=state.protein[k]||0,pTarget=prof.proteinTarget||180;
   const over=n.overdue||[];
 
+  if(trigger==='in_progress' && ctx){
+    return {
+      mood:'yellow',
+      headline:`Locked in & executing: "${clip(ctx.title,38)}" (Yellow · In Progress).`,
+      body:`I turned this focus active for you, ${name}. Single-task on the next concrete step—tap Complete when finished or ask me if you hit friction.`
+    };
+  }
   if(trigger==='complete' && ctx){
     const nxtText=n.next?`Up next at ${fmtMin(slotMin(n.next))}: "${n.next.title}".`:'You cleared your remaining blocks!';
     return {
@@ -585,18 +767,32 @@ function generateAuraReadout(trigger,ctx){
     return {
       mood:'red',
       headline:`Gentle check-in: "${clip(over[0].title,40)}" is waiting on you.`,
-      body:`You have ${over.length} overdue item${over.length>1?'s':''}. Let's knock it out now, postpone it +30 min, or release it cleanly so your mind stays clear.`
+      body:`You have ${over.length} overdue item${over.length>1?'s':''}. Start it now (▶ In Progress), mark Complete, postpone +30m, or Skip cleanly.`
     };
   }
   if(trigger==='idle'){
+    if(cur&&cur.isInProgress){
+      return {
+        mood:'yellow',
+        headline:`Checking in on "${clip(cur.title,38)}", ${name}.`,
+        body:`You marked this In Progress earlier—how is it moving? Finish the step, mark ✓ Complete, or ask me to break it smaller.`
+      };
+    }
     return {
       mood:'red',
       headline:`Still with me, ${name}? Let's catch your focus right here.`,
-      body:`Before distraction pulls you into a feed, let's do the first 2 minutes of "${cur.title}". Tap Complete when done, or talk to me below.`
+      body:`Before distraction pulls you into a feed, let's do the first 2 minutes of "${cur.title}". Tap In Progress when you begin.`
     };
   }
 
   // Default / 'tap' / 'init' dynamic time-of-day voice
+  if(cur&&cur.isInProgress){
+    return {
+      mood:'yellow',
+      headline:`Currently In Progress (${fmtMin(nowMin())}): "${clip(cur.title,38)}".`,
+      body:`${n.doneCount} of ${n.totalCount} blocks done (${pct}%) · Protein ${prot}g/${pTarget}g. Stay steady inside this active block and tap Complete when done.`
+    };
+  }
   if(!mDone && nowMin()<720){
     return {
       mood:'indigo',
@@ -608,7 +804,7 @@ function generateAuraReadout(trigger,ctx){
     return {
       mood:'red',
       headline:`Eyes here, ${name} — ${over.length} block${over.length>1?'s':''} slipped past schedule.`,
-      body:`Your top waiting item is "${over[0].title}". No self-judgment—finish it now, push it +30m, or skip it to reclaim your focus.`
+      body:`Your top waiting item is "${over[0].title}". Start it as In Progress, finish it now, push +30m, or Skip to reclaim your focus.`
     };
   }
   if(pct>=100){
@@ -623,7 +819,7 @@ function generateAuraReadout(trigger,ctx){
     headline:n.before
       ? `Ready for ${fmtMin(slotMin(cur))}, ${name} — "${clip(cur.title,40)}".`
       : `Right now (${fmtMin(nowMin())}): Lock in on "${clip(cur.title,38)}".`,
-    body:`${n.doneCount} of ${n.totalCount} blocks done (${pct}%) · Protein ${prot}g/${pTarget}g. ${cur.detail} Tap any glowing topic orb to dive deeper.`
+    body:`${n.doneCount} of ${n.totalCount} blocks done (${pct}%) · Protein ${prot}g/${pTarget}g. Hover any orb to preview or click to dive into that topic.`
   };
 }
 
@@ -654,7 +850,9 @@ function startAuraWatcher(){
   auraWatcherTimer=setInterval(()=>{
     if(!currentUser || !state.profile || !state.profile.auraReminders)return;
     const k=dkey(),n=slotNow(),nowM=nowMin(),nowTs=Date.now();
-    const remindMs=(+state.profile.auraReminderMins||15)*60000;
+    // Hard-cap reminder cadence at 10 minutes max
+    const remindMins=Math.min(10,Math.max(1,+state.profile.auraReminderMins||10));
+    const remindMs=remindMins*60000;
     const ck=state.checks[k]||{},missMap=(state.missed&&state.missed[k])||{};
 
     // 1. Check upcoming block within 5 minutes
@@ -671,7 +869,7 @@ function startAuraWatcher(){
       return;
     }
 
-    // 2. Check overdue tasks or prolonged inactivity while app is open
+    // 2. Check overdue tasks or prolonged inactivity while app is open (every <=10 min)
     const idleMs=nowTs-lastUserActivityTs;
     const hasOpenOverdue=n.overdue && n.overdue.length>0;
     const activeOpen=!n.before && n.cur && !ck[n.cur.id] && !missMap[n.cur.id];
@@ -688,19 +886,20 @@ function startAuraWatcher(){
       const ro=triggerAuraReadout('idle',null,{speak:true,ripple:true,chime:true,chimeKind:'alert'});
       toast('Aura: '+ro.headline);
     }
-  },60000);
+  },30000);
 }
 
-/* ---------- Progression Actions (Complete / Postpone / Missed) ---------- */
+/* ---------- Progression Actions (Complete / In Progress / Postpone / Missed) ---------- */
 function completeSlot(slotId){
   const k=dkey(),c=state.checks[k]=state.checks[k]||{};
   const wasDone=!!c[slotId];
   c[slotId]=!wasDone;
   if(c[slotId]){
+    if(state.inProgress&&state.inProgress[k])delete state.inProgress[k][slotId];
     if(state.missed&&state.missed[k])delete state.missed[k][slotId];
     if(state.postponed&&state.postponed[k])delete state.postponed[k][slotId];
   }
-  const slot=(buildDaySchedule(selectedDayIdx).find(x=>x.id===slotId))||(SLOTS.find(x=>x.id===slotId))||{title:'Activity'};
+  const slot=(buildDaySchedule(selectedDateStr).find(x=>x.id===slotId))||(SLOTS.find(x=>x.id===slotId))||{title:'Activity'};
   save();
   if(c[slotId]){
     const ro=triggerAuraReadout('complete',slot,{speak:true,chime:true,chimeKind:'complete'});
@@ -710,12 +909,38 @@ function completeSlot(slotId){
   if(c[slotId])spawnWaterRipples();
 }
 
+function toggleInProgressSlot(slotId){
+  const k=dkey();
+  state.inProgress=state.inProgress||{};
+  const map=state.inProgress[k]=state.inProgress[k]||{};
+  const nowActive=!map[slotId];
+  if(nowActive){
+    map[slotId]=true;
+    if(state.checks[k])delete state.checks[k][slotId];
+    if(state.missed&&state.missed[k])delete state.missed[k][slotId];
+  } else {
+    delete map[slotId];
+  }
+  const slot=(buildDaySchedule(selectedDateStr).find(x=>x.id===slotId))||(state.customSlots.find(x=>x.id===slotId))||(SLOTS.find(x=>x.id===slotId))||{title:'Activity'};
+  save();
+  if(nowActive){
+    const ro=triggerAuraReadout('in_progress',slot,{speak:true,chime:true,chimeKind:'tap'});
+    toast(ro.headline);
+  } else {
+    triggerAuraReadout('init',null,{speak:false});
+    toast('Paused active execution on "'+slot.title+'".');
+  }
+  render();
+  if(nowActive)spawnWaterRipples();
+}
+
 function postponeSlot(slotId,minsDelta){
   const delta=minsDelta||30,k=dkey();
   state.postponed=state.postponed||{};
   const map=state.postponed[k]=state.postponed[k]||{};
   map[slotId]={shiftMins:((map[slotId]&&map[slotId].shiftMins)||0)+delta};
   if(state.missed&&state.missed[k])delete state.missed[k][slotId];
+  if(state.inProgress&&state.inProgress[k])delete state.inProgress[k][slotId];
   const slot=(state.customSlots.find(x=>x.id===slotId))||(SLOTS.find(x=>x.id===slotId))||{title:'Activity'};
   save();
   const ro=triggerAuraReadout('postpone',slot,{speak:true,chime:true});
@@ -727,6 +952,7 @@ function postponeSlot(slotId,minsDelta){
 function markMissedSlot(slotId){
   const k=dkey();
   if(state.checks[k])delete state.checks[k][slotId];
+  if(state.inProgress&&state.inProgress[k])delete state.inProgress[k][slotId];
   state.missed=state.missed||{};
   const map=state.missed[k]=state.missed[k]||{};
   map[slotId]=true;
@@ -740,7 +966,7 @@ function markMissedSlot(slotId){
 
 /* ---------- 3-Dot Activity Block Menu Modal (Edit Content, Day/Frequency, Move & Share) ---------- */
 function openSlotMenuModal(slotId){
-  const dayList=buildDaySchedule(selectedDayIdx);
+  const dayList=buildDaySchedule(selectedDateStr);
   const rendered=dayList.find(x=>x.id===slotId);
   let raw=state.customSlots.find(x=>x.id===slotId);
 
@@ -1073,6 +1299,348 @@ function openBlockTimeModal(){
   paintObModal();
 }
 
+/* ---------- Universal '+' Quick Schedule Modal (Today's Agenda or Specific Future Date/Time) ---------- */
+function openQuickScheduleModal(opts){
+  opts=opts||{};
+  const root=$('#modalRoot');if(!root)return;
+  const nM=nowMin();
+  const roundedNow=minToHHMM(Math.min(1380,Math.ceil(nM/15)*15));
+  const tomorrow=addDaysYmd(dkey(),1);
+  let mode='today';
+  let selTime=opts.defaultTime||roundedNow||'17:30';
+  let selDate=tomorrow;
+  let recurring=false;
+  let recDays=[parseYmd(selDate).getDay()];
+  let title=opts.title||'Scheduled Activity';
+  let detail=opts.detail||'Scheduled directly with Aura.';
+  let dur=+opts.dur||45;
+  const agent=opts.agent||'anchor';
+
+  function paintQs(){
+    const todayStr=dkey();
+    const soonTime=minToHHMM(Math.min(1395,nM+30));
+    root.innerHTML=`
+      <div class="modal-backdrop">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="qsTitle">
+          <div class="hd">
+            <div>
+              <p class="eyebrow">Add to Agenda · ${esc((AG[agent]&&AG[agent].name)||'Aura')}</p>
+              <h2 id="qsTitle">Schedule Option</h2>
+            </div>
+            <button class="btn sm" type="button" data-act="close-modal">Close</button>
+          </div>
+          <div>
+            <label class="lab" for="qsName">Activity / Recipe / Exercise</label>
+            <input type="text" id="qsName" value="${esc(title)}">
+          </div>
+          <div class="subtabs" style="margin-bottom:0">
+            <button type="button" id="qsModeToday" aria-pressed="${mode==='today'}">Add to Today’s Agenda</button>
+            <button type="button" id="qsModeFuture" aria-pressed="${mode==='future'}">Schedule Future Day / Time</button>
+          </div>
+          ${mode==='today'?`
+            <div class="card soft">
+              <span class="lab">Quick Time Pick (${esc(todayStr)})</span>
+              <div class="row">
+                <button class="btn sm ${selTime===roundedNow?'indigo':''}" type="button" data-qs-time="${roundedNow}">Right Now (${fmtMin(mins(roundedNow))})</button>
+                <button class="btn sm ${selTime===soonTime?'indigo':''}" type="button" data-qs-time="${soonTime}">+30m (${fmtMin(mins(soonTime))})</button>
+                <button class="btn sm ${selTime==='12:00'?'indigo':''}" type="button" data-qs-time="12:00">12:00 PM</button>
+                <button class="btn sm ${selTime==='16:00'?'indigo':''}" type="button" data-qs-time="16:00">4:00 PM</button>
+                <button class="btn sm ${selTime==='18:00'?'indigo':''}" type="button" data-qs-time="18:00">6:00 PM</button>
+              </div>
+              <div class="grid-2 equal" style="gap:10px">
+                <div><label class="lab" for="qsTime">Exact Time</label><input type="time" id="qsTime" value="${esc(selTime)}"></div>
+                <div><label class="lab" for="qsDur">Duration (mins)</label><input type="number" id="qsDur" value="${esc(dur)}" min="10" max="360" step="5"></div>
+              </div>
+            </div>
+          `:`
+            <div class="card soft">
+              <div class="grid-3" style="gap:10px">
+                <div><label class="lab" for="qsDate">Date</label><input type="date" id="qsDate" value="${esc(selDate)}" min="${todayStr}"></div>
+                <div><label class="lab" for="qsTime">Time</label><input type="time" id="qsTime" value="${esc(selTime)}"></div>
+                <div><label class="lab" for="qsDur">Duration (mins)</label><input type="number" id="qsDur" value="${esc(dur)}" min="10" max="360" step="5"></div>
+              </div>
+              <label class="row" style="cursor:pointer;margin-top:4px">
+                <input type="checkbox" id="qsRec" ${recurring?'checked':''} style="width:18px;height:18px;accent-color:var(--indigo-bright)">
+                <span><b>Repeat weekly on selected days</b> (otherwise one-time on ${esc(selDate)})</span>
+              </label>
+              ${recurring?`
+                <div class="day-bar">
+                  ${DAY_NAMES.map((dn,i)=>{
+                    const on=recDays.indexOf(i)>=0;
+                    return `<button type="button" class="${on?'on':''}" data-qs-day="${i}">${on?'✓ ':''}${dn}</button>`;
+                  }).join('')}
+                </div>
+              `:''}
+            </div>
+          `}
+          <div>
+            <label class="lab" for="qsDetail">Notes</label>
+            <input type="text" id="qsDetail" value="${esc(detail)}">
+          </div>
+          <div class="row" style="justify-content:flex-end">
+            <button class="btn" type="button" data-act="close-modal">Cancel</button>
+            <button class="btn indigo" type="button" id="qsSaveBtn">Add to ${mode==='today'?'Today’s Agenda':selDate}</button>
+          </div>
+        </div>
+      </div>`;
+
+    const capture=()=>{
+      title=($('#qsName')&&$('#qsName').value)||title;
+      selTime=($('#qsTime')&&$('#qsTime').value)||selTime;
+      dur=+($('#qsDur')&&$('#qsDur').value)||dur;
+      detail=($('#qsDetail')&&$('#qsDetail').value)||detail;
+      if($('#qsDate'))selDate=$('#qsDate').value||selDate;
+      if($('#qsRec'))recurring=$('#qsRec').checked;
+    };
+    $('#qsModeToday').onclick=()=>{capture();mode='today';paintQs();};
+    $('#qsModeFuture').onclick=()=>{capture();mode='future';paintQs();};
+    root.querySelectorAll('[data-qs-time]').forEach(btn=>{
+      btn.onclick=()=>{capture();selTime=btn.dataset.qsTime;paintQs();};
+    });
+    const recEl=$('#qsRec');
+    if(recEl)recEl.onchange=()=>{capture();paintQs();};
+    root.querySelectorAll('[data-qs-day]').forEach(btn=>{
+      btn.onclick=()=>{
+        capture();
+        const dn=+btn.dataset.qsDay,idx=recDays.indexOf(dn);
+        if(idx>=0){if(recDays.length>1)recDays.splice(idx,1);}else recDays.push(dn);
+        recDays.sort();
+        paintQs();
+      };
+    });
+
+    $('#qsSaveBtn').onclick=()=>{
+      capture();
+      const targetDateStr=(mode==='today')?todayStr:(selDate||tomorrow);
+      const targetDateObj=parseYmd(targetDateStr);
+      const cleanTitle=title.trim()||'Scheduled Block';
+      const isRecur=(mode==='future'&&recurring);
+      const newSlot={
+        id:'plan_'+rid(),
+        t:selTime||'17:30',
+        dur:Math.max(10,Math.min(360,+dur||45)),
+        days:isRecur?(recDays.length?recDays.slice():[targetDateObj.getDay()]):[targetDateObj.getDay()],
+        specificDate:isRecur?'':targetDateStr,
+        isOneOff:!isRecur,
+        title:cleanTitle,
+        detail:detail.trim()||'Scheduled via + quick planner.',
+        agent:agent
+      };
+      state.customSlots.push(newSlot);
+      state.customSlots.sort((a,b)=>mins(a.t)-mins(b.t));
+      selectedDateStr=targetDateStr;
+      selectedDayIdx=targetDateObj.getDay();
+      save();
+      root.innerHTML='';
+      const whenLbl=isRecur?fmtFreq(newSlot.days):(targetDateStr===todayStr?'Today':targetDateStr);
+      auraState.lastReadout={
+        mood:'indigo',
+        headline:`Added "${clip(cleanTitle,36)}" to ${whenLbl} at ${fmtMin(mins(newSlot.t))}.`,
+        body:`Saved cleanly to your schedule without cluttering other days. Open Schedule anytime to review or start it.`
+      };
+      if(state.profile&&state.profile.auraAudio){
+        speakAura(auraState.lastReadout.headline);
+      }
+      render();
+      spawnWaterRipples();
+      toast('Added "'+cleanTitle+'" ('+whenLbl+' · '+fmtMin(mins(newSlot.t))+')');
+    };
+  }
+  paintQs();
+}
+
+/* ---------- Topic-Scoped Aura Guidance & Conversation Propagation ---------- */
+function generateTopicAuraReadout(topicId){
+  const cached=auraState.topicReadouts&&auraState.topicReadouts[topicId];
+  if(cached)return cached;
+  const st=getTopicStatus(topicId);
+  const orb=ORBS.find(o=>o.id===topicId)||{label:'Life Lock In',short:'Topic'};
+  const prof=state.profile||{},name=prof.name||'friend';
+  const mood=st.status==='indigo'?'indigo':st.status;
+  const prompts={
+    schedule:`Tell me a time block to add, shift, or break down, ${name}. Tap ▶ on any item to mark it In Progress (yellow).`,
+    body:`Your body score stands at ${st.pct}%. Tell me your weight, water intake, or a new workout you want to add.`,
+    meals:`Tell me what you're craving, log protein (e.g. "50g shake"), or name a dish to add directly to your recipes & groceries.`,
+    launch:`Tell me a new business idea, outreach convo, or next milestone for Launch to add straight into your pipeline.`,
+    markets:`Share a ticker symbol or trade P&L (e.g. "Watch AMD at 142" or "+220 NVDA") and I'll log it immediately.`,
+    deals:`Share a product to hunt (e.g. "Hunt Peloton Bike under $400") or a flip profit to track it in Deals.`,
+    diy:`Tell me a repair project or step you want to tackle at home and I'll build your checklist.`,
+    family:`Share a sport or family activity idea (e.g. "Family Beach Pickleball Friday") and I'll add it right to Circle.`
+  };
+  return {
+    mood,
+    headline:`${orb.label}: ${st.badge} — ${st.summary}`,
+    body:prompts[topicId]||'Share any update and Aura will save it directly into this topic and your profile.'
+  };
+}
+
+function feedAuraTopic(topicId,text){
+  text=String(text||'').trim();
+  if(!text)return;
+  const k=dkey(),ts=Date.now(),low=text.toLowerCase();
+  const prof=state.profile=state.profile||{};
+  let actionSummary='',reply='',taskAgent=topicId==='meals'?'meals':topicId==='markets'?'ticker':topicId==='deals'?'scout':topicId==='diy'?'wrench':topicId==='launch'?'launch':topicId==='family'?'circle':topicId==='body'?'body':'anchor';
+
+  if(topicId==='body'){
+    const glassM=low.match(/(\d+)\s*(?:glass|glasses|oz|water)/);
+    const lbM=low.match(/(?:weight|weigh|at|now)\s*(\d{2,3})\s*(?:lb|lbs)?/);
+    if(glassM && (low.includes('water')||low.includes('glass'))){
+      const add=low.includes('oz')?Math.max(1,Math.round(+glassM[1]/8)):(+glassM[1]);
+      state.water[k]=(state.water[k]||0)+add;
+      actionSummary=`Logged +${add} glass${add>1?'es':''} of water (${state.water[k]}/${prof.waterTarget||10} today).`;
+    } else if(lbM){
+      prof.weightLbs=lbM[1];
+      actionSummary=`Updated your current weight to ${lbM[1]} lbs in your profile.`;
+    } else {
+      const cleanW=text.replace(/^(add|new|workout|exercise|do|log)\s+/i,'').trim();
+      state.customWorkouts=state.customWorkouts||[];
+      state.customWorkouts.unshift({
+        id:'cw_'+rid(),
+        name:cleanW,
+        focus:'Added via Aura · Custom movement session',
+        blocks:[cleanW,'Hydrate +16oz water after finishing']
+      });
+      state.tasks.push({id:rid(),agent:'body',title:'Complete workout: '+clip(cleanW,50),done:false,ts});
+      actionSummary=`Saved "${cleanW}" to your Body workouts & tasks. Use its + button anytime to place it on today or a future day!`;
+    }
+    reply=`Body updated! ${actionSummary}`;
+  } else if(topicId==='meals'){
+    const gM=low.match(/^[\+]?\s*(\d+)\s*g\b/) || (low.includes('log')&&low.match(/(\d+)\s*g/));
+    if(gM && !low.includes('add ') && !low.includes('recipe') && !low.includes('dish')){
+      const g=+gM[1];
+      state.protein[k]=(state.protein[k]||0)+g;
+      actionSummary=`Logged +${g}g protein (now ${state.protein[k]}g / ${prof.proteinTarget||180}g today).`;
+    } else {
+      const cleanDish=text.replace(/^(add|favorite|recipe|dish|make|cook)\s+/i,'').trim();
+      const protGuess=low.match(/(\d+)\s*g/)?+low.match(/(\d+)\s*g/)[1]:48;
+      const dishName=cleanDish.replace(/\(\s*\d+g.*?\)/i,'').trim()||text;
+      const newId='cust_'+rid();
+      const newDish={
+        id:newId,name:dishName,slot:'Aura Custom Recipe',
+        protein:protGuess,cals:protGuess*10,prep:'18 min',
+        ingredients:[{item:dishName+' ingredients',cat:'Meat & Seafood'}],
+        steps:'Added via Aura conversation — tap + to add to Today or schedule dinner this week.'
+      };
+      prof.customDishes=prof.customDishes||[];
+      prof.customDishes.unshift(newDish);
+      prof.favoriteDishes=prof.favoriteDishes||[];
+      if(prof.favoriteDishes.indexOf(newId)<0)prof.favoriteDishes.unshift(newId);
+      state.tasks.push({id:rid(),agent:'meals',title:'Prep dish: '+clip(dishName,45),done:false,ts});
+      actionSummary=`Added "${dishName}" (${protGuess}g est. protein) to your favorite recipes & active meal choices.`;
+    }
+    reply=`Nourish updated! ${actionSummary}`;
+  } else if(topicId==='markets'){
+    const pnlM=text.match(/([+-]\s*\$?\d+|\-\$\d+)/);
+    const stopWords={ADD:1,WATCH:1,BUY:1,SELL:1,THE:1,AND:1,FOR:1,LONG:1,SHORT:1,AM:1,PM:1,AT:1,IN:1,ON:1};
+    const syms=(text.toUpperCase().match(/\b[A-Z]{2,5}\b/g)||[]).filter(w=>!stopWords[w]);
+    const sym=syms[0]||'SPY';
+    if(pnlM){
+      const pnlVal=+pnlM[1].replace(/[\s$]/g,'');
+      state.trades.push({id:rid(),date:k,sym,pnl:pnlVal,setup:text});
+      actionSummary=`Logged ${sym} trade (${pnlVal>=0?'+$'+pnlVal:'-$'+Math.abs(pnlVal)}) into today’s journal.`;
+    } else {
+      state.watchlist.unshift({id:rid(),sym,bias:'Watch',level:'Key level per note',note:text});
+      state.tasks.push({id:rid(),agent:'ticker',title:'Watch '+sym+': '+clip(text,45),done:false,ts});
+      actionSummary=`Added ${sym} to your morning Watchlist and created a market focus task.`;
+    }
+    reply=`Ticker updated! ${actionSummary}`;
+  } else if(topicId==='deals'){
+    const maxM=text.match(/\$(\d+)/);
+    const maxBuy=maxM?+maxM[1]:250;
+    const item=text.replace(/^(hunt|find|watch|add|deal)\s+/i,'').replace(/under\s*\$\d+/i,'').replace(/\$\d+/g,'').trim()||text;
+    state.hunts.unshift({id:rid(),item,maxBuy,estSell:Math.round(maxBuy*1.8),purpose:'Resell / Deal Target'});
+    state.tasks.push({id:rid(),agent:'scout',title:'Hunt '+clip(item,40)+' (max $'+maxBuy+')',done:false,ts});
+    actionSummary=`Added "${item}" (max $${maxBuy}) to your Deal Watchlist with marketplace launchers.`;
+    reply=`Scout updated! ${actionSummary}`;
+  } else if(topicId==='diy'){
+    const pTitle=text.replace(/^(add|new|diy|fix|repair|project)\s+/i,'').trim()||text;
+    if(low.includes('step')&&state.projects.length){
+      state.projects[0].steps.push({t:pTitle.replace(/^step[:\s]+/i,''),done:false});
+      actionSummary=`Added a new step to "${state.projects[0].title}".`;
+    } else {
+      state.projects.unshift({
+        id:'diy_'+rid(),title:pTitle,cat:'Home / Auto DIY',
+        ytQuery:pTitle+' DIY step by step',estSave:180,
+        parts:'Verify tools & replacement parts',
+        steps:[
+          {t:'Gather tools & inspect '+clip(pTitle,30),done:false},
+          {t:'Complete repair & test safely',done:false}
+        ]
+      });
+      state.tasks.push({id:rid(),agent:'wrench',title:'DIY: '+clip(pTitle,45),done:false,ts});
+      actionSummary=`Created DIY Guide "${pTitle}" with checklist & YouTube walkthrough link.`;
+    }
+    reply=`Wrench updated! ${actionSummary}`;
+  } else if(topicId==='launch'){
+    const clean=text.replace(/^(add|idea|venture|task|next)\s+/i,'').trim()||text;
+    if(low.includes('outreach')||low.includes('convo')||low.includes('called')||low.includes('emailed')){
+      const wk=wkey(),w=state.week[wk]=state.week[wk]||{convos:0,shipped:0,flipsListed:0};
+      w.convos=(w.convos||0)+1;
+      state.wins.push({id:rid(),t:'Partner outreach: '+clip(text,55),d:k});
+      actionSummary=`Logged +1 outreach conversation (${w.convos}/${state.targets.convos||10} this week) & added to Win Log.`;
+    } else if(low.includes('idea')||low.includes('venture')){
+      state.ventures.push({id:rid(),name:clean,stage:0,next:'Define first validation conversation',active:!state.ventures.length});
+      actionSummary=`Added "${clean}" to your Ventures pipeline.`;
+    } else {
+      const actV=state.ventures.find(v=>v.active)||state.ventures[0];
+      if(actV)actV.next=clean;
+      state.tasks.push({id:rid(),agent:'launch',title:clip(clean,60),done:false,ts});
+      actionSummary=`Set active next move & task: "${clean}".`;
+    }
+    reply=`Launch updated! ${actionSummary}`;
+  } else if(topicId==='family'){
+    const clean=text.replace(/^(add|plan|family|play|schedule)\s+/i,'').trim()||text;
+    const sportMatch=ALL_SPORTS.find(sp=>low.includes(sp.toLowerCase()))||'Family Time';
+    if(sportMatch!=='Family Time'){
+      prof.favoriteSports=prof.favoriteSports||[];
+      if(prof.favoriteSports.indexOf(sportMatch)<0)prof.favoriteSports.push(sportMatch);
+    }
+    state.customFamilyIdeas=state.customFamilyIdeas||[];
+    state.customFamilyIdeas.unshift({
+      id:'cf_'+rid(),title:clean,who:'Whole Family',
+      sport:sportMatch,time:'60 min',note:'Added via Aura — tap + to put on Today or an upcoming day.'
+    });
+    state.tasks.push({id:rid(),agent:'circle',title:'Family: '+clip(clean,45),done:false,ts});
+    actionSummary=`Saved "${clean}" to Family & Sports options (with profile sports synced).`;
+    reply=`Circle updated! ${actionSummary}`;
+  } else {
+    // schedule
+    const timeM=low.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/);
+    let hhmm='';
+    if(timeM && (timeM[2]||timeM[3])){
+      let h=+timeM[1],m=+(timeM[2]||0),ap=(timeM[3]||'').toLowerCase();
+      if(ap==='pm'&&h<12)h+=12;
+      if(ap==='am'&&h===12)h=0;
+      if(h>=5&&h<=23)hhmm=pad(h)+':'+pad(m);
+    }
+    const clean=text.replace(/^(add|schedule|plan)\s+/i,'').trim()||text;
+    if(hhmm){
+      state.customSlots.push({
+        id:'plan_'+rid(),t:hhmm,dur:45,days:[parseYmd(selectedDateStr).getDay()],
+        specificDate:selectedDateStr,isOneOff:true,
+        title:clean,detail:'Added via Aura conversational scheduler.',agent:'anchor'
+      });
+      state.customSlots.sort((a,b)=>mins(a.t)-mins(b.t));
+      actionSummary=`Added "${clean}" on ${selectedDateStr} at ${fmtMin(mins(hhmm))}.`;
+    } else {
+      state.tasks.push({id:rid(),agent:'anchor',title:clip(clean,60),done:false,ts});
+      actionSummary=`Added task "${clean}" to your Schedule task list.`;
+    }
+    reply=`Schedule updated! ${actionSummary}`;
+  }
+
+  state.messages.push({id:rid(),from:'you',t:`[${topicId.toUpperCase()}] ${text}`,ts});
+  state.messages.push({id:rid(),from:'aura',t:reply,ts:ts+10,tasks:[{agent:taskAgent,title:actionSummary}]});
+  auraState.topicReadouts=auraState.topicReadouts||{};
+  auraState.topicReadouts[topicId]={mood:'green',headline:reply,body:actionSummary};
+  auraState.lastReadout={mood:'green',headline:reply,body:actionSummary};
+  save();
+  if(state.profile&&state.profile.auraAudio)speakAura(reply);
+  render();
+  spawnWaterRipples();
+  toast(actionSummary);
+}
+
 /* ---------- Toast & Notifications ---------- */
 let toastT=null;
 function toast(m){
@@ -1376,7 +1944,7 @@ function executeAgentAction(svcId,agentId,op,actionKey){
       break;
     }
     case 'whatsapp_family':{
-      const phone=(c.account||'').replace(/[^\d+]/g,'');
+      const phone=(c.account||'').replace(/[^\d]/g,'');
       const txt=`Family update${prof.city?' from '+prof.city:''}! Cooking a high-protein dinner together tonight and getting outdoors at 4pm!`;
       logSync('circle','whatsapp','WRITE',`Circle launched WhatsApp message for family thread.`);
       window.open(`https://wa.me/${phone}?text=${encodeURIComponent(txt)}`,'_blank','noopener');
@@ -1384,7 +1952,7 @@ function executeAgentAction(svcId,agentId,op,actionKey){
       break;
     }
     case 'whatsapp_bd':{
-      const phone=(c.account||'').replace(/[^\d+]/g,'');
+      const phone=(c.account||'').replace(/[^\d]/g,'');
       const txt=`Hey! Following up on our partnership chat — moving ${actV?actV.name:'our project'} forward today. Free for a quick 10-min call?`;
       logSync('launch','whatsapp','WRITE',`Launch opened WhatsApp partner follow-up thread.`);
       window.open(`https://wa.me/${phone}?text=${encodeURIComponent(txt)}`,'_blank','noopener');
@@ -1670,6 +2238,7 @@ function openOnboardingModal(startAt){
     avatarData:p.avatarData||'',
     avatarPreviewSrc:getAvatarSrc(p),
     auraAudio:!!p.auraAudio,
+    auraGeminiVoice:p.auraGeminiVoice||'Aoede',
     weightLbs:p.weightLbs||'',
     goalWeightLbs:p.goalWeightLbs||'',
     proteinTarget:p.proteinTarget||160,
@@ -1741,10 +2310,21 @@ function paintOnboardingModal(){
             </button>`;
           }).join('')}
         </div>
-        <label class="row" style="cursor:pointer;margin-top:4px">
+        <label class="row" style="cursor:pointer;margin-top:6px">
           <input type="checkbox" data-wiz="auraAudio" ${d.auraAudio?'checked':''} style="width:18px;height:18px;accent-color:var(--indigo-bright)">
-          <span><b>Enable Aura Speaker Voice</b> — read check-ins &amp; periodic focus reminders aloud</span>
+          <span><b>Enable Aura Speaker Voice</b> — read check-ins &amp; periodic reminders aloud</span>
         </label>
+        <div style="margin-top:8px">
+          <span class="lab">Choose Aura’s Natural Voice</span>
+          <div class="voice-grid">
+            ${GEMINI_VOICES.slice(0,4).map(gv=>`
+              <button type="button" class="voice-card ${d.auraGeminiVoice===gv.id?'sel':''}" data-wiz-voice="${gv.id}">
+                <b>${esc(gv.name)} · ${esc(gv.gender)}</b>
+                <small>${esc(gv.style)}</small>
+              </button>
+            `).join('')}
+          </div>
+        </div>
       </div>
 
       <div class="grid-2 equal" style="gap:10px">
@@ -1935,6 +2515,15 @@ function paintOnboardingModal(){
       paintOnboardingModal();
     };
   });
+  root.querySelectorAll('[data-wiz-voice]').forEach(btn=>{
+    btn.onclick=()=>{
+      captureWizInputs();
+      wizDraft.auraGeminiVoice=btn.dataset.wizVoice;
+      paintOnboardingModal();
+      const gv=GEMINI_VOICES.find(g=>g.id===wizDraft.auraGeminiVoice);
+      if(gv)speakBrowserNatural(`Hi, I'm Aura using the ${gv.name} style.`,gv.id,1.0);
+    };
+  });
 
   const prev=$('#wizPrevBtn');
   if(prev)prev.onclick=()=>{captureWizInputs();wizStep--;paintOnboardingModal();};
@@ -2007,6 +2596,8 @@ function applyOnboardingWizard(){
     if(currentUser&&d.avatarPreviewSrc)avatarCache[currentUser.email]=d.avatarPreviewSrc;
   }
   p.auraAudio=!!d.auraAudio;
+  p.auraGeminiVoice=d.auraGeminiVoice||'Aoede';
+  p.auraReminderMins=Math.min(10,Math.max(1,+p.auraReminderMins||10));
   p.weightLbs=d.weightLbs;
   p.goalWeightLbs=d.goalWeightLbs;
   p.proteinTarget=+d.proteinTarget||160;
