@@ -1,6 +1,8 @@
-/* ---------- Multi-User Auth Gate & Session Controller ---------- */
-let authMode='login';
-let resetState={email:'',code:'',sent:false};
+/* ---------- Multi-User Auth Gate & Session Controller (Firebase Google Sign-In + Approval) ---------- */
+const ADMIN_EMAIL = 'mrmattbennett@gmail.com';
+let authMode = 'login';
+let authStatusMsg = '';
+let pendingRequestsCache = [];
 
 function updateUserChip(){
   const nm=$('#userNameDisp'),em=$('#userEmailDisp');
@@ -20,269 +22,193 @@ function loginUser(user,isNewAccount){
   if(isNewAccount||!state.profile.onboarded){
     openOnboardingModal(1);
   }
+  if(user.email&&user.email.toLowerCase()===ADMIN_EMAIL){
+    loadPendingRequests();
+  }
 }
 
 function logoutUser(){
   if(focus)finishFocus(false);
   currentUser=null;
   try{localStorage.removeItem(SESS_KEY);}catch(e){}
+  if(window.firebase&&firebase.auth){
+    firebase.auth().signOut().catch(()=>{});
+  }
   $('#modalRoot').innerHTML='';
   $('#appShell').hidden=true;
   $('#authRoot').hidden=false;
   authMode='login';
+  authStatusMsg='';
   renderAuthScreen();
   toast('Logged out. Your data is safely stored in your private account.');
 }
 
+async function loadPendingRequests(){
+  if(!window.firebase||!firebase.firestore)return;
+  try{
+    const snap=await firebase.firestore().collection('access_requests').where('status','==','pending').get();
+    pendingRequestsCache=snap.docs.map(d=>({id:d.id,...d.data()}));
+    const badge=document.getElementById('adminReqBadge');
+    if(badge){
+      badge.textContent=pendingRequestsCache.length?`${pendingRequestsCache.length} pending`:'';
+      badge.style.display=pendingRequestsCache.length?'inline-block':'none';
+    }
+    const listEl=document.getElementById('adminApprovalList');
+    if(listEl)renderAdminApprovalList(listEl);
+  }catch(e){
+    console.warn('Could not load pending requests:',e);
+  }
+}
+
+function renderAdminApprovalList(container){
+  if(!container)return;
+  if(!pendingRequestsCache.length){
+    container.innerHTML='<p class="hint small">No pending access requests.</p>';
+    return;
+  }
+  container.innerHTML=pendingRequestsCache.map(r=>`
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:rgba(255,255,255,0.02)">
+      <div>
+        <div style="font-weight:600;font-size:13px">${esc(r.name||r.email)}</div>
+        <div class="mono small hint">${esc(r.email)}</div>
+        ${r.note?`<div class="small hint" style="margin-top:4px">"${esc(r.note)}"</div>`:''}
+      </div>
+      <div style="display:flex;gap:6px;flex-shrink:0">
+        <button class="btn sm" type="button" onclick="handleApproval('${esc(r.email)}','${esc(r.name||'')}',true)" style="background:rgba(34,197,94,0.15);border-color:rgba(34,197,94,0.4);color:#4ade80">✓ Approve</button>
+        <button class="btn sm" type="button" onclick="handleApproval('${esc(r.email)}','${esc(r.name||'')}',false)" style="background:rgba(239,68,68,0.12);border-color:rgba(239,68,68,0.35);color:#f87171">✕ Deny</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+window.handleApproval=async function(email,name,approve){
+  if(!window.firebase||!firebase.firestore)return;
+  const db=firebase.firestore();
+  const cleanEmail=email.toLowerCase();
+  try{
+    if(approve){
+      await db.collection('approved_users').doc(cleanEmail).set({
+        email:cleanEmail,
+        name:name||cleanEmail.split('@')[0],
+        approvedAt:new Date().toISOString(),
+        approvedBy:ADMIN_EMAIL
+      });
+      await db.collection('access_requests').doc(cleanEmail).update({
+        status:'approved',
+        reviewedAt:new Date().toISOString()
+      });
+      toast(`Approved ${cleanEmail}`);
+    }else{
+      await db.collection('access_requests').doc(cleanEmail).update({
+        status:'denied',
+        reviewedAt:new Date().toISOString()
+      });
+      toast(`Denied ${cleanEmail}`);
+    }
+    await loadPendingRequests();
+  }catch(e){
+    toast('Error updating approval: '+e.message);
+  }
+};
+
 function renderAuthScreen(){
   const root=$('#authRoot');if(!root)return;
-  const accs=Object.values(loadAccounts());
   let formHtml='';
 
   if(authMode==='login'){
     formHtml=`
       <div>
         <p class="eyebrow">Private Multi-User Life OS</p>
-        <h1 style="margin-top:4px">Sign in to Life Lock In</h1>
-        <p class="hint">Each account keeps its own private data, app integrations, meal plan, ventures, and preferences.</p>
-      </div>
-      <form class="stack" id="loginForm" style="gap:12px">
-        <div>
-          <label class="lab" for="authEmail">Username (Email Address)</label>
-          <input type="email" id="authEmail" placeholder="you@example.com" required autocomplete="username">
+        <h2 style="margin:6px 0 10px;font-size:24px">Sign in to Life Lock In</h2>
+        <p class="hint small" style="margin-bottom:18px;line-height:1.5">
+          Access is invite-only. Sign in with your approved Google account, or request access below.
+        </p>
+        ${authStatusMsg?`<div class="auth-err" style="margin-bottom:14px;padding:10px 12px;border-radius:8px;background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.3);color:#bae6fd">${esc(authStatusMsg)}</div>`:''}
+        <button class="btn primary" id="googleSignInBtn" type="button" style="width:100%;display:flex;align-items:center;justify-content:center;gap:10px;padding:11px 16px;font-weight:600">
+          <svg viewBox="0 0 24 24" style="width:18px;height:18px" aria-hidden="true">
+            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
+            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+          </svg>
+          <span>Sign in with Google</span>
+        </button>
+        <div class="auth-err" id="authErr"></div>
+        <div class="auth-links" style="margin-top:16px">
+          <button class="btn link sm" type="button" id="toRequestBtn">New here? Request access</button>
         </div>
-        <div>
-          <div class="hd">
-            <label class="lab" for="authPass">Password</label>
-            <button class="btn sm link" type="button" id="goResetBtn">Forgot password?</button>
-          </div>
-          <input type="password" id="authPass" placeholder="Enter your password" required autocomplete="current-password">
-        </div>
-        <button class="btn solid" type="submit">Sign In to My Experience</button>
-      </form>
-      <div class="sec">
-        <div class="hd">
-          <span class="hint small">New to Life Lock In? Start fresh with guided setup:</span>
-          <button class="btn sm sun" type="button" id="goSignupBtn">Create New Account</button>
-        </div>
-      </div>
-      ${accs.length?`
-        <div class="sec">
-          <span class="lab">Saved Profiles on This Device (Isolated Data)</span>
-          <div class="stack" style="gap:6px">
-            ${accs.map(a=>`
-              <div class="card soft" style="padding:10px 12px">
-                <div class="hd">
-                  <div>
-                    <b>${esc(a.name)}</b> ${a.isFounder?'<span class="tag sun">Founder Preset</span>':'<span class="tag">Personal</span>'}
-                    <p class="hint small mono">${esc(a.email)}</p>
-                  </div>
-                  <button class="btn sm" type="button" data-quick-email="${esc(a.email)}">${a.isFounder?'1-Click Founder Login':'Select'}</button>
-                </div>
-              </div>
-            `).join('')}
-          </div>
-        </div>
-      `:''}`;
-  } else if(authMode==='signup'){
-    formHtml=`
-      <div>
-        <p class="eyebrow">Start From Scratch · Guided Personalization</p>
-        <h1 style="margin-top:4px">Create Your Account</h1>
-        <p class="hint">Your new account starts completely fresh with unlinked app connectors and launches a 6-module wizard to customize your dishes, workouts, business ideas, and activities.</p>
-      </div>
-      <form class="stack" id="signupForm" style="gap:12px">
-        <div>
-          <label class="lab" for="regName">Your First Name</label>
-          <input type="text" id="regName" placeholder="e.g., Alex" required>
-        </div>
-        <div>
-          <label class="lab" for="regEmail">Username (Email Address)</label>
-          <input type="email" id="regEmail" placeholder="alex@example.com" required autocomplete="username">
-        </div>
-        <div>
-          <label class="lab" for="regPass">Create Password (min 4 chars)</label>
-          <input type="password" id="regPass" placeholder="Create a password" required autocomplete="new-password">
-        </div>
-        <button class="btn solid" type="submit">Create Account &amp; Start Personalization →</button>
-      </form>
-      <div class="sec">
-        <button class="btn sm link" type="button" id="backLoginBtn">← Already have an account? Sign In</button>
       </div>`;
   } else {
     formHtml=`
-      <div>
-        <p class="eyebrow">Account Recovery</p>
-        <h1 style="margin-top:4px">Reset Password via Email</h1>
-        <p class="hint">Enter your account email address to send a 6-digit recovery code to your email and set a new password.</p>
-      </div>
-      <form class="stack" id="resetReqForm" style="gap:10px">
-        <div>
-          <label class="lab" for="rstEmail">Account Email Address</label>
-          <div class="inline">
-            <input type="email" id="rstEmail" value="${esc(resetState.email)}" placeholder="you@example.com" required>
-            <button class="btn sm solid" type="submit">Send Reset Code</button>
-          </div>
-        </div>
-      </form>
-      ${resetState.sent?`
-        <div class="card sun">
-          <p class="small"><b>Recovery Email Prepared for ${esc(resetState.email)}</b></p>
-          <p class="hint small">In this browser-hosted app, your 6-digit recovery token is <b class="mono">${esc(resetState.code)}</b>. You can also dispatch it to your inbox below:</p>
-          <div class="row">
-            <a class="btn sm" href="mailto:${encodeURIComponent(resetState.email)}?subject=${encodeURIComponent('Life Lock In Password Reset Code: '+resetState.code)}&body=${encodeURIComponent('Your Life Lock In OS 6-digit password reset code is: '+resetState.code)}">Open in Apple Mail ↗</a>
-            <a class="btn sm" href="https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(resetState.email)}&su=${encodeURIComponent('Life Lock In Password Reset Code: '+resetState.code)}&body=${encodeURIComponent('Your Life Lock In OS 6-digit password reset code is: '+resetState.code)}" target="_blank" rel="noopener">Send via Gmail ↗</a>
-          </div>
-        </div>
-        <form class="stack" id="resetConfirmForm" style="gap:10px">
-          <div>
-            <label class="lab" for="rstCodeIn">Enter 6-Digit Recovery Code</label>
-            <input type="text" id="rstCodeIn" value="${esc(resetState.code)}" placeholder="6-digit code" required>
-          </div>
-          <div>
-            <label class="lab" for="rstNewPass">New Password</label>
-            <input type="password" id="rstNewPass" placeholder="Enter new password" required>
-          </div>
-          <button class="btn solid" type="submit">Verify Code &amp; Update Password</button>
-        </form>
-      `:''}
-      <div class="sec">
-        <button class="btn sm link" type="button" id="backLoginBtn">← Back to Sign In</button>
-      </div>`;
+      <form id="reqForm">
+        <p class="eyebrow">Request Access</p>
+        <h2 style="margin:6px 0 10px;font-size:24px">Request an invite</h2>
+        <p class="hint small" style="margin-bottom:14px">
+          New accounts require approval before accessing the app. Once approved, you can sign in with Google.
+        </p>
+        <div class="field"><label>Your Name</label><input class="input" id="rName" required placeholder="e.g. Alex Rivera"></div>
+        <div class="field"><label>Google Email</label><input class="input" id="rEmail" type="email" required placeholder="you@gmail.com"></div>
+        <div class="field"><label>Note (optional)</label><input class="input" id="rNote" placeholder="How do you know Matt?"></div>
+        <div class="auth-err" id="authErr"></div>
+        <button class="btn primary" type="submit" style="width:100%;margin-top:6px">Submit Access Request</button>
+        <div class="auth-links"><button class="btn link sm" type="button" id="toLoginBtn">← Back to Sign In</button></div>
+      </form>`;
   }
 
   root.innerHTML=`
     <div class="auth-wrap">
       <div class="auth-card">
-        <div class="auth-lockup">
-          <svg viewBox="0 0 200 200" aria-hidden="true">
-            <defs>
-              <linearGradient id="authCoralSlate" x1="20%" y1="10%" x2="85%" y2="85%">
-                <stop offset="0%" stop-color="#F08B6D"/>
-                <stop offset="55%" stop-color="#E87A5D"/>
-                <stop offset="100%" stop-color="#5B677A"/>
-              </linearGradient>
-              <linearGradient id="authWarmCoral" x1="15%" y1="0%" x2="80%" y2="95%">
-                <stop offset="0%" stop-color="#F28E71"/>
-                <stop offset="65%" stop-color="#E87A5D"/>
-                <stop offset="100%" stop-color="#B56A63"/>
-              </linearGradient>
-              <linearGradient id="authSlateBlue" x1="25%" y1="15%" x2="85%" y2="95%">
-                <stop offset="0%" stop-color="#8C6D68"/>
-                <stop offset="45%" stop-color="#58677B"/>
-                <stop offset="100%" stop-color="#4A607A"/>
-              </linearGradient>
-            </defs>
-            <path d="M126 39 C139 43 151 48 161 53 C162 72 160 91 154 108" fill="none" stroke="url(#authSlateBlue)" stroke-width="11.5" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M62 46 C53 49 45 51 39 54 C38 86 45 117 65 137 C83 153 113 149 126 128 C135 114 132 94 118 83" fill="none" stroke="url(#authCoralSlate)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M124 72 C124 47 121 25 100 25 C79 25 75 48 75 72 C75 96 61 112 76 129" fill="none" stroke="url(#authWarmCoral)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M68 96 C73 74 97 64 119 72 C141 80 151 106 141 131 C134 147 121 159 106 167" fill="none" stroke="url(#authSlateBlue)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M63 151 C72 162 82 171 93 178" fill="none" stroke="#4A607A" stroke-width="11" stroke-linecap="round"/>
-            <path d="M104 159 L104 185 M104 175 L116 175 M118 175 C127 169 136 160 143 150" fill="none" stroke="#4A607A" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="100" cy="98" r="8.5" fill="#E87A5D"/>
-            <path d="M95.5 103 L92.5 121 C92.2 122.8 93.6 124.5 95.5 124.5 L104.5 124.5 C106.4 124.5 107.8 122.8 107.5 121 L104.5 103 Z" fill="#E87A5D"/>
+        <div class="auth-brand">
+          <svg class="brand-mark" viewBox="0 0 200 200" style="width:42px;height:42px" aria-hidden="true">
+            <circle cx="100" cy="98" r="78" fill="none" stroke="#E87A5D" stroke-width="12"/>
+            <circle cx="100" cy="98" r="14" fill="#E87A5D"/>
           </svg>
-          <div>
-            <b class="wordmark">LIFE LOCK IN</b>
-            <small>The Adaptive Path · Chief of Staff &amp; Life OS</small>
-          </div>
+          <div><b class="wordmark" style="font-size:18px">LIFE LOCK IN</b><small style="display:block;color:var(--muted);font-size:11px">The Adaptive Path · Chief of Staff OS</small></div>
         </div>
         ${formHtml}
       </div>
     </div>`;
 
-  const goSignup=$('#goSignupBtn');
-  if(goSignup)goSignup.onclick=()=>{authMode='signup';renderAuthScreen();};
-  const goReset=$('#goResetBtn');
-  if(goReset)goReset.onclick=()=>{
-    const emEl=$('#authEmail');
-    if(emEl&&emEl.value)resetState.email=emEl.value.trim().toLowerCase();
-    authMode='reset';renderAuthScreen();
-  };
-  const backLogin=$('#backLoginBtn');
-  if(backLogin)backLogin.onclick=()=>{authMode='login';resetState.sent=false;renderAuthScreen();};
-
-  root.querySelectorAll('[data-quick-email]').forEach(btn=>{
-    btn.onclick=()=>{
-      const em=btn.dataset.quickEmail;
-      const acc=loadAccounts()[em];
-      if(!acc)return;
-      if(acc.isFounder){
-        loginUser(acc,false);
-        toast('Signed in to Matt’s Palm Springs Founder Account.');
-      } else {
-        const emIn=$('#authEmail'),pIn=$('#authPass');
-        if(emIn)emIn.value=em;
-        if(pIn)pIn.focus();
-        toast('Enter password for '+em+' (or click Forgot password).');
+  const errEl=$('#authErr',root);
+  const gBtn=$('#googleSignInBtn',root);
+  if(gBtn){
+    gBtn.onclick=async()=>{
+      errEl.textContent='';
+      try{
+        const provider=new firebase.auth.GoogleAuthProvider();
+        await firebase.auth().signInWithPopup(provider);
+      }catch(e){
+        errEl.textContent=e.message||'Google sign-in failed.';
       }
     };
-  });
+  }
+  const toReq=$('#toRequestBtn',root);
+  if(toReq)toReq.onclick=()=>{authMode='request';authStatusMsg='';renderAuthScreen();};
+  const toLogin=$('#toLoginBtn',root);
+  if(toLogin)toLogin.onclick=()=>{authMode='login';renderAuthScreen();};
 
-  const loginForm=$('#loginForm');
-  if(loginForm)loginForm.onsubmit=e=>{
-    e.preventDefault();
-    const em=$('#authEmail').value.trim().toLowerCase();
-    const pw=$('#authPass').value;
-    const accs=loadAccounts();
-    const acc=accs[em];
-    if(!acc){toast('No account found for '+em+'. Click "Create New Account" below.');return;}
-    if(acc.passHash!==simpleHash(pw)&&!(acc.isFounder&&pw==='steady')){
-      toast('Incorrect password. Try again or click "Forgot password?".');
-      return;
-    }
-    loginUser(acc,false);
-    toast('Welcome back, '+acc.name+'!');
-  };
-
-  const signupForm=$('#signupForm');
-  if(signupForm)signupForm.onsubmit=e=>{
-    e.preventDefault();
-    const nm=$('#regName').value.trim();
-    const em=$('#regEmail').value.trim().toLowerCase();
-    const pw=$('#regPass').value;
-    if(pw.length<4){toast('Please choose a password with at least 4 characters.');return;}
-    const accs=loadAccounts();
-    if(accs[em]){toast('An account with '+em+' already exists. Please sign in.');authMode='login';renderAuthScreen();return;}
-    const newUser={email:em,name:nm||em.split('@')[0],passHash:simpleHash(pw),isFounder:false,createdAt:Date.now()};
-    accs[em]=newUser;
-    saveAccounts(accs);
-    // Initialize fresh state for this user
-    const fresh=freshUserDefaults(em,newUser.name);
-    localStorage.setItem('steady.user.'+em,JSON.stringify(fresh));
-    loginUser(newUser,true);
-    toast('Account created! Complete the 6 modules to personalize your Life Lock In OS.');
-  };
-
-  const resetReqForm=$('#resetReqForm');
-  if(resetReqForm)resetReqForm.onsubmit=e=>{
-    e.preventDefault();
-    const em=$('#rstEmail').value.trim().toLowerCase();
-    const accs=loadAccounts();
-    if(!accs[em]){toast('No account registered under '+em+'.');return;}
-    resetState.email=em;
-    resetState.code=String(Math.floor(100000+Math.random()*900000));
-    resetState.sent=true;
-    renderAuthScreen();
-    toast('Recovery code generated for '+em+'.');
-  };
-
-  const resetConfirmForm=$('#resetConfirmForm');
-  if(resetConfirmForm)resetConfirmForm.onsubmit=e=>{
-    e.preventDefault();
-    const code=$('#rstCodeIn').value.trim();
-    const newPw=$('#rstNewPass').value;
-    if(code!==resetState.code){toast('Invalid 6-digit recovery code.');return;}
-    if(newPw.length<4){toast('New password must be at least 4 characters.');return;}
-    const accs=loadAccounts();
-    const acc=accs[resetState.email];
-    if(!acc)return;
-    acc.passHash=simpleHash(newPw);
-    saveAccounts(accs);
-    resetState={email:'',code:'',sent:false};
-    loginUser(acc,false);
-    toast('Password updated! You are now signed in.');
-  };
+  const rf=$('#reqForm',root);
+  if(rf){
+    rf.onsubmit=async(e)=>{
+      e.preventDefault();
+      errEl.textContent='';
+      const name=$('#rName',root).value.trim();
+      const email=$('#rEmail',root).value.trim().toLowerCase();
+      const note=$('#rNote',root).value.trim();
+      if(!name||!email){errEl.textContent='Please enter your name and Google email.';return;}
+      try{
+        await firebase.firestore().collection('access_requests').doc(email).set({
+          name,email,note,status:'pending',requestedAt:new Date().toISOString()
+        });
+        authMode='login';
+        authStatusMsg=`Request sent for approval (${email}). Once approved by Matt, click "Sign in with Google".`;
+        renderAuthScreen();
+        toast('Access request sent for approval!');
+      }catch(err){
+        errEl.textContent='Could not submit request: '+(err.message||err);
+      }
+    };
+  }
 }
 
 /* ---------- Views ---------- */
@@ -1092,6 +1018,17 @@ function viewPrefs(){
         <button class="btn" data-act="export-json">Export My Private Data</button>
       </div>
     </header>
+    ${(currentUser&&currentUser.email.toLowerCase()===ADMIN_EMAIL)?(()=>{setTimeout(loadPendingRequests,50);return `
+    <section class="panel" style="margin-bottom:18px;border:1px solid rgba(56,189,248,0.3)">
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px">
+        <div>
+          <p class="eyebrow" style="color:#38bdf8">Admin · Access Control</p>
+          <h2 style="margin:2px 0 0;font-size:18px">Pending Access Requests</h2>
+        </div>
+        <button class="btn sm" type="button" onclick="loadPendingRequests()">↻ Refresh</button>
+      </div>
+      <div id="adminApprovalList"><p class="hint small">Loading requests...</p></div>
+    </section>`;})():''}
     <div class="grid-2">
       <div class="stack">
         <section class="card">
@@ -1536,10 +1473,40 @@ document.addEventListener('submit',e=>{const f=e.target.closest('form[data-form]
 
 /* ---------- Boot Session or Prompt Login ---------- */
 (function initApp(){
-  const sessUser=loadSessionUser();
-  if(sessUser){
-    loginUser(sessUser,false);
-  } else {
+  if(window.firebase&&firebase.auth){
+    firebase.auth().onAuthStateChanged(async(fbUser)=>{
+      if(!fbUser){
+        if(currentUser)currentUser=null;
+        $('#appShell').hidden=true;
+        $('#authRoot').hidden=false;
+        renderAuthScreen();
+        return;
+      }
+      const email=(fbUser.email||'').toLowerCase();
+      if(email===ADMIN_EMAIL){
+        loginUser({email,name:fbUser.displayName||'Matt Bennett',isFounder:true},false);
+        return;
+      }
+      try{
+        const doc=await firebase.firestore().collection('approved_users').doc(email).get();
+        if(doc.exists){
+          loginUser({email,name:fbUser.displayName||doc.data().name||email.split('@')[0],isFounder:false},false);
+        }else{
+          await firebase.auth().signOut();
+          authMode='login';
+          authStatusMsg=`${email} is not approved yet. Submit an access request below and wait for approval.`;
+          $('#appShell').hidden=true;
+          $('#authRoot').hidden=false;
+          renderAuthScreen();
+        }
+      }catch(e){
+        authStatusMsg='Error verifying approval status: '+e.message;
+        $('#appShell').hidden=true;
+        $('#authRoot').hidden=false;
+        renderAuthScreen();
+      }
+    });
+  }else{
     render();
   }
 })();
