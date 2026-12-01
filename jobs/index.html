@@ -392,36 +392,39 @@ Marketplace Business Development and Enterprise Sales Leader with over a decade 
       const job = allJobs.find(j => j.id === jobId);
       if (!job) return;
 
-      // Attempt local backend API to generate/sync live Google Doc with Tracked Changes
-      try {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 2500);
-        const res = await fetch('http://localhost:8501/api/gdoc', {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({id: jobId}),
-          signal: controller.signal
-        });
-        clearTimeout(timer);
-        if (res.ok) {
-          const data = await res.json();
-          if (data && data.ok) {
-            if (data.gdoc_url && data.gdoc_url.includes('docs.google.com')) {
-              job.gdoc_url = data.gdoc_url;
-              job.pdf_export_url = data.pdf_export_url || getPdfExportUrl(data.gdoc_url);
-            }
-            if (data.tailored_resume_md) job.tailored_resume_md = data.tailored_resume_md;
-            if (data.tracked_blocks && data.tracked_blocks.length > 0) {
-              trackedBlocksByJob[jobId] = data.tracked_blocks;
-            }
-          }
-        }
-      } catch (e) {
-        // Static GitHub Pages fallback when local backend server is not running
-      }
-
       if (!trackedBlocksByJob[jobId] || trackedBlocksByJob[jobId].length === 0) {
         trackedBlocksByJob[jobId] = computeTrackedBlocks(FALLBACK_BASE_RESUME, job.tailored_resume_md || '');
+      }
+
+      const isLocalHost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+      if (!job.gdoc_url || isLocalHost) {
+        // Attempt local backend API if running locally or when a role lacks a live Google Doc URL
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 600);
+          const res = await fetch('http://localhost:8501/api/gdoc', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({id: jobId}),
+            signal: controller.signal
+          });
+          clearTimeout(timer);
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.ok) {
+              if (data.gdoc_url && data.gdoc_url.includes('docs.google.com')) {
+                job.gdoc_url = data.gdoc_url;
+                job.pdf_export_url = data.pdf_export_url || getPdfExportUrl(data.gdoc_url);
+              }
+              if (data.tailored_resume_md) job.tailored_resume_md = data.tailored_resume_md;
+              if (data.tracked_blocks && data.tracked_blocks.length > 0) {
+                trackedBlocksByJob[jobId] = data.tracked_blocks;
+              }
+            }
+          }
+        } catch (e) {
+          // Static GitHub Pages mode when local backend server is not running
+        }
       }
 
       gdocGeneratedByJob[jobId] = true;
@@ -542,6 +545,11 @@ Marketplace Business Development and Enterprise Sales Leader with over a decade 
       return parts.join('\n\n');
     }
 
+    function hasCustomEditsOrRejections(jobId) {
+      const blocks = trackedBlocksByJob[jobId] || [];
+      return blocks.some(blk => blk.status === 'rejected' || blk.edited_text !== undefined);
+    }
+
     async function approveAndDownloadAtsPdf(jobId) {
       const blocks = trackedBlocksByJob[jobId] || [];
       for (const blk of blocks) {
@@ -559,34 +567,44 @@ Marketplace Business Development and Enterprise Sales Leader with over a decade 
       const job = allJobs.find(j => j.id === jobId) || {};
       const compiledMd = buildCompiledFinalMarkdown(jobId);
 
-      // Sync to local server & live Google Doc if running
-      try {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 3500);
-        const res = await fetch('http://localhost:8501/api/approve_pdf', {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({id: jobId, final_resume_md: compiledMd}),
-          signal: controller.signal
-        });
-        clearTimeout(timer);
-        if (res.ok) {
-          const data = await res.json();
-          if (data && data.ok) {
-            if (data.gdoc_url && data.gdoc_url.includes('docs.google.com')) {
-              job.gdoc_url = data.gdoc_url;
-              job.pdf_export_url = data.pdf_url || getPdfExportUrl(data.gdoc_url);
-              selectJob(jobId);
-            }
-            if (data.pdf_url && data.pdf_url.includes('docs.google.com')) {
-              showToast('Final ATS resume synced to Google Docs — downloading PDF...');
-              window.open(data.pdf_url, '_blank');
-              return;
+      // Sync to local server & live Google Doc if running locally on port 8501
+      const isLocalHost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+      if (isLocalHost) {
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 1200);
+          const res = await fetch('http://localhost:8501/api/approve_pdf', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({id: jobId, final_resume_md: compiledMd}),
+            signal: controller.signal
+          });
+          clearTimeout(timer);
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.ok) {
+              if (data.gdoc_url && data.gdoc_url.includes('docs.google.com')) {
+                job.gdoc_url = data.gdoc_url;
+                job.pdf_export_url = data.pdf_url || getPdfExportUrl(data.gdoc_url);
+                selectJob(jobId);
+              }
+              if (data.pdf_url && data.pdf_url.includes('docs.google.com')) {
+                showToast('Final ATS resume synced to Google Docs — downloading PDF...');
+                window.open(data.pdf_url, '_blank');
+                return;
+              }
             }
           }
+        } catch (e) {
+          // Fallback to static Google Docs PDF or clean print view
         }
-      } catch (e) {
-        // Static fallback: render single-column ATS print/PDF sheet
+      }
+
+      const directPdfUrl = job.pdf_export_url || getPdfExportUrl(job.gdoc_url);
+      if (!hasCustomEditsOrRejections(jobId) && directPdfUrl && directPdfUrl.includes('docs.google.com')) {
+        showToast('Downloading clean ATS PDF from Google Docs...');
+        window.open(directPdfUrl, '_blank');
+        return;
       }
 
       const bodyHtml = renderAtsBlockHtml(compiledMd);
@@ -631,14 +649,30 @@ Marketplace Business Development and Enterprise Sales Leader with over a decade 
     }
 
     async function openOrCreateNewGoogleDoc(jobId) {
+      const job = allJobs.find(j => j.id === jobId) || {};
       const compiledMd = buildCompiledFinalMarkdown(jobId);
+      const atsHtml = `<div style="font-family:Arial,Helvetica,sans-serif;color:#111827;font-size:10.5pt;line-height:1.42;">${renderAtsBlockHtml(compiledMd)}</div>`;
       if (navigator.clipboard && compiledMd) {
         try {
-          await navigator.clipboard.writeText(compiledMd);
+          if (typeof ClipboardItem !== 'undefined' && navigator.clipboard.write) {
+            await navigator.clipboard.write([
+              new ClipboardItem({
+                'text/html': new Blob([atsHtml], {type: 'text/html'}),
+                'text/plain': new Blob([compiledMd], {type: 'text/plain'})
+              })
+            ]);
+          } else {
+            await navigator.clipboard.writeText(compiledMd);
+          }
           showToast('Clean ATS resume copied to clipboard — paste into Google Docs!');
-        } catch (e) {}
+        } catch (e) {
+          try {
+            await navigator.clipboard.writeText(compiledMd);
+            showToast('Clean ATS resume copied to clipboard!');
+          } catch (e2) {}
+        }
       }
-      window.open('https://docs.new', '_blank', 'noopener');
+      window.open(job.gdoc_url || 'https://docs.new', '_blank', 'noopener');
     }
 
     function selectJob(id) {
