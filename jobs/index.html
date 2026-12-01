@@ -429,10 +429,11 @@ Marketplace Business Development and Enterprise Sales Leader with over a decade 
       selectJob(jobId);
     }
 
-    function onBlockEdit(jobId, blockId, newText) {
+    function onBlockEdit(jobId, blockId, el) {
       const blocks = trackedBlocksByJob[jobId] || [];
       const blk = blocks.find(b => b.id === blockId);
       if (!blk) return;
+      const newText = extractMarkdownFromEditable(el);
       if (blk.status === 'pending') {
         blk.tailored_text = newText;
       } else {
@@ -456,6 +457,72 @@ Marketplace Business Development and Enterprise Sales Leader with over a decade 
       } catch (e) {}
     }
 
+    function renderAtsBlockHtml(mdText) {
+      const cleaned = (mdText || '')
+        .replace(/\*\*\[Tracked Change #\d+[^\]]*\]\:\*\*\s*/g, '')
+        .replace(/\[Tracked Change #\d+[^\]]*\]\:\s*/g, '')
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+      const lines = cleaned.split('\n');
+      const out = [];
+      for (const raw of lines) {
+        const line = raw.trim();
+        if (!line || line === '---') continue;
+        if (line.startsWith('**Target Role Alignment:**') || line.startsWith('**Core Focus:**')) continue;
+        if (line.startsWith('# ') && !line.startsWith('## ')) {
+          out.push(`<div class="ats-line ats-h1" data-md-prefix="# ">${formatRichText(line.slice(2).trim())}</div>`);
+        } else if (line.startsWith('## ')) {
+          out.push(`<div class="ats-line ats-h2" data-md-prefix="## ">${formatRichText(line.slice(3).trim())}</div>`);
+        } else if (line.startsWith('### ')) {
+          out.push(`<div class="ats-line ats-h3" data-md-prefix="### ">${formatRichText(line.slice(4).trim())}</div>`);
+        } else if (line.startsWith('- ') || line.startsWith('* ')) {
+          out.push(`<div class="ats-line ats-bullet" data-md-prefix="- "><span class="ats-bmark" contenteditable="false">•</span><span class="ats-btext">${formatRichText(line.slice(2).trim())}</span></div>`);
+        } else if (/^\*[^*].*[^*]\*$/.test(line)) {
+          out.push(`<div class="ats-line ats-dates" data-md-wrap="*">${formatRichText(line.slice(1, -1).trim())}</div>`);
+        } else if (line.includes('|') && (line.includes('@') || line.toLowerCase().includes('linkedin') || line.toLowerCase().includes('los angeles'))) {
+          out.push(`<div class="ats-line ats-contact">${formatRichText(line)}</div>`);
+        } else {
+          out.push(`<div class="ats-line ats-p">${formatRichText(line)}</div>`);
+        }
+      }
+      return out.join('');
+    }
+
+    function domNodeToMarkdownInline(node) {
+      if (node.nodeType === 3) return node.nodeValue || '';
+      if (node.nodeType !== 1) return '';
+      const tag = node.tagName.toUpperCase();
+      if (tag === 'BR') return '\n';
+      let inner = '';
+      for (const child of node.childNodes) {
+        inner += domNodeToMarkdownInline(child);
+      }
+      if (tag === 'STRONG' || tag === 'B') return inner ? `**${inner}**` : '';
+      if (tag === 'EM' || tag === 'I') return inner ? `*${inner}*` : '';
+      return inner;
+    }
+
+    function extractMarkdownFromEditable(el) {
+      if (!el) return '';
+      const lineEls = el.querySelectorAll('.ats-line');
+      if (!lineEls || lineEls.length === 0) {
+        return (el.innerText || '').trim();
+      }
+      const out = [];
+      lineEls.forEach(lineEl => {
+        const prefix = lineEl.getAttribute('data-md-prefix') || '';
+        const wrap = lineEl.getAttribute('data-md-wrap') || '';
+        const btext = lineEl.querySelector('.ats-btext');
+        const content = (btext ? domNodeToMarkdownInline(btext) : domNodeToMarkdownInline(lineEl)).trim();
+        if (!content) return;
+        if (wrap) {
+          out.push(wrap + content + wrap);
+        } else {
+          out.push(prefix + content);
+        }
+      });
+      return out.join('\n');
+    }
+
     function buildCompiledFinalMarkdown(jobId) {
       const blocks = trackedBlocksByJob[jobId] || [];
       const parts = [];
@@ -473,36 +540,93 @@ Marketplace Business Development and Enterprise Sales Leader with over a decade 
       return parts.join('\n\n');
     }
 
-    function exportCleanPdf(jobId) {
+    async function approveAndDownloadAtsPdf(jobId) {
+      const blocks = trackedBlocksByJob[jobId] || [];
+      for (const blk of blocks) {
+        if (blk.type !== 'equal' && blk.status === 'pending') {
+          blk.status = 'accepted';
+          delete blk.edited_text;
+        }
+      }
+      saveTrackedBlocksState();
+      setStatusOverride(jobId, 'Approved');
+      renderMetrics();
+      renderJobList();
+      selectJob(jobId);
+
       const job = allJobs.find(j => j.id === jobId) || {};
       const compiledMd = buildCompiledFinalMarkdown(jobId);
+
+      // Sync to local server & live Google Doc if running
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 3500);
+        const res = await fetch('http://localhost:8501/api/approve_pdf', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({id: jobId, final_resume_md: compiledMd}),
+          signal: controller.signal
+        });
+        clearTimeout(timer);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.ok) {
+            if (data.gdoc_url && data.gdoc_url.includes('docs.google.com')) {
+              job.gdoc_url = data.gdoc_url;
+              job.pdf_export_url = data.pdf_url || getPdfExportUrl(data.gdoc_url);
+              selectJob(jobId);
+            }
+            if (data.pdf_url && data.pdf_url.includes('docs.google.com')) {
+              showToast('Final ATS resume synced to Google Docs — downloading PDF...');
+              window.open(data.pdf_url, '_blank');
+              return;
+            }
+          }
+        }
+      } catch (e) {
+        // Static fallback: render single-column ATS print/PDF sheet
+      }
+
       const title = `Matthew Bennett — ${job.company || ''} - ${job.title || ''}`;
+      const bodyHtml = renderAtsBlockHtml(compiledMd);
       const htmlDoc = `<!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <title>${escapeHtml(title)}</title>
   <style>
-    body { font-family: Arial, -apple-system, BlinkMacSystemFont, sans-serif; max-width: 800px; margin: 28px auto; padding: 32px 42px; color: #111827; line-height: 1.55; }
-    .no-print { margin-bottom: 20px; padding: 10px 14px; background: #f1f5f9; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; }
-    @media print { .no-print { display: none; } body { margin: 0; padding: 0; } }
-    pre { white-space: pre-wrap; font-family: inherit; font-size: 13.5px; margin: 0; }
+    @page { size: letter; margin: 0.5in; }
+    * { box-sizing: border-box; }
+    body { font-family: Arial, Helvetica, sans-serif; max-width: 7.5in; margin: 24px auto; padding: 28px 36px; color: #111827; background: #ffffff; font-size: 10.5pt; line-height: 1.42; }
+    .no-print { margin-bottom: 18px; padding: 10px 14px; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+    .ats-h1 { font-size: 18pt; font-weight: 700; color: #000000; margin: 0 0 2px 0; }
+    .ats-contact { font-size: 9.5pt; color: #334155; border-bottom: 1.5px solid #0f172a; padding-bottom: 6px; margin-bottom: 10px; }
+    .ats-h2 { font-size: 11pt; font-weight: 700; text-transform: uppercase; color: #000000; border-bottom: 1px solid #475569; padding-bottom: 2px; margin: 12px 0 6px 0; letter-spacing: 0.4px; }
+    .ats-h3 { font-size: 10.5pt; font-weight: 700; color: #0f172a; margin: 8px 0 1px 0; }
+    .ats-dates { font-size: 9.5pt; font-style: italic; color: #475569; margin: 0 0 4px 0; }
+    .ats-bullet { display: flex; gap: 6px; margin: 3px 0; font-size: 10.5pt; line-height: 1.4; }
+    .ats-bmark { font-weight: 700; }
+    .ats-btext { flex: 1; }
+    .ats-p { margin: 3px 0 6px 0; font-size: 10.5pt; line-height: 1.42; }
+    @media print { .no-print { display: none; } body { margin: 0; padding: 0; max-width: none; } }
   </style>
 </head>
 <body>
   <div class="no-print">
     <strong>${escapeHtml(title)}</strong>
-    <button onclick="window.print()" style="padding:8px 14px; background:#0284c7; color:#fff; border:none; border-radius:6px; cursor:pointer; font-weight:600;">🖨️ Save as PDF / Print</button>
+    <button onclick="window.print()" style="padding:8px 14px; background:#0284c7; color:#fff; border:none; border-radius:6px; cursor:pointer; font-weight:600;">🖨️ Save as Clean ATS PDF</button>
   </div>
-  <pre>${escapeHtml(compiledMd)}</pre>
+  <main>${bodyHtml}</main>
+  <script>window.onload = function() { setTimeout(function() { window.print(); }, 250); };<\/script>
 </body>
 </html>`;
       const win = window.open('', '_blank');
       if (win) {
         win.document.write(htmlDoc);
         win.document.close();
+        showToast('Final ATS resume approved & PDF print ready!');
       } else {
-        showToast('Pop-up blocked — allow pop-ups to export PDF.');
+        showToast('Pop-up blocked — allow pop-ups to download ATS PDF.');
       }
     }
 
@@ -511,7 +635,7 @@ Marketplace Business Development and Enterprise Sales Leader with over a decade 
       if (navigator.clipboard && compiledMd) {
         try {
           await navigator.clipboard.writeText(compiledMd);
-          showToast('Resume copied to clipboard — paste into Google Docs!');
+          showToast('Clean ATS resume copied to clipboard — paste into Google Docs!');
         } catch (e) {}
       }
       window.open('https://docs.new', '_blank', 'noopener');
@@ -540,7 +664,7 @@ Marketplace Business Development and Enterprise Sales Leader with over a decade 
         ? `
             <span style="font-weight:700; font-size:14px; color:#38bdf8;">✨ Tailored Resume</span>
             <span class="badge" style="background:rgba(56,189,248,0.18); color:#38bdf8; border:1px solid rgba(56,189,248,0.4);">
-              📄 Google Doc — Tracked Changes &amp; Editor (${pendingChanges}/${totalChanges} Pending)
+              📄 Google Doc — ATS Formatted (${pendingChanges}/${totalChanges} Pending)
             </span>
           `
         : `
@@ -553,7 +677,7 @@ Marketplace Business Development and Enterprise Sales Leader with over a decade 
             <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
               <button onclick="handleAllSuggestions(${job.id}, 'accepted')" style="padding:5px 9px; font-size:11.5px; background:#15803d; color:#fff; border:none; border-radius:4px; cursor:pointer; font-weight:600;">✓ Accept All</button>
               <button onclick="handleAllSuggestions(${job.id}, 'rejected')" style="padding:5px 9px; font-size:11.5px; background:#334155; color:#fff; border:none; border-radius:4px; cursor:pointer; font-weight:600;">✕ Reject All</button>
-              <button onclick="exportCleanPdf(${job.id})" class="approve-btn" style="padding:5px 10px; font-size:11.5px; border-radius:4px;">🖨️ Export / Download Clean PDF</button>
+              <button onclick="approveAndDownloadAtsPdf(${job.id})" class="approve-btn" style="padding:5px 10px; font-size:11.5px; border-radius:4px;">✅ Approve Final &amp; Download ATS PDF</button>
               ${hasRemoteGdoc
                 ? `<a href="${gdocUrl}" target="_blank" rel="noopener" class="primary" style="text-decoration:none; padding:5px 10px; border-radius:4px; font-size:11.5px; display:inline-flex; align-items:center; gap:4px; color:#fff; font-weight:600;">🔗 Open in Google Docs ↗</a>`
                 : `<button onclick="openOrCreateNewGoogleDoc(${job.id})" class="primary" style="padding:5px 10px; font-size:11.5px; border-radius:4px;">🔗 Open in Google Docs ↗</button>`}
@@ -566,7 +690,7 @@ Marketplace Business Development and Enterprise Sales Leader with over a decade 
         : `
             <div class="gdoc-empty-state">
               <div style="font-size:15px; font-weight:600; color:#f8fafc; margin-bottom:6px;">Google Doc Resume Not Created Yet</div>
-              <div>Click <strong>+ Google Doc</strong> above to create the resume with tracked changes in Google Docs and surface it here to accept, reject, or edit changes.</div>
+              <div>Click <strong>+ Google Doc</strong> above to create the ATS-formatted resume with tracked changes in Google Docs and surface it here to accept, reject, or edit changes.</div>
             </div>
           `;
 
@@ -628,19 +752,19 @@ Marketplace Business Development and Enterprise Sales Leader with over a decade 
         const displayEditId = `edit_blk_${job.id}_${blk.id}`;
         if (blk.type === 'equal') {
           const txt = blk.edited_text !== undefined ? blk.edited_text : blk.tailored_text;
-          paperHtml += `<div class="editable-block" contenteditable="true" id="${displayEditId}" oninput="onBlockEdit(${job.id}, '${blk.id}', this.innerText)">${formatRichText(txt)}</div>\n`;
+          paperHtml += `<div class="editable-block" contenteditable="true" id="${displayEditId}" oninput="onBlockEdit(${job.id}, '${blk.id}', this)">${renderAtsBlockHtml(txt)}</div>\n`;
           continue;
         }
 
         if (blk.status === 'accepted') {
           const txt = blk.edited_text !== undefined ? blk.edited_text : blk.tailored_text;
           if (txt || blk.edited_text !== undefined) {
-            paperHtml += `<div class="editable-block" contenteditable="true" id="${displayEditId}" style="border-left:3px solid #16a34a; padding-left:8px; background:#f0fdf4; margin:4px 0;" oninput="onBlockEdit(${job.id}, '${blk.id}', this.innerText)">${formatRichText(txt)}</div>\n`;
+            paperHtml += `<div class="editable-block" contenteditable="true" id="${displayEditId}" style="border-left:3px solid #16a34a; padding-left:8px; background:#f0fdf4; margin:4px 0;" oninput="onBlockEdit(${job.id}, '${blk.id}', this)">${renderAtsBlockHtml(txt)}</div>\n`;
           }
         } else if (blk.status === 'rejected') {
           const txt = blk.edited_text !== undefined ? blk.edited_text : blk.base_text;
           if (txt || blk.edited_text !== undefined) {
-            paperHtml += `<div class="editable-block" contenteditable="true" id="${displayEditId}" style="border-left:3px solid #64748b; padding-left:8px; background:#f8fafc; margin:4px 0;" oninput="onBlockEdit(${job.id}, '${blk.id}', this.innerText)">${formatRichText(txt)}</div>\n`;
+            paperHtml += `<div class="editable-block" contenteditable="true" id="${displayEditId}" style="border-left:3px solid #64748b; padding-left:8px; background:#f8fafc; margin:4px 0;" oninput="onBlockEdit(${job.id}, '${blk.id}', this)">${renderAtsBlockHtml(txt)}</div>\n`;
           }
         } else {
           paperHtml += `<div class="track-block-pending" id="doc_blk_${blk.id}" style="margin:6px 0; padding:6px 8px; border:1px dashed #38bdf8; border-radius:4px; background:#f0f9ff;">`;
@@ -656,9 +780,9 @@ Marketplace Business Development and Enterprise Sales Leader with over a decade 
           `;
           if (blk.base_text) paperHtml += `<div><del class="track-del">${escapeHtml(blk.base_text)}</del></div>`;
           if (blk.tailored_text) {
-            paperHtml += `<div><ins class="track-ins editable-block" contenteditable="true" id="${displayEditId}" oninput="onBlockEdit(${job.id}, '${blk.id}', this.innerText)">${formatRichText(blk.tailored_text)}</ins></div>`;
+            paperHtml += `<div><ins class="track-ins editable-block" contenteditable="true" id="${displayEditId}" oninput="onBlockEdit(${job.id}, '${blk.id}', this)">${renderAtsBlockHtml(blk.tailored_text)}</ins></div>`;
           } else {
-            paperHtml += `<div class="editable-block" contenteditable="true" id="${displayEditId}" style="font-size:12px; color:#64748b; min-height:18px;" oninput="onBlockEdit(${job.id}, '${blk.id}', this.innerText)"></div>`;
+            paperHtml += `<div class="editable-block" contenteditable="true" id="${displayEditId}" style="font-size:12px; color:#64748b; min-height:18px;" oninput="onBlockEdit(${job.id}, '${blk.id}', this)"></div>`;
           }
           paperHtml += `</div>\n`;
         }
@@ -751,7 +875,9 @@ Marketplace Business Development and Enterprise Sales Leader with over a decade 
     }
 
     function formatRichText(text) {
-      return escapeHtml(text || '').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+      let s = (text || '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+      s = escapeHtml(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+      return s.replace(/\*([^*]+)\*/g, '<em>$1</em>');
     }
 
     window.onload = init;
