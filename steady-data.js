@@ -4,6 +4,9 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const pad=n=>String(n).padStart(2,'0');
 const dkey=d=>{d=d||new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());};
+const parseYmd=s=>{const p=String(s||'').split('-');return p.length===3?new Date(+p[0],+p[1]-1,+p[2]):new Date();};
+const addDaysYmd=(ymd,delta)=>{const d=parseYmd(ymd||dkey());d.setDate(d.getDate()+(+delta||0));return dkey(d);};
+const weekDatesFor=ymd=>{const d=parseYmd(ymd||dkey());const start=new Date(d.getFullYear(),d.getMonth(),d.getDate()-d.getDay());return [0,1,2,3,4,5,6].map(i=>{const x=new Date(start);x.setDate(start.getDate()+i);return dkey(x);});};
 const wkey=d=>{d=d||new Date();const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return dkey(x);};
 const mins=t=>{const p=String(t||'06:00').split(':');return (+p[0])*60+(+p[1]||0);};
 const nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes();};
@@ -93,6 +96,17 @@ const AVATAR_PRESETS=[
       <circle cx="100" cy="100" r="14" fill="#4F46E5"/>
     </svg>`)
   }
+];
+
+const GEMINI_VOICES=[
+  {id:'Aoede',name:'Aoede',gender:'Female',style:'Warm, breezy & natural'},
+  {id:'Kore',name:'Kore',gender:'Female',style:'Calm, firm & grounded'},
+  {id:'Zephyr',name:'Zephyr',gender:'Female',style:'Bright, clear & upbeat'},
+  {id:'Leda',name:'Leda',gender:'Female',style:'Gentle, youthful & soothing'},
+  {id:'Charon',name:'Charon',gender:'Male',style:'Deep, steady & informative'},
+  {id:'Puck',name:'Puck',gender:'Male',style:'Lively, upbeat & conversational'},
+  {id:'Fenrir',name:'Fenrir',gender:'Male',style:'Energetic, confident & direct'},
+  {id:'Orus',name:'Orus',gender:'Male',style:'Focused, steady & clear'}
 ];
 
 const ORBS=[
@@ -581,15 +595,17 @@ function founderPreset(email,name){
       avatarPreset:'aura_nebula',
       avatarData:'',
       auraAudio:false,
+      auraGeminiVoice:'Aoede',
+      geminiApiKey:'',
       auraVoiceName:'',
       auraVoiceRate:1.0,
       auraReminders:true,
-      auraReminderMins:15,
+      auraReminderMins:10,
       onboarded:true,
       showGuide:false
     },
     morningDone:{},
-    big3:{},checks:{},postponed:{},missed:{},social:{},focus:{},week:{},nudges:{},
+    big3:{},checks:{},inProgress:{},postponed:{},missed:{},social:{},focus:{},week:{},nudges:{},
     wins:[],parking:[],messages:[],tasks:[],
     whys:[
       {id:'w1',t:'My 12yo son and 7yo daughter are watching how I build and handle setbacks.'},
@@ -599,7 +615,7 @@ function founderPreset(email,name){
     ],whyIdx:0,
     water:{},protein:{},workoutDone:{},
     mealPlan:{Mon:'r1',Tue:'r3',Wed:'r4',Thu:'r5',Fri:'r6',Sat:'r2',Sun:'r4'},
-    groceryChecked:{},customGroceries:[],
+    groceryChecked:{},customGroceries:[],customWorkouts:[],customFamilyIdeas:[],
     tradeRules:{maxTrades:2,maxLoss:250,stopTime:'08:00',checklist:[false,false,false]},
     watchlist:[
       {id:'tk1',sym:'GOOGL',bias:'Long',level:'Break above pre-market high',note:'Cloud & AI partnership momentum; wait for 5-min opening range.'},
@@ -708,15 +724,17 @@ function freshUserDefaults(email,name){
       avatarPreset:'aura_nebula',
       avatarData:'',
       auraAudio:false,
+      auraGeminiVoice:'Aoede',
+      geminiApiKey:'',
       auraVoiceName:'',
       auraVoiceRate:1.0,
       auraReminders:true,
-      auraReminderMins:15,
+      auraReminderMins:10,
       onboarded:false,
       showGuide:true
     },
     morningDone:{},
-    big3:{},checks:{},postponed:{},missed:{},social:{},focus:{},week:{},nudges:{},
+    big3:{},checks:{},inProgress:{},postponed:{},missed:{},social:{},focus:{},week:{},nudges:{},
     wins:[],parking:[],messages:[],tasks:[],
     whys:[
       {id:'w1',t:'Show up with focus, energy, and presence for the people I love.'},
@@ -724,7 +742,7 @@ function freshUserDefaults(email,name){
     ],whyIdx:0,
     water:{},protein:{},workoutDone:{},
     mealPlan:{Mon:'r1',Tue:'r3',Wed:'r4',Thu:'r6',Fri:'r3',Sat:'r1',Sun:'r4'},
-    groceryChecked:{},customGroceries:[],
+    groceryChecked:{},customGroceries:[],customWorkouts:[],customFamilyIdeas:[],
     tradeRules:{maxTrades:2,maxLoss:200,stopTime:'08:00',checklist:[false,false,false]},
     watchlist:[
       {id:'tk1',sym:'SPY',bias:'Watch',level:'Opening 15-min range',note:'Check market trend before any trade.'}
@@ -764,11 +782,13 @@ function normalize(s,isFresh,email,name){
   if(!o.profile.avatarPreset)o.profile.avatarPreset='aura_nebula';
   if(!o.profile.avatarType)o.profile.avatarType='preset';
   if(typeof o.profile.auraAudio!=='boolean')o.profile.auraAudio=false;
+  if(!o.profile.auraGeminiVoice)o.profile.auraGeminiVoice='Aoede';
+  if(typeof o.profile.geminiApiKey!=='string')o.profile.geminiApiKey='';
   if(typeof o.profile.auraReminders!=='boolean')o.profile.auraReminders=true;
-  if(!o.profile.auraReminderMins)o.profile.auraReminderMins=15;
+  o.profile.auraReminderMins=Math.min(10,Math.max(1,+o.profile.auraReminderMins||10));
   if(!o.profile.auraVoiceRate)o.profile.auraVoiceRate=1.0;
 
-  ['morningDone','big3','checks','postponed','missed','social','focus','week','nudges','water','protein','workoutDone','mealPlan','groceryChecked','tradeRules','targets','bridge','connections'].forEach(k=>{
+  ['morningDone','big3','checks','inProgress','postponed','missed','social','focus','week','nudges','water','protein','workoutDone','mealPlan','groceryChecked','tradeRules','targets','bridge','connections'].forEach(k=>{
     if(!o[k]||typeof o[k]!=='object'||Array.isArray(o[k]))o[k]=d[k];
   });
   INTEGRATIONS.forEach(it=>{
@@ -776,7 +796,7 @@ function normalize(s,isFresh,email,name){
       o.connections[it.id]=Object.assign({},d.connections[it.id]||{linked:false,account:'',read:true,write:true,modify:true,lastSync:0});
     }
   });
-  ['wins','parking','messages','tasks','whys','customGroceries','watchlist','trades','hunts','flips','projects','ventures','familyLog','syncLog'].forEach(k=>{
+  ['wins','parking','messages','tasks','whys','customGroceries','customWorkouts','customFamilyIdeas','watchlist','trades','hunts','flips','projects','ventures','familyLog','syncLog'].forEach(k=>{
     if(!Array.isArray(o[k]))o[k]=d[k];
   });
   if(!Array.isArray(o.customSlots)||!o.customSlots.length){
@@ -888,9 +908,16 @@ function activeRecipes(){
   return combined.length?combined:RECIPES.slice(0,4);
 }
 
+function activeWorkouts(){
+  const custom=Array.isArray(state.customWorkouts)?state.customWorkouts:[];
+  return custom.concat(WORKOUTS);
+}
+
 function activeFamilyIdeas(){
   const p=state.profile||{};
+  const custom=Array.isArray(state.customFamilyIdeas)?state.customFamilyIdeas:[];
   const sports=Array.isArray(p.favoriteSports)&&p.favoriteSports.length?p.favoriteSports:ALL_SPORTS;
   const filtered=FAMILY_IDEAS.filter(f=>sports.indexOf(f.sport)>=0);
-  return filtered.length?filtered:FAMILY_IDEAS;
+  const combined=custom.concat(filtered.length?filtered:FAMILY_IDEAS);
+  return combined;
 }

@@ -57,10 +57,11 @@
     </div>
     <div class="topbar-right">
       <a id="fpill" href="#schedule"></a>
-      <button class="voice-pill" id="audioToggleBtn" type="button" title="Toggle Aura Speaker Audio">🔇 Aura Voice</button>
-      <button class="icon-btn mini-aura-btn" id="homeAuraBtn" type="button" title="Return to Aura Home" hidden>
-        <img id="miniAuraImg" alt="Aura Home">
-      </button>
+      <a class="home-pill" id="homeNavBtn" href="#today" title="Return to Aura Home">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></svg>
+        <span>Home</span>
+      </a>
+      <button class="voice-pill" id="audioToggleBtn" type="button" title="Toggle Aura Speaker Audio">🔇 <span class="vp-prefix">Aura </span>Voice</button>
     </div>
   </header>
 
