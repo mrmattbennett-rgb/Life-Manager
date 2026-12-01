@@ -26,11 +26,13 @@ function updateTopbarChrome(){
   const vBtn=$('#audioToggleBtn');
   if(vBtn){
     vBtn.classList.toggle('on',!!p.auraAudio);
-    vBtn.textContent=p.auraAudio?'🔊 Aura Voice':'🔇 Aura Voice';
+    vBtn.innerHTML=(p.auraAudio?'🔊':'🔇')+' <span class="vp-prefix">Aura </span>Voice';
   }
-  const hBtn=$('#homeAuraBtn');
+  const hBtn=$('#homeNavBtn');
   if(hBtn){
-    hBtn.hidden=(VIEW==='today');
+    hBtn.classList.toggle('on',VIEW==='today');
+    if(VIEW==='today')hBtn.setAttribute('aria-current','page');
+    else hBtn.removeAttribute('aria-current');
   }
   refreshAllAvatarImgs();
 }
@@ -349,10 +351,12 @@ function viewToday(){
   });
 
   const greenN=orbStates.filter(o=>o.st.ryg==='green').length;
+  const inProgN=n.inProgressCount||0;
   const yellowN=orbStates.filter(o=>o.st.ryg==='yellow').length;
   const redN=orbStates.filter(o=>o.st.ryg==='red').length;
   const indigoOrb=orbStates.find(o=>o.st.status==='indigo');
   const curIsDone=!!ck[cur.id];
+  const curInProg=!!cur.isInProgress;
   const curAg=(AG[cur.agent]&&AG[cur.agent].name)||'Aura';
   const shortName=(prof.name||'').split(' (')[0];
 
@@ -361,6 +365,7 @@ function viewToday(){
       <div class="home-ryg-bar" aria-label="Daily progress status summary">
         <span class="eyebrow">${esc(ds)}${shortName?' · '+esc(shortName):''}</span>
         <div class="ryg-counts">
+          ${inProgN?`<span class="ryg-chip c-inprog"><i></i>${inProgN} In Progress</span>`:''}
           ${indigoOrb?`<span class="ryg-chip c-indigo"><i></i>Now: ${esc(indigoOrb.short)}</span>`:''}
           <span class="ryg-chip c-green"><i></i>${greenN} Ready/Done</span>
           <span class="ryg-chip c-yellow"><i></i>${yellowN} Active</span>
@@ -388,7 +393,7 @@ function viewToday(){
             data-orb="${o.id}"
             style="--ox-d:${o.oxD};--oy-d:${o.oyD};--ox-m:${o.oxM};--oy-m:${o.oyM}"
             aria-label="${esc(o.label)} — ${esc(o.st.badge)}: ${esc(o.st.summary)}">
-            <span class="orb-sphere st-${o.st.status}">
+            <span class="orb-sphere st-${o.st.status}${o.st.isExecuting?' is-exec':''}">
               <img src="${esc(o.img)}" alt="">
             </span>
             <span class="orb-caption">${esc(o.short)}</span>
@@ -420,15 +425,16 @@ function viewToday(){
             </div>
           </div>
         `:`
-          <div class="now-strip">
+          <div class="now-strip${curInProg?' is-in-progress':''}">
             <div class="now-strip-info">
               <div class="row" style="gap:6px">
-                <span class="ryg-pill st-${cur.isOverdue?'red':'indigo'}">${cur.isOverdue?'OVERDUE':n.before?'NEXT UP':'NOW · '+fmtMin(slotMin(cur))}</span>
+                <span class="ryg-pill st-${curInProg?'yellow':cur.isOverdue?'red':'indigo'}">${curInProg?'▶ IN PROGRESS':cur.isOverdue?'OVERDUE':n.before?'NEXT UP':'NOW · '+fmtMin(slotMin(cur))}</span>
                 <span class="tag">${esc(curAg)}</span>
               </div>
               <div class="now-strip-title">${esc(cur.title)}</div>
             </div>
             <div class="now-strip-actions">
+              <button class="btn xs ${curInProg?'in-prog-on':''}" type="button" data-act="slot-progress" data-id="${cur.id}" title="Mark actively executing (Yellow)">${curInProg?'▶ Active':'▶ In Progress'}</button>
               <button class="btn xs indigo" type="button" data-act="slot-complete" data-id="${cur.id}">${curIsDone?'✓ Undo':'✓ Complete'}</button>
               <button class="btn xs" type="button" data-act="slot-postpone" data-id="${cur.id}">⏱ +30m</button>
               <button class="btn xs" type="button" data-act="slot-miss" data-id="${cur.id}">Skip</button>
@@ -453,7 +459,7 @@ function bindHomeStage(){
     avBtn.onclick=()=>{
       triggerAuraReadout('tap',null,{
         speak:true,
-        forceSpeak:!(state.profile&&state.profile.auraAudio)?false:true,
+        forceSpeak:true,
         ripple:true,
         chime:true
       });
@@ -477,6 +483,46 @@ function bindHomeStage(){
       </div>
       <p>${esc(st.summary)}</p>
       <span class="spot-cta">Click orb to open ${esc(orbDef.short)} →</span>`;
+
+    // Position spotlight adjacent to the in-place expanded orb without overlapping Aura or the orb
+    const anchor=stage.querySelector(`[data-orb="${orbId}"]`);
+    if(anchor && window.innerWidth>=680){
+      const sr=stage.getBoundingClientRect();
+      const ar=anchor.getBoundingClientRect();
+      const ax=ar.left-sr.left+ar.width/2;
+      const ay=ar.top-sr.top+ar.height/2;
+      const cx=sr.width/2,cy=sr.height/2;
+      const cands=[
+        [ax+170,ay],
+        [ax-170,ay],
+        [ax,ay+122],
+        [ax,ay-122],
+        [ax-42,ay+126],
+        [ax-42,ay-126],
+        [ax+42,ay+126],
+        [ax+42,ay-126],
+        [cx+196,cy-155],
+        [cx-196,cy-155]
+      ];
+      let best=[Math.max(115,Math.min(sr.width-115,ax+170)),Math.max(66,Math.min(sr.height-66,ay))];
+      let bestScore=1e9;
+      cands.forEach(([px,py])=>{
+        const sx=Math.max(115,Math.min(sr.width-115,px));
+        const sy=Math.max(66,Math.min(sr.height-66,py));
+        // Card is 218x~128 (half 109x66); Aura img is 148x148 (half 74x74)
+        const oaX=Math.max(0,194-Math.abs(sx-cx));
+        const oaY=Math.max(0,150-Math.abs(sy-cy));
+        // Orb expanded 1.42x is ~100x100 (half 50x50)
+        const ooX=Math.max(0,164-Math.abs(sx-ax));
+        const ooY=Math.max(0,118-Math.abs(sy-ay));
+        const dist=Math.hypot(sx-ax,sy-ay)*0.15;
+        const score=(oaX*oaY*12)+(ooX*ooY*5)+dist;
+        if(score<bestScore){bestScore=score;best=[sx,sy];}
+      });
+      spot.style.setProperty('--spot-x',best[0].toFixed(0)+'px');
+      spot.style.setProperty('--spot-y',best[1].toFixed(0)+'px');
+    }
+
     spot.hidden=false;
     spot.onclick=()=>{location.hash=orbId;};
   }
@@ -512,6 +558,60 @@ function bindHomeStage(){
     spot.addEventListener('mouseenter',()=>clearTimeout(orbCloseTimer));
     spot.addEventListener('mouseleave',scheduleClearOrb);
   }
+}
+
+/* ---------- Guided Topic Shared Aura Focal Stage & Quick '+' Scheduler ---------- */
+function renderPlusBtn(title,agent,detail,dur){
+  return `<button class="plus-btn" type="button" data-act="quick-schedule" data-title="${esc(title)}" data-agent="${esc(agent||'anchor')}" data-detail="${esc(detail||'')}" data-dur="${+dur||45}" title="Add &quot;${esc(title)}&quot; to Today’s Agenda or a Future Day" aria-label="Schedule ${esc(title)}">+</button>`;
+}
+
+function renderTopicAuraStage(topicId,customPlaceholder){
+  const orb=ORBS.find(o=>o.id===topicId)||{label:'Life Lock In',short:'Topic'};
+  const st=getTopicStatus(topicId);
+  const ro=generateTopicAuraReadout(topicId);
+  const avSrc=getAvatarSrc();
+  const agKey=topicId==='meals'?'meals':topicId==='markets'?'ticker':topicId==='deals'?'scout':topicId==='diy'?'wrench':topicId==='launch'?'launch':topicId==='family'?'circle':topicId==='body'?'body':'anchor';
+  const agName=(AG[agKey]&&AG[agKey].name)||'Aura';
+  return `
+    <section class="topic-aura-hero" id="topicAuraHero" data-topic="${esc(topicId)}" data-mood="${esc(ro.mood)}">
+      <div class="topic-aura-top">
+        <button class="aura-avatar-btn sm ${auraState.speaking?'is-speaking':''}" id="auraAvatarBtn" type="button" aria-label="Tap Aura for spoken ${esc(orb.label)} guidance">
+          <div class="aura-ripple-layer" id="auraRippleLayer" aria-hidden="true"></div>
+          <div class="aura-img-wrap" id="auraImgWrap">
+            <img id="auraAvatarImg" src="${esc(avSrc)}" alt="Aura Avatar">
+          </div>
+        </button>
+        <div class="topic-aura-meta">
+          <div class="topic-aura-title-row">
+            <div>
+              <p class="eyebrow">${esc(agName)} Topic · Guided by Aura</p>
+              <h1>${esc(orb.label)}</h1>
+            </div>
+            <div class="row" style="gap:6px">
+              <span class="ryg-pill st-${esc(st.status)}">${esc(st.badge)}</span>
+              <button class="btn xs" type="button" data-act="topic-aura-speak" data-topic="${esc(topicId)}">🔊 Listen</button>
+            </div>
+          </div>
+          <div class="aura-headline" id="auraHeadline" style="font-size:15.5px">${esc(ro.headline)}</div>
+          <p class="aura-message" id="auraMessage" style="font-size:13px">${esc(ro.body)}</p>
+        </div>
+      </div>
+      <form class="inline" data-form="topic-aura" data-topic="${esc(topicId)}">
+        <input type="text" placeholder="${esc(customPlaceholder||'Tell Aura about '+orb.label+' to propagate into your profile & tasks…')}" autocomplete="off">
+        <button class="btn sm indigo" type="submit">Update via Aura</button>
+      </form>
+    </section>`;
+}
+
+function bindTopicAuraStage(topicId){
+  const btn=$('#auraAvatarBtn');
+  if(!btn)return;
+  btn.onclick=()=>{
+    const ro=generateTopicAuraReadout(topicId);
+    spawnWaterRipples();
+    playAuraChime('tap');
+    speakAura(ro.headline+'. '+ro.body,{force:true});
+  };
 }
 
 /* ---------- Full Aura Conversation View (#aura / #chief) ---------- */
@@ -550,217 +650,192 @@ function viewAura(){
     </form>`;
 }
 
-/* ---------- Dedicated Full Schedule, Focus & Progression View (#schedule) ---------- */
+/* ---------- Guided Topic 1: Schedule, Focus & Progression (#schedule) ---------- */
 function viewSchedule(){
-  const k=dkey(),ck=state.checks[k]||{};
-  const todayDayIdx=new Date().getDay();
-  const dayList=buildDaySchedule(selectedDayIdx);
-  const doneN=dayList.filter(s=>ck[s.id]).length,pct=dayList.length?Math.round(doneN/dayList.length*100):0;
-  const n=slotNow(),cur=n.cur,b=getBig3(k),mDone=(state.morningDone[k]||{}).done;
-  const prof=state.profile||{};
-
-  const nowCard=`
-    <section class="card accent">
-      <div class="hd">
-        <p class="eyebrow">${n.before?'Starts at ':'Right Now (Indigo Focus) · '}${fmtMin(slotMin(cur))}</p>
-        <div class="row">
-          <span class="agent-pill">${esc((AG[cur.agent]&&AG[cur.agent].name)||'Aura')}</span>
-          <button class="btn sm ghost-accent" type="button" data-act="slot-menu" data-id="${cur.id}">⋯ Options</button>
-        </div>
-      </div>
-      <h2>${esc(cur.title)}</h2>
-      <p>${esc(cur.detail)}</p>
-      <div class="row">
-        <button class="btn on-accent" data-act="slot-complete" data-id="${cur.id}">${ck[cur.id]?'Completed ✓ (Undo)':'Mark Step Done'}</button>
-        <button class="btn ghost-accent" data-act="slot-postpone" data-id="${cur.id}">Postpone +30m</button>
-        <button class="btn ghost-accent" data-act="focus-start" data-min="25">25m Focus</button>
-      </div>
-      ${n.next?`<p class="small" style="opacity:.9">Up next at ${fmtMin(slotMin(n.next))}: <b>${esc(n.next.title)}</b></p>`:''}
-    </section>`;
-
-  const big3Card=`
-    <section class="card">
-      <div class="hd"><h3>Today’s Big 3 Outcomes</h3><span class="tag indigo">Anchor + Launch</span></div>
-      <ul class="big3">
-        ${b.map((x,i)=>`<li class="${x.done?'done':''}"><label class="chk"><input type="checkbox" data-field="big3d" data-i="${i}" ${x.done?'checked':''}></label><input type="text" data-field="big3" data-i="${i}" value="${esc(x.t)}" placeholder="${i===0?'#1 Revenue / Venture / Career move':'Outcome #'+(i+1)}"></li>`).join('')}
-      </ul>
-    </section>`;
-
-  const focusAndParking=`
-    <section class="card">
-      <div class="hd"><h3>Focus Timer &amp; Distraction Parking Lot</h3><span class="tag">Shield · ${state.social[k]||0}/${state.budget}m social</span></div>
-      ${focus?`
-        <div class="clock" id="clock">${fmtClock(focus.end-Date.now())}</div>
-        <p class="hint">Single-task mode. Do not switch tabs—park stray thoughts below.</p>
-        <div class="row"><button class="btn" data-act="focus-end">Finish / Log Minutes</button></div>
-      `:`
-        <div class="row">
-          <button class="btn indigo sm" data-act="focus-start" data-min="25">25m Sprint</button>
-          <button class="btn sm" data-act="focus-start" data-min="45">45m Deep</button>
-          <button class="btn sm" data-act="social" data-n="5">+5m Social</button>
-          <span class="hint">Focused today: <b class="mono">${state.focus[k]||0} min</b></span>
-        </div>
-      `}
-      <form class="inline" data-form="park" style="margin-top:6px">
-        <input type="text" id="parkIn" placeholder="Brain dump a distraction, deal idea, or errand for later…" autocomplete="off">
-        <button class="btn sm" type="submit">Park It</button>
-      </form>
-      ${state.parking.length?`<ul class="list">${state.parking.slice(-5).reverse().map(p=>`<li><div>${esc(p.t)}</div><button class="btn sm link" data-act="park-del" data-id="${p.id}">Clear</button></li>`).join('')}</ul>`:'<p class="hint small">Parking lot is clear.</p>'}
-    </section>`;
-
-  const timelineCard=`
-    <section class="card">
-      <div class="hd">
-        <div>
-          <h3>${DAY_NAMES[selectedDayIdx]}${selectedDayIdx===todayDayIdx?' (Today)':''} Wake-to-Bed Schedule (${doneN}/${dayList.length})</h3>
-          <p class="hint small">Indigo = Immediate Now · Green = Done · Yellow = Upcoming/Postponed · Red = Overdue/Missed</p>
-        </div>
-        <div class="row">
-          <button class="btn sm sun" type="button" data-act="block-time">+ Block Personal Obligation</button>
-          <button class="btn sm link" data-act="shift" data-n="-15">−15m</button>
-          <button class="btn sm link" data-act="shift" data-n="15">+15m</button>
-          <button class="btn sm" data-act="export-ics">Sync (.ics)</button>
-        </div>
-      </div>
-      <div class="day-bar" role="tablist" aria-label="View schedule by day of week">
-        ${DAY_NAMES.map((dn,i)=>`<button type="button" class="${i===selectedDayIdx?'on':''}" data-act="select-day" data-day="${i}">${dn}${i===todayDayIdx?' •':''}</button>`).join('')}
-      </div>
-      <div class="bar good"><i style="width:${pct}%"></i></div>
-      <ol class="tl">
-        ${dayList.map(s=>{
-          const isCur=(selectedDayIdx===todayDayIdx)&&!n.before&&s.id===cur.id&&!ck[s.id]&&!s.isMissed;
-          const agName=(AG[s.agent]&&AG[s.agent].name)||'Aura';
-          const freqStr=fmtFreq(s.days,s.specificDate);
-          const rowCls=[ck[s.id]?'done':'',isCur?'cur':'',s.isOverdue?'overdue':'',s.isMissed?'missed':'',s.wasPostponed?'postponed':'',s.isObligation?'ob':'',s.isAutoFill?'autofill':''].filter(Boolean).join(' ');
-          return `<li class="${rowCls}">
-            <span class="t">${fmtMin(slotMin(s)).replace(' am','a').replace(' pm','p')}${s.dur?`<br><small class="hint" style="font-size:10px">${s.dur}m</small>`:''}</span>
-            <div>
-              <div class="ttl">
-                <span>${esc(s.title)}</span>
-                ${s.isObligation?'<span class="tag sun">Personal Obligation</span>':`<span class="tag">${esc(agName)}</span>`}
-                ${s.isAutoFill?'<span class="tag good">Auto-Filled</span>':''}
-                ${s.wasPostponed?`<span class="tag warn">+${s.postponeMins}m Postponed</span>`:''}
-                ${s.isOverdue?'<span class="tag crit">Overdue</span>':''}
-                ${s.isMissed?'<span class="tag crit">Missed</span>':''}
-                ${freqStr!=='Daily' && !s.isAutoFill?`<span class="freq-pill">${esc(freqStr)}</span>`:''}
-                ${isCur?'<span class="flag">NOW</span>':''}
-              </div>
-              <p class="det">${esc(s.detail)}</p>
-            </div>
-            <div class="tl-ctrl">
-              <label class="chk"><input type="checkbox" data-field="slot" data-id="${s.id}" ${ck[s.id]?'checked':''}></label>
-              <button class="dots-btn" type="button" data-act="slot-menu" data-id="${s.id}" title="Edit content, modify day/frequency, or share event" aria-label="Options for ${esc(s.title)}">⋯</button>
-            </div>
-          </li>`;
-        }).join('')}
-      </ol>
-      <div class="hd" style="padding-top:6px">
-        <button class="btn sm" type="button" data-act="add-custom-slot">+ Add Activity Block</button>
-        <button class="btn sm link" type="button" data-act="reset-slots">Reset Default Schedule</button>
-      </div>
-    </section>`;
-
-  const tasksAndWins=`
-    <section class="card">
-      <div class="hd"><h3>Active Agent Tasks (${state.tasks.filter(t=>!t.done).length})</h3><button class="btn sm link" data-act="tasks-clear">Clear Done</button></div>
-      ${state.tasks.length?`<ul class="list">${state.tasks.slice(-7).reverse().map(t=>`<li><label class="chk"><input type="checkbox" data-field="task" data-id="${t.id}" ${t.done?'checked':''}></label><div style="${t.done?'text-decoration:line-through;color:var(--ink-2)':''}"><span class="tag">${esc((AG[t.agent]||AG.aura).name)}</span> ${esc(t.title)}</div></li>`).join('')}</ul>`:'<p class="hint small">Ask Aura for your Morning Brief to issue today’s domain tasks.</p>'}
-      <div class="sec">
-        <h3>Win Log &amp; Momentum</h3>
-        <form class="inline" data-form="win">
-          <input type="text" placeholder="Log a win (shipped an offer, hit workout, great family moment)…" autocomplete="off">
-          <button class="btn sm indigo" type="submit">Log Win</button>
-        </form>
-        ${state.wins.length?`<ul class="list" style="margin-top:6px">${state.wins.slice(-4).reverse().map(w=>`<li><div>✓ ${esc(w.t)}</div><span class="hint small mono">${esc(w.d.slice(5))}</span></li>`).join('')}</ul>`:''}
-      </div>
-    </section>`;
+  const todayStr=dkey();
+  const viewDate=selectedDateStr||todayStr;
+  const isToday=(viewDate===todayStr);
+  const viewDayIdx=parseYmd(viewDate).getDay();
+  const weekDates=weekDatesFor(viewDate);
+  const k=todayStr,ck=isToday?(state.checks[k]||{}):{};
+  const dayList=buildDaySchedule(viewDate);
+  const doneN=isToday?dayList.filter(s=>ck[s.id]).length:0;
+  const pct=dayList.length?Math.round(doneN/dayList.length*100):0;
+  const n=slotNow(),cur=n.cur,b=getBig3(k);
+  const futureItems=(state.customSlots||[]).filter(s=>s.specificDate&&s.specificDate>todayStr).sort((a,b)=>a.specificDate.localeCompare(b.specificDate)||mins(a.t)-mins(b.t));
 
   return `
-    <header class="page-head">
-      <div>
-        <p class="eyebrow">Schedule &amp; Focus · ${esc(prof.wakeTime||'06:00')} Wake-to-Bed Timeline</p>
-        <h1>Daily Schedule, Big 3 &amp; Progression</h1>
-      </div>
-      <div class="row">
-        <button class="btn indigo" data-act="open-morning">${mDone?'Morning Ignition ✓':'Morning Ignition'}</button>
-        <button class="btn" data-act="block-time">+ Block Obligation</button>
-        <button class="btn" data-act="export-ics">Export .ics</button>
-      </div>
-    </header>
-    <div class="grid-2">
-      <div class="stack">${nowCard}${timelineCard}</div>
-      <div class="stack">${big3Card}${focusAndParking}${tasksAndWins}</div>
+    <div class="topic-aura-shell">
+      ${renderTopicAuraStage('schedule','Tell Aura an activity or time to add or shift (e.g. “Dentist at 2:30 PM” or “Workout at 5 PM”)…')}
+
+      <section class="card">
+        <div class="hd">
+          <div>
+            <h3>${DAY_NAMES[viewDayIdx]} · ${esc(viewDate)}${isToday?' (Today)':''} · ${doneN}/${dayList.length} Done</h3>
+            <p class="hint small">Indigo = Next Now · Yellow = In Progress · Green = Done · Red = Overdue</p>
+          </div>
+          <div class="row" style="gap:6px">
+            <input type="date" data-field="sched-date" value="${esc(viewDate)}" style="width:auto;min-height:32px;padding:4px 8px;font-size:12px" aria-label="Choose schedule date">
+            ${!isToday?`<button class="btn xs indigo" type="button" data-act="select-date" data-date="${todayStr}">Today</button>`:''}
+            <button class="btn xs sun" type="button" data-act="block-time">+ Obligation</button>
+            <button class="btn xs" type="button" data-act="add-custom-slot">+ Block</button>
+          </div>
+        </div>
+
+        <div class="day-bar" role="tablist" aria-label="View schedule by day">
+          ${weekDates.map((ds,i)=>`<button type="button" class="${ds===viewDate?'on':''}" data-act="select-date" data-date="${ds}">${DAY_NAMES[i]} ${ds.slice(8)}${ds===todayStr?' •':''}</button>`).join('')}
+        </div>
+        ${isToday?`<div class="bar good"><i style="width:${pct}%"></i></div>`:''}
+
+        <ol class="tl">
+          ${dayList.map(s=>{
+            const isInProg=!!s.isInProgress;
+            const isCur=isToday&&!n.before&&s.id===cur.id&&!ck[s.id]&&!s.isMissed&&!isInProg;
+            const agName=(AG[s.agent]&&AG[s.agent].name)||'Aura';
+            const freqStr=fmtFreq(s.days,s.specificDate);
+            const rowCls=[
+              ck[s.id]?'done':'',
+              isInProg?'in-progress':'',
+              isCur?'cur':'',
+              s.isOverdue?'overdue':'',
+              s.isMissed?'missed':'',
+              s.wasPostponed?'postponed':'',
+              s.isObligation?'ob':'',
+              s.isAutoFill?'autofill':''
+            ].filter(Boolean).join(' ');
+            return `<li class="${rowCls}">
+              <span class="t">${fmtMin(slotMin(s)).replace(' am','a').replace(' pm','p')}${s.dur?`<br><small class="hint" style="font-size:10px">${s.dur}m</small>`:''}</span>
+              <div>
+                <div class="ttl">
+                  <span>${esc(s.title)}</span>
+                  ${s.isObligation?'<span class="tag sun">Obligation</span>':`<span class="tag">${esc(agName)}</span>`}
+                  ${isInProg?'<span class="ryg-pill st-yellow">IN PROGRESS</span>':''}
+                  ${isCur?'<span class="flag">NOW</span>':''}
+                  ${s.isOverdue?'<span class="tag crit">Overdue</span>':''}
+                  ${freqStr!=='Daily'&&!s.isAutoFill?`<span class="freq-pill">${esc(freqStr)}</span>`:''}
+                </div>
+                <p class="det">${esc(s.detail)}</p>
+              </div>
+              <div class="tl-ctrl">
+                ${isToday&&!ck[s.id]?`<button class="btn xs ${isInProg?'in-prog-on':''}" type="button" data-act="slot-progress" data-id="${s.id}" title="${isInProg?'Executing (Yellow) — click to pause':'Mark In Progress (Yellow)'}">▶</button>`:''}
+                ${isToday?`<label class="chk"><input type="checkbox" data-field="slot" data-id="${s.id}" ${ck[s.id]?'checked':''}></label>`:''}
+                <button class="dots-btn" type="button" data-act="slot-menu" data-id="${s.id}" title="Edit, frequency &amp; share" aria-label="Options for ${esc(s.title)}">⋯</button>
+              </div>
+            </li>`;
+          }).join('')}
+        </ol>
+      </section>
+
+      <details class="topic-drawer-card">
+        <summary><span>Upcoming Future Scheduled Items (${futureItems.length})</span><span class="hint small">Dates ahead</span></summary>
+        <div class="topic-drawer-body">
+          ${futureItems.length?`<ul class="list">${futureItems.map(s=>`
+            <li>
+              <div>
+                <span class="tag indigo">${esc(s.specificDate)} · ${fmtMin(mins(s.t))}</span>
+                <b>${esc(s.title)}</b>
+                <p class="hint small">${esc(s.detail)}</p>
+              </div>
+              <div class="row" style="gap:4px">
+                <button class="btn xs" type="button" data-act="select-date" data-date="${esc(s.specificDate)}">Open Day</button>
+                <button class="dots-btn" type="button" data-act="slot-menu" data-id="${s.id}" aria-label="Options">⋯</button>
+              </div>
+            </li>`).join('')}</ul>`:'<p class="hint small">No future one-time items queued yet. Tap + on any recipe, exercise, or activity to schedule ahead.</p>'}
+        </div>
+      </details>
+
+      <details class="topic-drawer-card">
+        <summary><span>Big 3, Tasks, Focus Timer &amp; Calendar Export</span><span class="hint small">${state.tasks.filter(t=>!t.done).length} open tasks · ${state.focus[k]||0}m focus</span></summary>
+        <div class="topic-drawer-body">
+          <div>
+            <span class="lab">Today’s Big 3 Outcomes</span>
+            <ul class="big3">
+              ${b.map((x,i)=>`<li class="${x.done?'done':''}"><label class="chk"><input type="checkbox" data-field="big3d" data-i="${i}" ${x.done?'checked':''}></label><input type="text" data-field="big3" data-i="${i}" value="${esc(x.t)}" placeholder="${i===0?'#1 Revenue / Venture / Career move':'Outcome #'+(i+1)}"></li>`).join('')}
+            </ul>
+          </div>
+          <div>
+            <div class="hd"><span class="lab" style="margin:0">Focus Timer &amp; Shift</span><div class="row"><button class="btn xs" data-act="shift" data-n="-15">−15m</button><button class="btn xs" data-act="shift" data-n="15">+15m</button><button class="btn xs" data-act="export-ics">Export .ics</button></div></div>
+            ${focus?`<div class="clock" id="clock" style="font-size:34px">${fmtClock(focus.end-Date.now())}</div><button class="btn sm" data-act="focus-end">Finish Focus</button>`
+            :`<div class="row" style="margin-top:6px"><button class="btn xs indigo" data-act="focus-start" data-min="25">25m Sprint</button><button class="btn xs" data-act="focus-start" data-min="45">45m Deep</button><button class="btn xs" data-act="social" data-n="5">+5m Social (${state.social[k]||0}/${state.budget}m)</button></div>`}
+          </div>
+          ${state.tasks.length?`<div><div class="hd"><span class="lab" style="margin:0">Active Tasks</span><button class="btn xs link" data-act="tasks-clear">Clear Done</button></div><ul class="list">${state.tasks.slice(-6).reverse().map(t=>`<li><label class="chk"><input type="checkbox" data-field="task" data-id="${t.id}" ${t.done?'checked':''}></label><div style="${t.done?'text-decoration:line-through;color:var(--ink-2)':''}"><span class="tag">${esc((AG[t.agent]||AG.aura).name)}</span> ${esc(t.title)}</div>${renderPlusBtn(t.title,t.agent,'Scheduled from task list',30)}</li>`).join('')}</ul></div>`:''}
+          <form class="inline" data-form="park"><input type="text" id="parkIn" placeholder="Park a distraction for later…"><button class="btn xs" type="submit">Park</button></form>
+          ${state.parking.length?`<ul class="list">${state.parking.slice(-4).reverse().map(p=>`<li><div>${esc(p.t)}</div><button class="btn xs link" data-act="park-del" data-id="${p.id}">Clear</button></li>`).join('')}</ul>`:''}
+        </div>
+      </details>
     </div>`;
 }
 
-/* ---------- Separated Topic 1: Body & Fitness (#body) ---------- */
+/* ---------- Guided Topic 2: Body & Fitness (#body) ---------- */
 function viewBody(){
   const k=dkey(),prof=state.profile||{},wTarget=prof.waterTarget||10;
   const wat=state.water[k]||0,wDone=state.workoutDone[k]||{};
   const watPct=Math.min(100,Math.round(wat/wTarget*100));
-  const bodyBlocks=buildDaySchedule(new Date().getDay()).filter(s=>s.agent==='body');
+  const workouts=activeWorkouts();
+  const bodyBlocks=buildDaySchedule(dkey()).filter(s=>s.agent==='body');
   const ck=state.checks[k]||{};
 
   return `
-    <header class="page-head">
-      <div><p class="eyebrow">Body Agent · ${esc(prof.workoutStyle||'Movement, Fitness & Hydration')}</p><h1>Body, Workouts &amp; Physical Recovery</h1></div>
-      <div class="row">
-        <span class="tag ${wat>=wTarget?'good':'indigo'}">Hydration: ${wat} / ${wTarget} glasses</span>
-        <a class="btn sm" href="#meals">Open Meals &amp; Nutrition →</a>
-      </div>
-    </header>
-    ${domainIntegrationsBar('body',[
-      {svc:'gcalendar',op:'WRITE',key:'gcal_push_now',label:'Google Calendar: Lock Workout Window'},
-      {svc:'youtube_ios',op:'WRITE',key:'ios_reminders_push',label:'iOS Reminders: Sync Recovery Checklist'}
-    ])}
-    <div class="grid-2">
-      <div class="stack">
-        <section class="card">
-          <div class="hd"><h3>Forced Daily Workouts &amp; Wellbeing Resets</h3><span class="tag">${esc(prof.workoutStyle||'Strength')}</span></div>
-          ${WORKOUTS.map(w=>`
-            <div class="card soft">
-              <div class="hd">
-                <div><b>${esc(w.name)}</b><p class="hint small">${esc(w.focus)}</p></div>
-                <button class="btn sm ${wDone[w.id]?'solid':'indigo'}" data-act="workout-toggle" data-id="${w.id}">${wDone[w.id]?'Completed ✓':'Mark Done'}</button>
-              </div>
-              <ul class="list">${w.blocks.map(b=>`<li><div>• ${esc(b)}</div></li>`).join('')}</ul>
-            </div>
-          `).join('')}
-        </section>
-      </div>
-      <div class="stack">
-        <section class="card">
-          <div class="hd"><h3>Hydration &amp; Physical Targets</h3><span class="ryg-pill st-${wat>=wTarget?'green':wat>=wTarget*0.5?'yellow':'red'}">${watPct}%</span></div>
-          <p class="stat">${wat} <small>/ ${wTarget} glasses today</small></p>
-          <div class="bar good"><i style="width:${watPct}%"></i></div>
-          <div class="row">
-            <button class="btn sm indigo" data-act="water" data-n="1">+1 Glass (8oz)</button>
-            <button class="btn sm" data-act="water" data-n="2">+2 Bottle (16oz)</button>
-            <button class="btn sm" data-act="water" data-n="-1">−1</button>
-          </div>
-          <div class="sec">
-            <div class="grid-2 equal" style="gap:10px">
-              <div class="card soft" style="padding:12px"><span class="lab">Current Weight</span><p class="stat">${esc(prof.weightLbs||'—')} <small>lbs</small></p></div>
-              <div class="card soft" style="padding:12px"><span class="lab">Goal Weight</span><p class="stat">${esc(prof.goalWeightLbs||'—')} <small>lbs</small></p></div>
-            </div>
-          </div>
-        </section>
+    <div class="topic-aura-shell">
+      ${renderTopicAuraStage('body','Tell Aura your water, weight, or a workout to add (e.g. “2 glasses water” or “20 min kettlebell flow”)…')}
 
-        <section class="card">
-          <h3>Today’s Body &amp; Sleep Blocks</h3>
+      <section class="card">
+        <div class="hd">
+          <div class="topic-metric-row">
+            <span class="ryg-pill st-${wat>=wTarget?'green':wat>=wTarget*0.5?'yellow':'red'}">Hydration ${wat}/${wTarget} (${watPct}%)</span>
+            ${prof.weightLbs?`<span class="tag">Weight: ${esc(prof.weightLbs)}${prof.goalWeightLbs?' → '+esc(prof.goalWeightLbs):''} lbs</span>`:''}
+          </div>
+          <div class="row" style="gap:6px">
+            <button class="btn xs indigo" data-act="water" data-n="1">+1 Glass</button>
+            <button class="btn xs" data-act="water" data-n="2">+2 Bottle</button>
+            <a class="btn xs link" href="#meals">Meals →</a>
+          </div>
+        </div>
+        <div class="bar good"><i style="width:${watPct}%"></i></div>
+
+        <h3 style="margin-top:4px;margin-bottom:2px">Workouts &amp; Exercises (${workouts.length})</h3>
+        ${workouts.map(w=>`
+          <div class="card soft" style="padding:12px 14px">
+            <div class="hd">
+              <div>
+                <b>${esc(w.name)}</b>
+                <p class="hint small">${esc(w.focus)}</p>
+              </div>
+              <div class="row" style="gap:6px">
+                ${renderPlusBtn(w.name,'body',w.focus,40)}
+                <button class="btn xs ${wDone[w.id]?'solid':'indigo'}" data-act="workout-toggle" data-id="${w.id}">${wDone[w.id]?'Done ✓':'Mark Done'}</button>
+              </div>
+            </div>
+            <details style="margin-top:4px">
+              <summary class="hint small" style="cursor:pointer">Exercises &amp; drills (${(w.blocks||[]).length})</summary>
+              <ul class="list" style="margin-top:6px">${(w.blocks||[]).map(b=>`<li><div>${esc(b)}</div>${renderPlusBtn(clip(b,46),'body',w.name,20)}</li>`).join('')}</ul>
+            </details>
+          </div>
+        `).join('')}
+      </section>
+
+      <details class="topic-drawer-card">
+        <summary><span>Today’s Body &amp; Recovery Blocks (${bodyBlocks.length})</span><span class="hint small">Track execution</span></summary>
+        <div class="topic-drawer-body">
           <ul class="list">
-            ${bodyBlocks.map(s=>`
-              <li>
+            ${bodyBlocks.map(s=>{
+              const inP=!!s.isInProgress;
+              return `<li>
                 <label class="chk"><input type="checkbox" data-field="slot" data-id="${s.id}" ${ck[s.id]?'checked':''}></label>
                 <div><b>${esc(s.title)}</b> <span class="mono small">(${fmtMin(slotMin(s))})</span><p class="hint small">${esc(s.detail)}</p></div>
-              </li>
-            `).join('')}
+                <div class="row" style="gap:4px">
+                  <button class="btn xs ${inP?'in-prog-on':''}" type="button" data-act="slot-progress" data-id="${s.id}" title="Mark In Progress (Yellow)">▶</button>
+                  ${renderPlusBtn(s.title,'body',s.detail,s.dur||45)}
+                </div>
+              </li>`;
+            }).join('')}
           </ul>
-        </section>
-      </div>
+        </div>
+      </details>
     </div>`;
 }
 
-/* ---------- Separated Topic 2: Meals & Nutrition (#meals) ---------- */
+/* ---------- Guided Topic 3: Meals & Nutrition (#meals) ---------- */
 function viewMeals(){
   const k=dkey(),prof=state.profile||{},pTarget=prof.proteinTarget||180;
   const prot=state.protein[k]||0,protPct=Math.min(100,Math.round(prot/pTarget*100));
@@ -772,49 +847,52 @@ function viewMeals(){
     const r=recs.find(x=>x.id===state.mealPlan[d])||RECIPES.find(x=>x.id===state.mealPlan[d])||recs[0];
     if(r&&r.ingredients){
       r.ingredients.forEach(ing=>{
-        if(!seen[ing.item]){
-          seen[ing.item]=true;
-          (shopMap[ing.cat]=shopMap[ing.cat]||[]).push(ing.item);
-        }
+        if(!seen[ing.item]){seen[ing.item]=true;(shopMap[ing.cat]=shopMap[ing.cat]||[]).push(ing.item);}
       });
     }
   });
-  state.customGroceries.forEach(g=>{
-    if(!seen[g]){seen[g]=true;shopMap['Pantry'].push(g);}
-  });
+  state.customGroceries.forEach(g=>{if(!seen[g]){seen[g]=true;shopMap['Pantry'].push(g);}});
 
   return `
-    <header class="page-head">
-      <div>
-        <p class="eyebrow">Nourish Agent · ${esc(prof.dietStyle||'High-Protein Whole Foods')}</p>
-        <h1>Meals, High-Protein Recipes &amp; Shopping List</h1>
-      </div>
-      <div class="row">
-        <span class="tag ${prot>=pTarget?'good':'indigo'}">Protein: ${prot}g / ${pTarget}g</span>
-        <button class="btn sm indigo" data-act="prot" data-n="40">+40g Protein</button>
-        <a class="btn sm" href="#prefs">Edit Favorite Dishes</a>
-      </div>
-    </header>
-    ${domainIntegrationsBar('meals',[
-      {svc:'gsheets',op:'WRITE',key:'gsheets_grocery',label:'Google Sheets: Sync Weekly Grocery List'},
-      {svc:'youtube_ios',op:'WRITE',key:'ios_reminders_push',label:'Apple Reminders: Push Grocery Checklist'},
-      {svc:'imessage',op:'WRITE',key:'imessage_wife',label:'Apple Messages: Text Partner Tonight’s Recipe'}
-    ])}
-    <div class="grid-2">
-      <div class="stack">
-        <section class="card">
-          <div class="hd"><h3>Daily Protein Target</h3><span class="ryg-pill st-${prot>=pTarget?'green':prot>=pTarget*0.5?'yellow':'red'}">${protPct}%</span></div>
-          <p class="stat">${prot}g <small>/ ${pTarget}g goal</small></p>
-          <div class="bar good"><i style="width:${protPct}%"></i></div>
-          <div class="row">
-            <button class="btn sm indigo" data-act="prot" data-n="30">+30g</button>
-            <button class="btn sm" data-act="prot" data-n="50">+50g</button>
-            <button class="btn sm" data-act="prot" data-n="-20">−20g</button>
-          </div>
-        </section>
+    <div class="topic-aura-shell">
+      ${renderTopicAuraStage('meals','Tell Aura a dish to add or log protein (e.g. “Add Grilled Mahi Mahi Tacos 52g” or “Log 40g shake”)…')}
 
-        <section class="card">
-          <div class="hd"><h3>Weekly High-Protein Meal Plan</h3><span class="hint small">From your Favorite Dishes</span></div>
+      <section class="card">
+        <div class="hd">
+          <span class="ryg-pill st-${prot>=pTarget?'green':prot>=pTarget*0.5?'yellow':'red'}">Protein Today: ${prot}g / ${pTarget}g (${protPct}%)</span>
+          <div class="row" style="gap:6px">
+            <button class="btn xs indigo" data-act="prot" data-n="40">+40g</button>
+            <button class="btn xs" data-act="prot" data-n="25">+25g</button>
+            <button class="btn xs" data-act="prot" data-n="-20">−20g</button>
+          </div>
+        </div>
+        <div class="bar good"><i style="width:${protPct}%"></i></div>
+
+        <div class="hd" style="margin-top:4px"><h3 style="margin:0">High-Protein Recipes (${recs.length})</h3><a class="btn xs link" href="#prefs">Manage Favorites</a></div>
+        <ul class="list">
+          ${recs.map(r=>`
+            <li>
+              <div>
+                <div class="row" style="gap:6px">
+                  <b>${esc(r.name)}</b>
+                  <span class="tag good">${r.protein}g protein</span>
+                  <span class="hint small">${esc(r.prep||'15 min')}</span>
+                </div>
+                <details style="margin-top:4px">
+                  <summary class="hint small" style="cursor:pointer">Prep steps &amp; ingredients</summary>
+                  <p class="hint small" style="margin:6px 0">${esc(r.steps||'')}</p>
+                  <p class="small"><b>Ingredients:</b> ${(r.ingredients||[]).map(i=>esc(i.item)).join(' · ')}</p>
+                </details>
+              </div>
+              ${renderPlusBtn('Prep: '+r.name,'meals',`${r.protein}g protein · ${r.prep||'20 min'}`,35)}
+            </li>
+          `).join('')}
+        </ul>
+      </section>
+
+      <details class="topic-drawer-card">
+        <summary><span>Weekly Meal Plan (Mon–Sun)</span><span class="hint small">Select nightly recipe</span></summary>
+        <div class="topic-drawer-body">
           <table class="tbl">
             <thead><tr><th>Day</th><th>Selected High-Protein Recipe</th><th>Protein</th></tr></thead>
             <tbody>
@@ -822,415 +900,344 @@ function viewMeals(){
                 const curR=recs.find(r=>r.id===state.mealPlan[d])||RECIPES.find(r=>r.id===state.mealPlan[d])||recs[0];
                 return `<tr>
                   <td><b>${d}</b></td>
-                  <td>
-                    <select data-field="meal-day" data-day="${d}">
-                      ${recs.map(r=>`<option value="${r.id}" ${r.id===curR.id?'selected':''}>${esc(r.name)} (${r.protein}g)</option>`).join('')}
-                    </select>
-                  </td>
+                  <td><select data-field="meal-day" data-day="${d}">${recs.map(r=>`<option value="${r.id}" ${r.id===curR.id?'selected':''}>${esc(r.name)} (${r.protein}g)</option>`).join('')}</select></td>
                   <td class="mono"><b>${curR.protein}g</b></td>
                 </tr>`;
               }).join('')}
             </tbody>
           </table>
-        </section>
+        </div>
+      </details>
 
-        <section class="card">
-          <div class="hd"><h3>Your Active High-Protein Recipes (${recs.length})</h3><a class="btn sm link" href="#prefs">+ Add/Manage Favorites</a></div>
-          ${recs.map(r=>`
-            <details class="sec" style="padding-top:10px">
-              <summary style="cursor:pointer;font-weight:600">${esc(r.name)} — <span class="tag good">${r.protein}g protein</span> <span class="hint small">(${r.cals||550} kcal · ${r.prep||'15 min'})</span></summary>
-              <p class="hint" style="margin:8px 0">${esc(r.steps||'')}</p>
-              <p class="small"><b>Ingredients:</b> ${(r.ingredients||[]).map(i=>esc(i.item)).join(' · ')}</p>
-            </details>
-          `).join('')}
-        </section>
-      </div>
-
-      <div class="stack">
-        <section class="card">
-          <div class="hd">
-            <div><h3>Weekly Grocery Shopping List</h3><p class="hint small">Auto-built from your Weekly Meal Plan</p></div>
-            <button class="btn sm" data-act="copy-grocery">Copy List</button>
+      <details class="topic-drawer-card">
+        <summary><span>Weekly Grocery Shopping List</span><span class="hint small">Auto-built from meal plan</span></summary>
+        <div class="topic-drawer-body">
+          <div class="row" style="justify-content:space-between">
+            <form class="inline" data-form="grocery" style="flex:1"><input type="text" placeholder="Add grocery item…"><button class="btn xs" type="submit">Add</button></form>
+            <button class="btn xs" data-act="copy-grocery">Copy</button>
           </div>
-          <form class="inline" data-form="grocery">
-            <input type="text" placeholder="Add extra grocery item (e.g., Sparkling water, kids snacks)…" autocomplete="off">
-            <button class="btn sm" type="submit">Add</button>
-          </form>
-          ${Object.keys(shopMap).map(cat=>`
+          ${Object.keys(shopMap).map(cat=>shopMap[cat].length?`
             <div>
               <span class="lab">${esc(cat)}</span>
               <ul class="list">
                 ${shopMap[cat].map(item=>{
                   const ck=!!state.groceryChecked[item];
-                  return `<li>
-                    <label class="chk" style="min-height:30px;min-width:30px"><input type="checkbox" data-field="groc-chk" data-item="${esc(item)}" ${ck?'checked':''}></label>
-                    <div style="${ck?'text-decoration:line-through;color:var(--ink-2)':''}">${esc(item)}</div>
-                  </li>`;
+                  return `<li><label class="chk" style="min-height:28px;min-width:28px"><input type="checkbox" data-field="groc-chk" data-item="${esc(item)}" ${ck?'checked':''}></label><div style="${ck?'text-decoration:line-through;color:var(--ink-2)':''}">${esc(item)}</div></li>`;
                 }).join('')}
               </ul>
-            </div>
-          `).join('')}
-          <button class="btn sm link" data-act="clear-grocery-checks">Uncheck All for Next Week</button>
-        </section>
-      </div>
+            </div>`:'').join('')}
+          <button class="btn xs link" data-act="clear-grocery-checks">Uncheck All</button>
+        </div>
+      </details>
     </div>`;
 }
 
+/* ---------- Guided Topic 4: Markets (#markets) ---------- */
 function viewMarkets(){
   const k=dkey(),rules=state.tradeRules;
   const todayTrades=state.trades.filter(t=>t.date===k);
   const todayPnl=todayTrades.reduce((a,t)=>a+(+t.pnl||0),0);
-  const totalPnl=state.trades.reduce((a,t)=>a+(+t.pnl||0),0);
   const allChecked=rules.checklist.every(Boolean);
 
   return `
-    <header class="page-head">
-      <div><p class="eyebrow">Ticker Agent · Morning Trading Desk (Hard Stop: ${esc(rules.stopTime)} AM)</p><h1>Stock Market Insights &amp; Trade Discipline</h1></div>
-      <div class="row">
-        <span class="tag ${todayPnl>=0?'good':'crit'}">Today P&amp;L: $${todayPnl}</span>
-        <span class="tag">Total Logged: $${totalPnl}</span>
-      </div>
-    </header>
-    ${domainIntegrationsBar('ticker',[
-      {svc:'gsheets',op:'WRITE',key:'gsheets_trades',label:'Google Sheets: Sync Morning Trade Journal & P&L'},
-      {svc:'gcalendar',op:'WRITE',key:'gcal_push_now',label:'Google Calendar: Lock Morning Market Window'}
-    ])}
-    <div class="grid-2">
-      <div class="stack">
-        <section class="card sun">
-          <div class="hd"><h3>Pre-Trade Impulse Gate</h3><span class="tag sun">Hard Stop: ${esc(rules.stopTime)} AM</span></div>
-          <p class="hint">Check all 3 boxes before entering any morning trade so you trade setups—not dopamine:</p>
-          <label class="row" style="cursor:pointer"><input type="checkbox" data-field="tr-chk" data-i="0" ${rules.checklist[0]?'checked':''}> <span><b>1. Setup &amp; Catalyst:</b> Clear support/resistance level + volume (not chasing green candles).</span></label>
-          <label class="row" style="cursor:pointer"><input type="checkbox" data-field="tr-chk" data-i="1" ${rules.checklist[1]?'checked':''}> <span><b>2. Defined Risk:</b> Hard stop-loss is set inside my $${rules.maxLoss} daily max loss limit.</span></label>
-          <label class="row" style="cursor:pointer"><input type="checkbox" data-field="tr-chk" data-i="2" ${rules.checklist[2]?'checked':''}> <span><b>3. Time Window:</b> It is before ${esc(rules.stopTime)} AM and I have taken fewer than ${rules.maxTrades} trades today (${todayTrades.length}/${rules.maxTrades} used).</span></label>
-          <p class="small"><b>Status:</b> ${allChecked?'<span class="tag good">Cleared to Execute A+ Setup</span>':'<span class="tag crit">DO NOT TRADE YET — Complete Checklist</span>'}</p>
-        </section>
+    <div class="topic-aura-shell">
+      ${renderTopicAuraStage('markets','Tell Aura a ticker to watch or log a trade P&L (e.g. “Watch AMD breakout 145” or “+180 NVDA”)…')}
 
-        <section class="card">
-          <div class="hd"><h3>Morning Watchlist &amp; Catalysts</h3></div>
-          <ul class="list">
-            ${state.watchlist.map(w=>`
-              <li>
-                <div>
-                  <b>${esc(w.sym)}</b> <span class="tag">${esc(w.bias)}</span> · <span class="mono small">${esc(w.level)}</span>
-                  <p class="hint small">${esc(w.note)}</p>
-                </div>
-                <div class="row">
-                  <a class="btn sm link" href="https://www.tradingview.com/chart/?symbol=${ encodeURIComponent(w.sym) }" target="_blank" rel="noopener">Chart ↗</a>
-                  <button class="btn sm link" data-act="watch-del" data-id="${w.id}">×</button>
-                </div>
-              </li>
-            `).join('')}
-          </ul>
-          <form class="grid-3" data-form="watch" style="gap:8px;margin-top:8px">
-            <input type="text" name="sym" placeholder="Ticker (e.g. AAPL)" required>
-            <input type="text" name="level" placeholder="Key level / trigger" required>
-            <div class="inline"><input type="text" name="note" placeholder="Catalyst / thesis"><button class="btn sm indigo" type="submit">Add</button></div>
-          </form>
-        </section>
-      </div>
+      <section class="card">
+        <div class="hd">
+          <div class="topic-metric-row">
+            <span class="tag ${todayPnl>=0?'good':'crit'}">Today P&amp;L: $${todayPnl}</span>
+            <span class="tag sun">Hard Stop: ${esc(rules.stopTime)} AM (${todayTrades.length}/${rules.maxTrades})</span>
+          </div>
+          <span class="ryg-pill st-${allChecked?'green':'yellow'}">${allChecked?'Pre-Trade Cleared':'Checklist Pending'}</span>
+        </div>
 
-      <div class="stack">
-        <section class="card">
-          <h3>Log a Morning Trade</h3>
+        <h3 style="margin-top:4px;margin-bottom:2px">Morning Watchlist &amp; Setups (${state.watchlist.length})</h3>
+        <ul class="list">
+          ${state.watchlist.map(w=>`
+            <li>
+              <div>
+                <b>${esc(w.sym)}</b> <span class="tag">${esc(w.bias)}</span> · <span class="mono small">${esc(w.level)}</span>
+                <p class="hint small">${esc(w.note)}</p>
+              </div>
+              <div class="row" style="gap:4px">
+                ${renderPlusBtn('Review '+w.sym+' Trade Setup','ticker',w.level+' · '+w.note,30)}
+                <a class="btn xs" href="https://www.tradingview.com/chart/?symbol=${encodeURIComponent(w.sym)}" target="_blank" rel="noopener">Chart ↗</a>
+                <button class="btn xs link" data-act="watch-del" data-id="${w.id}">×</button>
+              </div>
+            </li>
+          `).join('')}
+        </ul>
+        <form class="grid-3" data-form="watch" style="gap:8px;margin-top:4px">
+          <input type="text" name="sym" placeholder="Ticker (e.g. AAPL)" required>
+          <input type="text" name="level" placeholder="Key level / trigger" required>
+          <div class="inline"><input type="text" name="note" placeholder="Catalyst"><button class="btn xs indigo" type="submit">Add</button></div>
+        </form>
+      </section>
+
+      <details class="topic-drawer-card">
+        <summary><span>Pre-Trade 3-Step Impulse Gate</span><span class="hint small">${allChecked?'Cleared':'3 checks required'}</span></summary>
+        <div class="topic-drawer-body">
+          <label class="row" style="cursor:pointer"><input type="checkbox" data-field="tr-chk" data-i="0" ${rules.checklist[0]?'checked':''}> <span><b>1. Setup &amp; Catalyst:</b> Clear level + volume (no chasing).</span></label>
+          <label class="row" style="cursor:pointer"><input type="checkbox" data-field="tr-chk" data-i="1" ${rules.checklist[1]?'checked':''}> <span><b>2. Defined Risk:</b> Hard stop inside $${rules.maxLoss} daily max loss.</span></label>
+          <label class="row" style="cursor:pointer"><input type="checkbox" data-field="tr-chk" data-i="2" ${rules.checklist[2]?'checked':''}> <span><b>3. Time Window:</b> Before ${esc(rules.stopTime)} AM (${todayTrades.length}/${rules.maxTrades} used).</span></label>
+        </div>
+      </details>
+
+      <details class="topic-drawer-card">
+        <summary><span>Trade Journal &amp; Log (${state.trades.length})</span><span class="hint small">Record setups</span></summary>
+        <div class="topic-drawer-body">
           <form class="grid-3" data-form="trade" style="gap:8px">
-            <input type="text" name="sym" placeholder="Ticker (e.g. NVDA)" required>
-            <input type="number" name="pnl" placeholder="Net P&L $ (e.g. 150 or -80)" required>
-            <div class="inline"><input type="text" name="setup" placeholder="Setup / lesson learned" required><button class="btn sm indigo" type="submit">Log</button></div>
+            <input type="text" name="sym" placeholder="Ticker" required>
+            <input type="number" name="pnl" placeholder="P&L $ (150 or -80)" required>
+            <div class="inline"><input type="text" name="setup" placeholder="Setup / lesson" required><button class="btn xs indigo" type="submit">Log</button></div>
           </form>
-          <table class="tbl" style="margin-top:10px">
-            <thead><tr><th>Date</th><th>Ticker</th><th>Setup &amp; Notes</th><th>P&amp;L</th></tr></thead>
+          <table class="tbl">
+            <thead><tr><th>Date</th><th>Ticker</th><th>Setup</th><th>P&amp;L</th></tr></thead>
             <tbody>
-              ${state.trades.slice().reverse().map(t=>`
-                <tr>
-                  <td class="mono small">${esc(t.date.slice(5))}</td>
-                  <td><b>${esc(t.sym)}</b></td>
-                  <td class="small">${esc(t.setup)}</td>
-                  <td class="mono"><span class="tag ${(+t.pnl)>=0?'good':'crit'}">${(+t.pnl)>=0?'+$'+t.pnl:'-$'+Math.abs(t.pnl)}</span></td>
-                </tr>
-              `).join('')}
+              ${state.trades.slice().reverse().map(t=>`<tr><td class="mono small">${esc(t.date.slice(5))}</td><td><b>${esc(t.sym)}</b></td><td class="small">${esc(t.setup)}</td><td class="mono"><span class="tag ${(+t.pnl)>=0?'good':'crit'}">${(+t.pnl)>=0?'+$'+t.pnl:'-$'+Math.abs(t.pnl)}</span></td></tr>`).join('')}
             </tbody>
           </table>
-        </section>
-      </div>
+        </div>
+      </details>
     </div>`;
 }
 
+/* ---------- Guided Topic 5: Deals & Arbitrage (#deals) ---------- */
 function viewDeals(){
   const totalProfit=state.flips.reduce((a,f)=>a+((+f.sell||0)-(+f.buy||0)-(+f.fees||0)),0);
-  const city=(state.profile&&state.profile.city)||'Local';
   return `
-    <header class="page-head">
-      <div><p class="eyebrow">Scout Agent · Deal Hunter, Arbitrage &amp; Reseller Engine</p><h1>Marketplaces, Liquidators &amp; Flip Tracker</h1></div>
-      <div class="row">
-        <span class="tag good">Pipeline Net Profit: $${totalProfit}</span>
-        <button class="btn sm indigo" data-act="focus-start" data-min="30">Start 30m Deal-Hunt Timer</button>
-      </div>
-    </header>
-    ${domainIntegrationsBar('scout',[
-      {svc:'facebook',op:'READ',key:'fb_marketplace_read',label:'Facebook Marketplace: Scan Local Deals'},
-      {svc:'facebook',op:'WRITE',key:'fb_listing_write',label:'Facebook Marketplace: Generate & Copy Listing'},
-      {svc:'gsheets',op:'MODIFY',key:'gsheets_flips',label:'Google Sheets: Sync Reseller Flip Ledger'},
-      {svc:'gmail',op:'READ',key:'gmail_read_deals',label:'Gmail: Scan Slickdeals & Liquidator Alerts'}
-    ])}
-    <div class="grid-2">
-      <div class="stack">
-        <section class="card">
-          <div class="hd"><h3>Target Deal Watchlist &amp; 1-Click Marketplace Launchers</h3><span class="tag">${esc(city)} + Online</span></div>
-          <p class="hint small">Click any marketplace below a target item to search live listings immediately without mindless browsing.</p>
-          ${state.hunts.length?`<ul class="list">
-            ${state.hunts.map(h=>{
-              const q=encodeURIComponent(h.item);
-              const estMargin=h.estSell>0?(h.estSell-h.maxBuy):0;
-              return `<li>
-                <div>
-                  <b>${esc(h.item)}</b> <span class="tag">${esc(h.purpose)}</span>
-                  <p class="hint small">Max Buy: <b class="mono">$${h.maxBuy}</b> ${h.estSell?`· Target Resale: <b class="mono">$${h.estSell}</b> (Est. +$${estMargin})`:''}</p>
-                  <div class="row" style="margin-top:6px">
-                    <a class="btn sm" href="https://www.facebook.com/marketplace/search/?query=${q}" target="_blank" rel="noopener">FB Marketplace ↗</a>
-                    <a class="btn sm" href="https://offerup.com/search?q=${q}" target="_blank" rel="noopener">OfferUp ↗</a>
-                    <a class="btn sm" href="https://www.ebay.com/sch/i.html?_nkw=${q}&LH_Sold=1&LH_Complete=1" target="_blank" rel="noopener">eBay Sold Comps ↗</a>
-                    <a class="btn sm" href="https://slickdeals.net/newsearch.php?q=${q}" target="_blank" rel="noopener">Slickdeals ↗</a>
-                    <button class="btn sm link" data-act="hunt-del" data-id="${h.id}">Remove</button>
-                  </div>
+    <div class="topic-aura-shell">
+      ${renderTopicAuraStage('deals','Tell Aura a deal or flip to hunt (e.g. “Hunt Standing Desk under $180”)…')}
+
+      <section class="card">
+        <div class="hd">
+          <span class="tag good">Pipeline Net Profit: $${totalProfit}</span>
+          <button class="btn xs indigo" data-act="focus-start" data-min="30">Start 30m Hunt Timer</button>
+        </div>
+        <h3 style="margin-top:4px;margin-bottom:2px">Deal Watchlist Targets (${state.hunts.length})</h3>
+        ${state.hunts.length?`<ul class="list">
+          ${state.hunts.map(h=>{
+            const q=encodeURIComponent(h.item);
+            const estMargin=h.estSell>0?(h.estSell-h.maxBuy):0;
+            return `<li>
+              <div>
+                <b>${esc(h.item)}</b> <span class="tag">${esc(h.purpose)}</span>
+                <p class="hint small">Max Buy: <b class="mono">$${h.maxBuy}</b>${h.estSell?` · Est. Resale: <b class="mono">$${h.estSell}</b> (+$${estMargin})`:''}</p>
+                <div class="row" style="margin-top:6px;gap:4px">
+                  <a class="btn xs" href="https://www.facebook.com/marketplace/search/?query=${q}" target="_blank" rel="noopener">FB ↗</a>
+                  <a class="btn xs" href="https://offerup.com/search?q=${q}" target="_blank" rel="noopener">OfferUp ↗</a>
+                  <a class="btn xs" href="https://www.ebay.com/sch/i.html?_nkw=${q}&LH_Sold=1&LH_Complete=1" target="_blank" rel="noopener">eBay Sold ↗</a>
+                  <button class="btn xs link" data-act="hunt-del" data-id="${h.id}">Remove</button>
                 </div>
-              </li>`;
-            }).join('')}
-          </ul>`:'<p class="hint small">Add your first product to hunt below.</p>'}
-          <form class="grid-3" data-form="hunt" style="gap:8px;margin-top:8px">
-            <input type="text" name="item" placeholder="Product to hunt (e.g. Espresso Machine, Golf Cart)" required>
-            <input type="number" name="maxBuy" placeholder="Max buy price ($)" required>
-            <div class="inline"><input type="number" name="estSell" placeholder="Est resale $ (0 if personal)"><button class="btn sm indigo" type="submit">Add Target</button></div>
-          </form>
-        </section>
+              </div>
+              ${renderPlusBtn('Deal Hunt: '+h.item,'scout',`Max buy $${h.maxBuy} · Timed 30m Scout sweep`,30)}
+            </li>`;
+          }).join('')}
+        </ul>`:'<p class="hint small">Tell Aura above or add a product target below.</p>'}
+        <form class="grid-3" data-form="hunt" style="gap:8px;margin-top:4px">
+          <input type="text" name="item" placeholder="Product to hunt" required>
+          <input type="number" name="maxBuy" placeholder="Max buy $" required>
+          <div class="inline"><input type="number" name="estSell" placeholder="Resale $"><button class="btn xs indigo" type="submit">Add</button></div>
+        </form>
+      </section>
 
-        <section class="card">
-          <h3>Quick Wholesale Liquidators &amp; Arbitrage Portals</h3>
-          <div class="row">
-            <a class="btn sm" href="https://bstock.com/" target="_blank" rel="noopener">B-Stock Supply (Reseller Lots) ↗</a>
-            <a class="btn sm" href="https://www.liquidation.com/" target="_blank" rel="noopener">Liquidation.com ↗</a>
-            <a class="btn sm" href="https://slickdeals.net/" target="_blank" rel="noopener">Slickdeals Frontpage ↗</a>
-            <a class="btn sm" href="https://www.bulq.com/" target="_blank" rel="noopener">BULQ Wholesale ↗</a>
-          </div>
-        </section>
-      </div>
-
-      <div class="stack">
-        <section class="card">
-          <h3>Reseller Flip &amp; Affiliate ROI Calculator + Inventory</h3>
+      <details class="topic-drawer-card">
+        <summary><span>Reseller Flip Inventory &amp; ROI (${state.flips.length})</span><span class="hint small">$${totalProfit} est. net</span></summary>
+        <div class="topic-drawer-body">
           <form class="grid-3" data-form="flip" style="gap:8px">
-            <input type="text" name="item" placeholder="Item / Affiliate Product" required>
-            <input type="number" name="buy" placeholder="Buy Cost ($)" required>
-            <input type="number" name="fees" placeholder="Fees/Ship ($)" value="25" required>
-            <input type="number" name="sell" placeholder="Target Sell ($)" required>
+            <input type="text" name="item" placeholder="Item" required>
+            <input type="number" name="buy" placeholder="Buy $" required>
+            <input type="number" name="fees" placeholder="Fees $" value="25" required>
+            <input type="number" name="sell" placeholder="Sell $" required>
             <select name="status"><option>Sourced / Prep</option><option>Listed (FB + eBay)</option><option>Sold</option></select>
-            <button class="btn sm indigo" type="submit">Add Flip</button>
+            <button class="btn xs indigo" type="submit">Add Flip</button>
           </form>
-          <table class="tbl" style="margin-top:10px">
-            <thead><tr><th>Item</th><th>Buy+Fees</th><th>Sell</th><th>Net / ROI</th><th>Status</th></tr></thead>
+          <table class="tbl">
+            <thead><tr><th>Item</th><th>Buy+Fees</th><th>Sell</th><th>Net/ROI</th><th>Status</th></tr></thead>
             <tbody>
               ${state.flips.map(f=>{
                 const cost=(+f.buy||0)+(+f.fees||0),net=(+f.sell||0)-cost,roi=cost>0?Math.round(net/cost*100):100;
-                return `<tr>
-                  <td><b>${esc(f.item)}</b></td>
-                  <td class="mono">$${cost}</td>
-                  <td class="mono">$${f.sell}</td>
-                  <td class="mono"><span class="tag ${net>0?'good':'crit'}">+$${net} (${roi}%)</span></td>
-                  <td><button class="btn sm link" data-act="flip-cycle" data-id="${f.id}">${esc(f.status)}</button></td>
-                </tr>`;
+                return `<tr><td><b>${esc(f.item)}</b></td><td class="mono">$${cost}</td><td class="mono">$${f.sell}</td><td class="mono"><span class="tag ${net>0?'good':'crit'}">+$${net} (${roi}%)</span></td><td><button class="btn xs link" data-act="flip-cycle" data-id="${f.id}">${esc(f.status)}</button></td></tr>`;
               }).join('')}
             </tbody>
           </table>
-        </section>
-      </div>
+          <div class="row" style="gap:6px"><a class="btn xs" href="https://bstock.com/" target="_blank" rel="noopener">B-Stock ↗</a><a class="btn xs" href="https://slickdeals.net/" target="_blank" rel="noopener">Slickdeals ↗</a><a class="btn xs" href="https://www.liquidation.com/" target="_blank" rel="noopener">Liquidation.com ↗</a></div>
+        </div>
+      </details>
     </div>`;
 }
 
+/* ---------- Guided Topic 6: Home & Auto DIY (#diy) ---------- */
 function viewDiy(){
   const totalSaved=state.projects.reduce((a,p)=>a+(+p.estSave||0),0);
+  const p=state.projects[0];
   return `
-    <header class="page-head">
-      <div><p class="eyebrow">Wrench Agent · Home &amp; Auto Maintenance Guides</p><h1>DIY Projects (AI + YouTube Step-by-Step)</h1></div>
-      <span class="tag good">Sweat Equity Saved: $${totalSaved}</span>
-    </header>
-    ${domainIntegrationsBar('wrench',[
-      {svc:'gdocs',op:'MODIFY',key:'gdocs_diy_sop',label:'Google Docs: Export DIY Repair SOP & Parts List'},
-      {svc:'youtube_ios',op:'WRITE',key:'ios_reminders_push',label:'iOS Reminders: Push Hardware/Auto Store Parts List'}
-    ])}
-    <div class="grid-2">
-      <div class="stack">
-        ${state.projects.length?state.projects.map(p=>`
-          <section class="card">
-            <div class="hd">
-              <div><span class="tag">${esc(p.cat)}</span> <span class="tag good">Saves ~$${p.estSave}</span><h2 style="margin-top:6px">${esc(p.title)}</h2></div>
-              <a class="btn sm indigo" href="https://www.youtube.com/results?search_query=${encodeURIComponent(p.ytQuery||p.title)}" target="_blank" rel="noopener">Watch YouTube Guide ↗</a>
+    <div class="topic-aura-shell">
+      ${renderTopicAuraStage('diy','Tell Aura a home or car project to add (e.g. “Replace bathroom faucet” or “Step: buy 1/2-inch wrench”)…')}
+
+      <section class="card">
+        <div class="hd">
+          <span class="tag good">Sweat Equity Saved: $${totalSaved}</span>
+          ${p?`<a class="btn xs indigo" href="https://www.youtube.com/results?search_query=${encodeURIComponent(p.ytQuery||p.title)}" target="_blank" rel="noopener">YouTube Guide ↗</a>`:''}
+        </div>
+        ${p?`
+          <div class="hd">
+            <div><span class="tag">${esc(p.cat)}</span> <h2 style="margin-top:4px">${esc(p.title)}</h2></div>
+            ${renderPlusBtn('DIY: '+p.title,'wrench','Parts: '+p.parts,60)}
+          </div>
+          <p class="hint small"><b>Tools &amp; Parts:</b> ${esc(p.parts)}</p>
+          <ul class="list">
+            ${p.steps.map((s,idx)=>`
+              <li>
+                <label class="chk" style="min-height:30px;min-width:30px"><input type="checkbox" data-field="diy-step" data-pid="${p.id}" data-idx="${idx}" ${s.done?'checked':''}></label>
+                <div style="${s.done?'text-decoration:line-through;color:var(--ink-2)':''}">${esc(s.t)}</div>
+                ${!s.done?renderPlusBtn('DIY Step: '+clip(s.t,44),'wrench',p.title,30):''}
+              </li>
+            `).join('')}
+          </ul>
+          <form class="inline" data-form="diy-step-add" data-pid="${p.id}"><input type="text" placeholder="Add next step…" autocomplete="off"><button class="btn xs" type="submit">Add Step</button></form>
+        `:'<p class="hint small">No active DIY projects yet. Tell Aura above or open the drawer below.</p>'}
+      </section>
+
+      <details class="topic-drawer-card">
+        <summary><span>Other Projects (${Math.max(0,state.projects.length-1)}) &amp; New DIY Guide</span><span class="hint small">Expand</span></summary>
+        <div class="topic-drawer-body">
+          ${state.projects.slice(1).map(op=>`
+            <div class="card soft">
+              <div class="hd"><div><b>${esc(op.title)}</b> <span class="tag good">~$${op.estSave}</span></div><div class="row" style="gap:4px">${renderPlusBtn('DIY: '+op.title,'wrench',op.parts,60)}<a class="btn xs" href="https://www.youtube.com/results?search_query=${encodeURIComponent(op.ytQuery||op.title)}" target="_blank" rel="noopener">Video ↗</a></div></div>
+              <p class="hint small">${esc(op.parts)}</p>
             </div>
-            <p class="hint small"><b>Tools &amp; Parts Needed:</b> ${esc(p.parts)}</p>
-            <ul class="list">
-              ${p.steps.map((s,idx)=>`
-                <li>
-                  <label class="chk" style="min-height:32px;min-width:32px"><input type="checkbox" data-field="diy-step" data-pid="${p.id}" data-idx="${idx}" ${s.done?'checked':''}></label>
-                  <div style="${s.done?'text-decoration:line-through;color:var(--ink-2)':''}">${esc(s.t)}</div>
-                </li>
-              `).join('')}
-            </ul>
-            <form class="inline" data-form="diy-step-add" data-pid="${p.id}">
-              <input type="text" placeholder="Add next repair/maintenance step…" autocomplete="off">
-              <button class="btn sm" type="submit">Add Step</button>
-            </form>
-          </section>`).join(''):'<section class="card"><p class="hint">No DIY projects yet. Create your first home or car maintenance guide on the right.</p></section>'}
-      </div>
-      <div class="stack">
-        <section class="card">
-          <h3>Create New Home or Car DIY Project</h3>
-          <p class="hint small">Wrench structures your project with a parts checklist and direct YouTube video search so you never stall mid-repair.</p>
-          <form class="stack" data-form="diy-new" style="gap:10px">
-            <div><label class="lab">Project Title</label><input type="text" name="title" placeholder="e.g., Replace Kitchen Disposal or Brake Pads" required></div>
-            <div class="grid-2 equal" style="gap:10px">
-              <div><label class="lab">Category</label><select name="cat"><option>Home Maintenance</option><option>Auto Maintenance</option><option>Yard / Pool</option><option>Garage / Build</option></select></div>
-              <div><label class="lab">Est. Savings vs. Pro ($)</label><input type="number" name="save" placeholder="200" required></div>
-            </div>
-            <div><label class="lab">Tools &amp; Parts Required</label><input type="text" name="parts" placeholder="List sockets, replacement parts, sealant…" required></div>
-            <div><label class="lab">First 3 Steps (comma-separated)</label><input type="text" name="steps" placeholder="Turn off breaker/water, remove mounting ring, install new unit" required></div>
-            <button class="btn indigo" type="submit">Create DIY Guide</button>
+          `).join('')}
+          <form class="stack" data-form="diy-new" style="gap:8px">
+            <span class="lab">Create New DIY Project</span>
+            <input type="text" name="title" placeholder="Project Title" required>
+            <div class="grid-2 equal" style="gap:8px"><select name="cat"><option>Home Maintenance</option><option>Auto Maintenance</option><option>Yard / Pool</option><option>Garage / Build</option></select><input type="number" name="save" placeholder="Est. Savings $" required></div>
+            <input type="text" name="parts" placeholder="Tools & parts needed" required>
+            <input type="text" name="steps" placeholder="Steps (comma-separated)" required>
+            <button class="btn sm indigo" type="submit">Create DIY Guide</button>
           </form>
-        </section>
-      </div>
+        </div>
+      </details>
     </div>`;
 }
 
+/* ---------- Guided Topic 7: Career & Ventures (#launch) ---------- */
 function viewLaunch(){
   const w=week(),g=+state.bridge.goal||0,e=+state.bridge.earned||0,pct=g?Math.min(100,Math.round(e/g*100)):0;
   const stages=['Idea','Validate','Offer','Launch','Revenue'];
-  const prof=state.profile||{};
+  const actV=state.ventures.find(v=>v.active)||state.ventures[0];
+
   return `
-    <header class="page-head">
-      <div><p class="eyebrow">Launch Agent · Business &amp; Career Execution${prof.careerBackground?' ('+esc(prof.careerBackground)+')':''}</p><h1>Career, Ventures &amp; Income Scoreboard</h1></div>
-    </header>
-    ${domainIntegrationsBar('launch',[
-      {svc:'gmail',op:'WRITE',key:'gmail_bd_outreach',label:'Gmail: Draft Warm Partnership / BD Outreach Email'},
-      {svc:'gdocs',op:'WRITE',key:'gdocs_venture_pitch',label:'Google Docs: Draft Venture Partnership 1-Pager'},
-      {svc:'whatsapp',op:'WRITE',key:'whatsapp_bd',label:'WhatsApp: Message Partner / Founder Contact'}
-    ])}
-    <div class="card indigo" style="margin-bottom:20px">
-      <b>The Founder Focus Rule: One Active Venture at a Time.</b> Park secondary business ideas below so you can drive your active venture all the way to revenue.
-    </div>
-    <div class="grid-2">
-      <div class="stack">
-        ${state.ventures.map(v=>`
-          <section class="card" style="${v.active?'border:2px solid var(--indigo-bright)':''}">
+    <div class="topic-aura-shell">
+      ${renderTopicAuraStage('launch','Tell Aura a partner outreach, next action, or business idea (e.g. “Logged outreach convo with founder”)…')}
+
+      <section class="card">
+        <div class="hd">
+          <div class="topic-metric-row">
+            <span class="tag indigo">Convos: ${w.convos||0}/${state.targets.convos}</span>
+            <span class="tag">Shipped: ${w.shipped||0}/${state.targets.shipped}</span>
+          </div>
+          <div class="row" style="gap:4px">
+            <button class="btn xs indigo" data-act="wk" data-k="convos" data-n="1">+1 Convo</button>
+            <button class="btn xs" data-act="wk" data-k="shipped" data-n="1">+1 Shipped</button>
+          </div>
+        </div>
+
+        ${actV?`
+          <div class="card soft">
             <div class="hd">
-              <span class="tag ${v.active?'indigo':''}">${v.active?'ACTIVE VENTURE':'PARKED / SECONDARY'}</span>
-              <div class="row">
-                <button class="btn sm ${v.active?'indigo':''}" data-act="v-active" data-id="${v.id}">${v.active?'Active':'Make Active'}</button>
-                <button class="btn sm link" data-act="v-del" data-id="${v.id}">Delete</button>
-              </div>
+              <span class="tag indigo">ACTIVE VENTURE · Focus Rule</span>
+              ${renderPlusBtn('Deep Work: '+clip(actV.next||actV.name,42),'launch',actV.name,60)}
             </div>
-            <input type="text" data-field="v-name" data-id="${v.id}" value="${esc(v.name)}" style="font-weight:700">
+            <input type="text" data-field="v-name" data-id="${actV.id}" value="${esc(actV.name)}" style="font-weight:700">
             <div class="stages">
-              ${stages.map((s,i)=>`<button type="button" data-act="v-stage" data-id="${v.id}" data-n="${i}" aria-pressed="${v.stage===i}">${s}</button>`).join('')}
+              ${stages.map((s,i)=>`<button type="button" data-act="v-stage" data-id="${actV.id}" data-n="${i}" aria-pressed="${actV.stage===i}">${s}</button>`).join('')}
             </div>
             <div>
-              <label class="lab">Next Shippable Action (Under 60 Mins)</label>
-              <input type="text" data-field="v-next" data-id="${v.id}" value="${esc(v.next)}">
-            </div>
-          </section>
-        `).join('')}
-        <form class="inline" data-form="venture">
-          <input type="text" placeholder="Add new business idea (parks automatically until activated)…" autocomplete="off">
-          <button class="btn" type="submit">Add Idea</button>
-        </form>
-      </div>
-
-      <div class="stack">
-        <section class="card">
-          <h3>Weekly Execution Scoreboard</h3>
-          <div class="grid-3" style="gap:12px">
-            <div class="card soft">
-              <span class="lab">Partner / Lead Convos</span>
-              <p class="stat">${w.convos||0} <small>/ ${state.targets.convos}</small></p>
-              <div class="row"><button class="btn sm" data-act="wk" data-k="convos" data-n="1">+1</button><button class="btn sm" data-act="wk" data-k="convos" data-n="-1">−1</button></div>
-            </div>
-            <div class="card soft">
-              <span class="lab">Offers / Demos Shipped</span>
-              <p class="stat">${w.shipped||0} <small>/ ${state.targets.shipped}</small></p>
-              <div class="row"><button class="btn sm" data-act="wk" data-k="shipped" data-n="1">+1</button><button class="btn sm" data-act="wk" data-k="shipped" data-n="-1">−1</button></div>
-            </div>
-            <div class="card soft">
-              <span class="lab">Deals / Flips Listed</span>
-              <p class="stat">${w.flipsListed||0} <small>/ ${state.targets.flipsListed||5}</small></p>
-              <div class="row"><button class="btn sm" data-act="wk" data-k="flipsListed" data-n="1">+1</button><button class="btn sm" data-act="wk" data-k="flipsListed" data-n="-1">−1</button></div>
+              <label class="lab">Immediate Next Action</label>
+              <input type="text" data-field="v-next" data-id="${actV.id}" value="${esc(actV.next)}">
             </div>
           </div>
-        </section>
+        `:'<p class="hint small">Tell Aura above or open Ventures below to define your #1 active venture.</p>'}
+      </section>
 
-        <section class="card">
-          <h3>Monthly Cashflow Tracker (Consulting + Reselling + Ventures)</h3>
+      <details class="topic-drawer-card">
+        <summary><span>All Ventures &amp; Parked Ideas (${state.ventures.length})</span><span class="hint small">Switch active or schedule</span></summary>
+        <div class="topic-drawer-body">
+          ${state.ventures.map(v=>`
+            <div class="card soft">
+              <div class="hd">
+                <b>${esc(v.name)}</b>
+                <div class="row" style="gap:4px">
+                  ${renderPlusBtn('Venture: '+clip(v.name,42),'launch',v.next,45)}
+                  <button class="btn xs ${v.active?'indigo':''}" data-act="v-active" data-id="${v.id}">${v.active?'Active':'Make Active'}</button>
+                  <button class="btn xs link" data-act="v-del" data-id="${v.id}">×</button>
+                </div>
+              </div>
+              <p class="hint small">${esc(v.next)}</p>
+            </div>
+          `).join('')}
+          <form class="inline" data-form="venture"><input type="text" placeholder="Park a new business idea…"><button class="btn xs" type="submit">Add Idea</button></form>
+        </div>
+      </details>
+
+      <details class="topic-drawer-card">
+        <summary><span>Monthly Cashflow Target ($${e.toLocaleString()} / $${g.toLocaleString()})</span><span class="hint small">${pct}%</span></summary>
+        <div class="topic-drawer-body">
           <div class="grid-2 equal" style="gap:10px">
             <div><label class="lab">Monthly Target ($)</label><input type="text" data-field="bridge-goal" value="${esc(state.bridge.goal)}"></div>
             <div><label class="lab">Earned So Far ($)</label><input type="text" data-field="bridge-earned" value="${esc(state.bridge.earned)}"></div>
           </div>
           <div class="bar good"><i style="width:${pct}%"></i></div>
-          <p class="hint small"><b class="mono">$${e.toLocaleString()}</b> of <b class="mono">$${g.toLocaleString()}</b> (${pct}%)</p>
-        </section>
-      </div>
+        </div>
+      </details>
     </div>`;
 }
 
+/* ---------- Guided Topic 8: Family & Sports (#family) ---------- */
 function viewFamily(){
   const prof=state.profile||{},ideas=activeFamilyIdeas();
   const famHeader=[prof.spouseName,prof.kidsDesc].filter(Boolean).join(' · ')||'Family & Friends';
+
   return `
-    <header class="page-head">
-      <div><p class="eyebrow">Circle Agent · ${esc(famHeader)}</p><h1>Family Bonding &amp; Favorite Sports Planner</h1></div>
-      <a class="btn sm" href="#prefs">Edit Favorite Sports</a>
-    </header>
-    ${domainIntegrationsBar('circle',[
-      {svc:'imessage',op:'WRITE',key:'imessage_wife',label:'Apple Messages: Text Partner Dinner & Family Plan'},
-      {svc:'imessage',op:'WRITE',key:'imessage_sports',label:'Apple Messages: Send Sports Invite'},
-      {svc:'whatsapp',op:'WRITE',key:'whatsapp_family',label:'WhatsApp: Send Family Update'},
-      {svc:'gcalendar',op:'WRITE',key:'gcal_family_sport',label:'Google Calendar: Lock 4:00 PM Family Block'}
-    ])}
-    <div class="grid-2">
-      <div class="stack">
-        <section class="card">
-          <div class="hd"><h3>Tailored Family &amp; Sports Activities</h3><span class="hint small">${esc((prof.favoriteSports||[]).join(', '))}</span></div>
-          <ul class="list">
-            ${ideas.map(f=>`
-              <li>
-                <div>
-                  <span class="tag">${esc(f.sport)}</span> <span class="tag sun">${esc(f.who)}</span> · <span class="mono small">${esc(f.time)}</span>
-                  <div style="font-weight:600;margin-top:4px">${esc(f.title)}</div>
-                  <p class="hint small">${esc(f.note)}</p>
-                </div>
-                <button class="btn sm indigo" data-act="fam-schedule" data-id="${f.id}">Log / Play</button>
-              </li>
-            `).join('')}
-          </ul>
-        </section>
-      </div>
-      <div class="stack">
-        <section class="card">
-          <h3>Family Connection &amp; Sports Memory Log</h3>
+    <div class="topic-aura-shell">
+      ${renderTopicAuraStage('family','Tell Aura a family outing or sport to add (e.g. “Family Pickleball at 4:30 PM” or “Board game night”)…')}
+
+      <section class="card">
+        <div class="hd">
+          <div><h3 style="margin:0">Family &amp; Sports Activities (${ideas.length})</h3><span class="hint small">${esc(famHeader)}</span></div>
+          <a class="btn xs link" href="#prefs">Edit Sports</a>
+        </div>
+        <ul class="list">
+          ${ideas.map(f=>`
+            <li>
+              <div>
+                <span class="tag">${esc(f.sport)}</span> <span class="tag sun">${esc(f.who)}</span> · <span class="mono small">${esc(f.time)}</span>
+                <div style="font-weight:600;margin-top:4px">${esc(f.title)}</div>
+                <p class="hint small">${esc(f.note)}</p>
+              </div>
+              <div class="row" style="gap:4px">
+                ${renderPlusBtn(f.title,'circle',f.note,60)}
+                <button class="btn xs indigo" data-act="fam-schedule" data-id="${f.id}">Log</button>
+              </div>
+            </li>
+          `).join('')}
+        </ul>
+      </section>
+
+      <details class="topic-drawer-card">
+        <summary><span>Family Connection &amp; Sports Memory Log (${state.familyLog.length})</span><span class="hint small">Save moments</span></summary>
+        <div class="topic-drawer-body">
           <form class="stack" data-form="family-log" style="gap:8px">
-            <div class="grid-2 equal" style="gap:8px">
-              <input type="text" name="who" placeholder="Who (e.g. Partner, Kids, Friends)" required>
-              <input type="text" name="activity" placeholder="Sport or activity (e.g. Pickleball, Golf, Dinner)" required>
-            </div>
-            <div class="inline"><input type="text" name="note" placeholder="Highlight or memory from today…" required><button class="btn sm indigo" type="submit">Save</button></div>
+            <div class="grid-2 equal" style="gap:8px"><input type="text" name="who" placeholder="Who (Partner, Kids)" required><input type="text" name="activity" placeholder="Activity / Sport" required></div>
+            <div class="inline"><input type="text" name="note" placeholder="Highlight from today…" required><button class="btn xs indigo" type="submit">Save</button></div>
           </form>
-          <ul class="list" style="margin-top:8px">
-            ${state.familyLog.slice().reverse().map(l=>`
-              <li>
-                <div>
-                  <b>${esc(l.activity)}</b> <span class="tag">${esc(l.who)}</span> <span class="mono small">${esc(l.date.slice(5))}</span>
-                  <p class="hint small">${esc(l.note)}</p>
-                </div>
-              </li>
-            `).join('')}
+          <ul class="list">
+            ${state.familyLog.slice().reverse().map(l=>`<li><div><b>${esc(l.activity)}</b> <span class="tag">${esc(l.who)}</span> <span class="mono small">${esc(l.date.slice(5))}</span><p class="hint small">${esc(l.note)}</p></div></li>`).join('')}
           </ul>
-        </section>
-      </div>
+        </div>
+      </details>
     </div>`;
 }
 
@@ -1361,32 +1368,58 @@ function viewPrefs(){
           <div class="sec">
             <label class="row" style="cursor:pointer;margin-bottom:8px">
               <input type="checkbox" data-field="prof-bool" data-k="auraAudio" ${p.auraAudio?'checked':''} style="width:18px;height:18px;accent-color:var(--indigo-bright)">
-              <span><b>Enable Aura Speaker Audio</b> (Speak readouts &amp; chimes over device speakers)</span>
+              <span><b>Enable Aura Speaker Audio</b> (Speak readouts &amp; check-ins aloud)</span>
             </label>
+
+            <div>
+              <div class="hd" style="margin-bottom:6px">
+                <span class="lab" style="margin:0">Realistic Gemini Voice Personas (Click to Select &amp; Preview)</span>
+                <span class="tag ${p.geminiApiKey?'good':'indigo'}">${p.geminiApiKey?'Gemini HD TTS Active':'Natural Persona Match'}</span>
+              </div>
+              <div class="voice-grid">
+                ${GEMINI_VOICES.map(gv=>{
+                  const sel=(p.auraGeminiVoice||'Aoede')===gv.id;
+                  return `<button type="button" class="voice-card ${sel?'sel':''}" data-act="pref-gemini-voice" data-voice="${gv.id}">
+                    <b>${esc(gv.name)} · ${esc(gv.gender)}</b>
+                    <small>${esc(gv.style)}</small>
+                  </button>`;
+                }).join('')}
+              </div>
+            </div>
+
+            <div class="card soft" style="padding:10px 12px">
+              <div class="hd">
+                <label class="lab" for="geminiKeyIn" style="margin:0">Gemini API Key (Optional · Ultra-Realistic HD Voice)</label>
+                <a class="btn xs link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get Free Key ↗</a>
+              </div>
+              <input type="password" id="geminiKeyIn" data-field="prof" data-k="geminiApiKey" value="${esc(p.geminiApiKey||'')}" placeholder="Optional Google AI Studio key for live Gemini HD voices…">
+              <p class="hint small">Stored privately in your browser only. Without a key, Aura filters out robotic voices and picks your device’s most natural human voice matching your selected persona.</p>
+            </div>
+
             <div class="grid-2 equal" style="gap:10px">
               <div>
-                <label class="lab">Aura Voice</label>
+                <label class="lab">Device Natural Voice Fallback (${voices.length} Natural Voices)</label>
                 <select data-field="prof" data-k="auraVoiceName">
-                  <option value="">Auto (Best Natural English Voice)</option>
+                  <option value="">Auto-Match Selected Gemini Persona</option>
                   ${voices.map(v=>`<option value="${esc(v.name)}" ${p.auraVoiceName===v.name?'selected':''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('')}
                 </select>
               </div>
               <div>
                 <label class="lab">Speech Speed (${esc(p.auraVoiceRate||1.0)}x)</label>
                 <div class="inline">
-                  <input type="range" min="0.8" max="1.35" step="0.05" value="${esc(p.auraVoiceRate||1.0)}" data-field="prof-float" data-k="auraVoiceRate">
+                  <input type="range" min="0.85" max="1.25" step="0.05" value="${esc(p.auraVoiceRate||1.0)}" data-field="prof-float" data-k="auraVoiceRate">
                   <button class="btn sm" type="button" data-act="test-aura-voice">Test Voice</button>
                 </div>
               </div>
             </div>
-            <label class="row" style="cursor:pointer;margin-top:10px">
+            <label class="row" style="cursor:pointer;margin-top:6px">
               <input type="checkbox" data-field="prof-bool" data-k="auraReminders" ${p.auraReminders!==false?'checked':''} style="width:18px;height:18px;accent-color:var(--indigo-bright)">
               <span><b>Periodic Attention Reminders</b> (Upcoming, overdue, or idle nudges while app is open)</span>
             </label>
-            <div style="margin-top:8px">
-              <label class="lab">Reminder / Idle Check Interval</label>
+            <div style="margin-top:4px">
+              <label class="lab">Reminder / Idle Check Interval (Max 10 min)</label>
               <select data-field="prof-float" data-k="auraReminderMins">
-                ${[5,10,15,30].map(m=>`<option value="${m}" ${(+p.auraReminderMins||15)===m?'selected':''}>Every ${m} minutes</option>`).join('')}
+                ${[2,5,8,10].map(m=>`<option value="${m}" ${Math.min(10,+p.auraReminderMins||10)===m?'selected':''}>Every ${m} minutes${m===10?' (Max)':''}</option>`).join('')}
               </select>
             </div>
           </div>
@@ -1632,6 +1665,7 @@ function render(){
   main.innerHTML=fn()+(VIEW==='today'?'':foot());
   renderDrawerNav();
   if(VIEW==='today')bindHomeStage();
+  else if(['schedule','body','meals','launch','markets','deals','diy','family'].indexOf(VIEW)>=0)bindTopicAuraStage(VIEW);
   if(VIEW==='prefs')bindPrefsListeners();
   if(VIEW==='aura'||VIEW==='chief'){const t=$('#thread');if(t&&t.lastElementChild)t.lastElementChild.scrollIntoView({block:'nearest'});}
 }
@@ -1660,8 +1694,8 @@ if(backdropEl)backdropEl.addEventListener('click',closeDrawer);
 const navEl=$('#nav');
 if(navEl)navEl.addEventListener('click',e=>{if(e.target.closest('a'))closeDrawer();});
 
-const homeAuraBtn=$('#homeAuraBtn');
-if(homeAuraBtn)homeAuraBtn.addEventListener('click',()=>{location.hash='today';});
+const homeNavBtn=$('#homeNavBtn');
+if(homeNavBtn)homeNavBtn.addEventListener('click',()=>{if(VIEW==='today')window.scrollTo({top:0,behavior:'smooth'});});
 
 const audioBtn=$('#audioToggleBtn');
 if(audioBtn)audioBtn.addEventListener('click',()=>{
@@ -1695,12 +1729,45 @@ function act(a,el){
     case 'close-modal':clearInterval(breathInterval);$('#modalRoot').innerHTML='';break;
     case 'slot-menu':openSlotMenuModal(d.id);break;
     case 'slot-complete':completeSlot(d.id);break;
+    case 'slot-progress':toggleInProgressSlot(d.id);break;
     case 'slot-postpone':postponeSlot(d.id,30);break;
     case 'slot-miss':markMissedSlot(d.id);break;
+    case 'quick-schedule':{
+      openQuickScheduleModal({
+        title:d.title||'Activity',
+        agent:d.agent||'anchor',
+        detail:d.detail||'',
+        dur:+d.dur||45
+      });
+      break;
+    }
+    case 'select-date':{
+      if(d.date){
+        selectedDateStr=d.date;
+        selectedDayIdx=parseYmd(d.date).getDay();
+        render();
+      }
+      break;
+    }
     case 'aura-speak':{
       const ro=auraState.lastReadout||generateAuraReadout('tap',null);
       spawnWaterRipples();
       speakAura(ro.headline+'. '+ro.body,{force:true});
+      break;
+    }
+    case 'topic-aura-speak':{
+      const ro=generateTopicAuraReadout(d.topic||VIEW);
+      spawnWaterRipples();
+      speakAura(ro.headline+'. '+ro.body,{force:true});
+      break;
+    }
+    case 'pref-gemini-voice':{
+      state.profile.auraGeminiVoice=d.voice||'Aoede';
+      save();
+      render();
+      const gv=GEMINI_VOICES.find(x=>x.id===state.profile.auraGeminiVoice)||GEMINI_VOICES[0];
+      speakAura(`Hi, I'm Aura speaking in the ${gv.name} style.`,{force:true});
+      toast('Aura voice persona set to '+gv.name);
       break;
     }
     case 'pref-avatar-preset':{
@@ -1720,7 +1787,13 @@ function act(a,el){
       break;
     }
     case 'block-time':openBlockTimeModal();break;
-    case 'select-day':selectedDayIdx=+d.day;render();break;
+    case 'select-day':{
+      selectedDayIdx=+d.day;
+      const wd=weekDatesFor(selectedDateStr);
+      if(wd[selectedDayIdx])selectedDateStr=wd[selectedDayIdx];
+      render();
+      break;
+    }
     case 'add-custom-slot':{
       const newId='slot_'+rid();
       state.customSlots.push({
@@ -1786,7 +1859,7 @@ function act(a,el){
     case 'v-del':state.ventures=state.ventures.filter(x=>x.id!==d.id);save();render();break;
     case 'wk':{const wk=wkey(),w=state.week[wk]=state.week[wk]||{convos:0,shipped:0,flipsListed:0};w[d.k]=Math.max(0,(w[d.k]||0)+(+d.n));save();render();break;}
     case 'fam-schedule':{
-      const f=FAMILY_IDEAS.find(x=>x.id===d.id);
+      const f=activeFamilyIdeas().find(x=>x.id===d.id);
       if(f){
         state.familyLog.push({id:rid(),date:k,who:f.who,activity:f.title,note:f.note});
         (state.checks[k]=state.checks[k]||{})['family_sport']=true;
@@ -1859,6 +1932,7 @@ function field(f,el){
         updateUserChip();
       }
       save();
+      if(d.k==='geminiApiKey')render();
       toast('Preference saved.');
       break;
     }
@@ -1876,10 +1950,20 @@ function field(f,el){
       break;
     }
     case 'prof-float':{
-      state.profile[d.k]=parseFloat(el.value)||1.0;
+      let val=parseFloat(el.value)||1.0;
+      if(d.k==='auraReminderMins')val=Math.min(10,Math.max(1,val));
+      state.profile[d.k]=val;
       save();
       if(d.k==='auraVoiceRate')render();
       toast('Setting updated.');
+      break;
+    }
+    case 'sched-date':{
+      if(el.value){
+        selectedDateStr=el.value;
+        selectedDayIdx=parseYmd(el.value).getDay();
+        render();
+      }
       break;
     }
   }
@@ -1892,6 +1976,7 @@ function form(f,el){
     case 'win':{const inp=el.querySelector('input'),v=inp.value.trim();if(v){state.wins.push({id:rid(),t:v,d:k});save();render();toast('Win logged!');}break;}
     case 'chat':{const inp=el.querySelector('textarea'),v=inp.value.trim();if(v){inp.value='';sendAura(v);}break;}
     case 'aura-inline':{const inp=el.querySelector('input'),v=inp.value.trim();if(v){inp.value='';sendAura(v);spawnWaterRipples();}break;}
+    case 'topic-aura':{const inp=el.querySelector('input'),v=inp.value.trim();if(v){inp.value='';feedAuraTopic(el.dataset.topic||VIEW,v);}break;}
     case 'grocery':{const inp=el.querySelector('input'),v=inp.value.trim();if(v){state.customGroceries.push(v);save();render();}break;}
     case 'watch':{
       const sym=el.sym.value.trim().toUpperCase(),level=el.level.value.trim(),note=el.note.value.trim();
