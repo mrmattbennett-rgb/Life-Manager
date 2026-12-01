@@ -1,8 +1,134 @@
+/* ---------- Avatar Storage (IndexedDB + GIF-Safe Upload + Presets) ---------- */
+const avatarCache={};
+let avatarDbPromise=null;
+
+function openAvatarDB(){
+  if(avatarDbPromise)return avatarDbPromise;
+  avatarDbPromise=new Promise(resolve=>{
+    try{
+      if(!('indexedDB' in window)){resolve(null);return;}
+      const req=indexedDB.open('lifelockin_media_v1',1);
+      req.onupgradeneeded=()=>{
+        const db=req.result;
+        if(!db.objectStoreNames.contains('avatars'))db.createObjectStore('avatars');
+      };
+      req.onsuccess=()=>resolve(req.result);
+      req.onerror=()=>resolve(null);
+    }catch(e){resolve(null);}
+  });
+  return avatarDbPromise;
+}
+
+async function saveAvatarToIDB(email,dataUrl){
+  if(!email)return;
+  avatarCache[email]=dataUrl;
+  const db=await openAvatarDB();
+  if(!db)return;
+  try{
+    await new Promise(res=>{
+      const tx=db.transaction('avatars','readwrite');
+      tx.objectStore('avatars').put(dataUrl,email);
+      tx.oncomplete=res;
+      tx.onerror=res;
+    });
+  }catch(e){}
+}
+
+async function loadAvatarFromIDB(email){
+  if(!email)return '';
+  if(avatarCache[email])return avatarCache[email];
+  const db=await openAvatarDB();
+  if(!db)return '';
+  try{
+    const val=await new Promise(res=>{
+      const tx=db.transaction('avatars','readonly');
+      const r=tx.objectStore('avatars').get(email);
+      r.onsuccess=()=>res(r.result||'');
+      r.onerror=()=>res('');
+    });
+    if(val){
+      avatarCache[email]=val;
+      refreshAllAvatarImgs();
+    }
+    return val;
+  }catch(e){return '';}
+}
+
+function getAvatarSrc(profileOverride){
+  const p=profileOverride||(state&&state.profile)||{};
+  if(p.avatarType==='upload'){
+    if(p.avatarData && p.avatarData.startsWith('data:'))return p.avatarData;
+    if(currentUser && avatarCache[currentUser.email])return avatarCache[currentUser.email];
+  }
+  const preset=AVATAR_PRESETS.find(x=>x.id===p.avatarPreset)||AVATAR_PRESETS[0];
+  return preset?preset.src:'';
+}
+
+function refreshAllAvatarImgs(){
+  const src=getAvatarSrc();
+  const mainImg=$('#auraAvatarImg');
+  if(mainImg && src)mainImg.src=src;
+  const miniImg=$('#miniAuraImg');
+  if(miniImg && src)miniImg.src=src;
+  const prefImg=$('#prefAvatarPreviewImg');
+  if(prefImg && src)prefImg.src=src;
+}
+
+function handleAvatarFileUpload(file,onDone){
+  if(!file)return;
+  if(!/^image\/(png|jpeg|jpg|webp|gif)$/i.test(file.type)){
+    toast('Please choose a PNG, JPG, WebP, or animated GIF image.');
+    return;
+  }
+  if(file.size>8*1024*1024){
+    toast('Image must be under 8 MB.');
+    return;
+  }
+  const reader=new FileReader();
+  reader.onload=()=>{
+    const rawUrl=String(reader.result||'');
+    if(!rawUrl)return;
+    // Preserve animated GIFs verbatim (never rasterize to static canvas)
+    if(file.type==='image/gif'){
+      const email=(currentUser&&currentUser.email)||'guest';
+      avatarCache[email]=rawUrl;
+      if(rawUrl.length<900000){
+        onDone(rawUrl,rawUrl);
+      } else {
+        saveAvatarToIDB(email,rawUrl).then(()=>onDone('idb',rawUrl));
+      }
+      return;
+    }
+    // Center-crop & resize static PNG/JPG/WebP cleanly to 320x320 to prevent storage bloat
+    const img=new Image();
+    img.onload=()=>{
+      const sz=320,cv=document.createElement('canvas');
+      cv.width=sz;cv.height=sz;
+      const ctx=cv.getContext('2d');
+      const side=Math.min(img.width,img.height);
+      const sx=(img.width-side)/2,sy=(img.height-side)/2;
+      ctx.drawImage(img,sx,sy,side,side,0,0,sz,sz);
+      let out='';
+      try{out=cv.toDataURL('image/webp',0.86);}catch(e){}
+      if(!out || !out.startsWith('data:image/webp'))out=cv.toDataURL('image/jpeg',0.86);
+      const email=(currentUser&&currentUser.email)||'guest';
+      saveAvatarToIDB(email,out);
+      onDone(out,out);
+    };
+    img.onerror=()=>toast('Could not decode that image file.');
+    img.src=rawUrl;
+  };
+  reader.readAsDataURL(file);
+}
+
 /* ---------- Dynamic Schedule, Frequency, Gap Auto-Refill & Personal Obligations ---------- */
 let selectedDayIdx=new Date().getDay(); // 0=Sun .. 6=Sat
 
-const slotMin=s=>mins(s.t)+(s.isObligation?0:(state.shift||0));
 const minToHHMM=m=>{m=((m%1440)+1440)%1440;return pad(Math.floor(m/60))+':'+pad(m%60);};
+function slotMin(s){
+  const base=mins(s.t)+(s.isObligation?0:(state.shift||0));
+  return base+(s._postShift||0);
+}
 
 function fmtFreq(days,specificDate){
   if(specificDate)return 'Once ('+specificDate.slice(5)+')';
@@ -32,7 +158,11 @@ function pickLogicalFill(mTime,origSlot){
 function buildDaySchedule(dayIdx){
   const dIdx=typeof dayIdx==='number'?dayIdx:selectedDayIdx;
   const slots=Array.isArray(state.customSlots)&&state.customSlots.length?state.customSlots:SLOTS;
-  const todayStr=dkey();
+  const todayStr=dkey(),isToday=(dIdx===new Date().getDay());
+  const ck=isToday?(state.checks[todayStr]||{}):{};
+  const postMap=isToday?(state.postponed&&state.postponed[todayStr])||{}:{};
+  const missMap=isToday?(state.missed&&state.missed[todayStr])||{}:{};
+  const nMin=nowMin();
 
   // 1. Separate Personal Obligations active on this day vs regular/custom agent blocks
   const obligations=[];
@@ -40,16 +170,20 @@ function buildDaySchedule(dayIdx){
 
   slots.forEach(s=>{
     const days=Array.isArray(s.days)?s.days:[0,1,2,3,4,5,6];
-    const dateMatch=s.specificDate?(s.specificDate===todayStr && dIdx===new Date().getDay()):days.indexOf(dIdx)>=0;
+    const dateMatch=s.specificDate?(s.specificDate===todayStr && isToday):days.indexOf(dIdx)>=0;
     if(s.isObligation){
       if(dateMatch)obligations.push(Object.assign({},s));
     } else if(dateMatch){
-      activeRegular.push(Object.assign({},s));
+      const copy=Object.assign({},s);
+      if(postMap[s.id]&&postMap[s.id].shiftMins){
+        copy._postShift=postMap[s.id].shiftMins;
+        copy.wasPostponed=true;
+        copy.postponeMins=postMap[s.id].shiftMins;
+      }
+      activeRegular.push(copy);
     } else {
-      // Off-day for a recurring slot (e.g., No Stock Market on Weekend, or No DIY today):
-      // Auto-refill this time window with a logical substitute activity!
       const fill=pickLogicalFill(mins(s.t),s);
-      activeRegular.push({
+      const copy={
         id:s.id,
         t:s.t,
         dur:s.dur||45,
@@ -59,17 +193,22 @@ function buildDaySchedule(dayIdx){
         agent:fill.agent,
         isAutoFill:true,
         origTitle:s.title
-      });
+      };
+      if(postMap[s.id]&&postMap[s.id].shiftMins){
+        copy._postShift=postMap[s.id].shiftMins;
+        copy.wasPostponed=true;
+        copy.postponeMins=postMap[s.id].shiftMins;
+      }
+      activeRegular.push(copy);
     }
   });
 
-  // 2. If any Personal Obligation overlaps a regular block, let the Personal Obligation claim the time window
-  //    and shift or trim the overlapped block so there are no collisions
+  // 2. Let Personal Obligations claim their window and shift overlapped regular blocks around them
   const resolved=[];
   obligations.forEach(ob=>resolved.push(ob));
 
   activeRegular.forEach(reg=>{
-    const rStart=slotMin(reg),rEnd=rStart+(reg.dur||45);
+    const rStart=slotMin(reg);
     const conflict=obligations.find(ob=>{
       const oStart=slotMin(ob),oEnd=oStart+(ob.dur||60);
       return rStart<oEnd && (rStart+15)>oStart;
@@ -77,12 +216,11 @@ function buildDaySchedule(dayIdx){
     if(!conflict){
       resolved.push(reg);
     } else {
-      // Shift displaced block to right after the personal obligation if there's room before the next block
       const afterMin=slotMin(conflict)+(conflict.dur||60);
       const nextSame=activeRegular.some(other=>other.id!==reg.id && Math.abs(slotMin(other)-afterMin)<25);
       if(!nextSame && afterMin<1320){
         const shifted=Object.assign({},reg,{
-          t:minToHHMM(afterMin-(state.shift||0)),
+          t:minToHHMM(afterMin-(state.shift||0)-(reg._postShift||0)),
           detail:reg.detail+' (Shifted around "'+conflict.title+'")',
           wasShifted:true
         });
@@ -93,8 +231,7 @@ function buildDaySchedule(dayIdx){
 
   resolved.sort((a,b)=>slotMin(a)-slotMin(b));
 
-  // 3. Detect any large unscheduled gap (>= 50 mins) created when a block was moved to another time
-  //    and automatically insert a logical gap-filler activity
+  // 3. Detect open >=50m windows and fill with logical activities
   const withGaps=[];
   for(let i=0;i<resolved.length;i++){
     const cur=resolved[i];
@@ -119,19 +256,487 @@ function buildDaySchedule(dayIdx){
       }
     }
   }
+
+  // 4. Annotate RYG states (done / missed / overdue) for today
+  withGaps.forEach(s=>{
+    if(isToday){
+      s.isDone=!!ck[s.id];
+      s.isMissed=!!missMap[s.id];
+      s.isOverdue=!s.isDone && !s.isMissed && nMin>(slotMin(s)+(s.dur||45));
+    }
+  });
   return withGaps;
 }
 
 function slotNow(){
   const list=buildDaySchedule(new Date().getDay());
-  const n=nowMin();let idx=-1;
+  const n=nowMin(),k=dkey(),ck=state.checks[k]||{},missMap=(state.missed&&state.missed[k])||{};
+  let idx=-1;
   list.forEach((s,i)=>{if(slotMin(s)<=n)idx=i;});
-  return {cur:list[idx<0?0:idx]||SLOTS[0],next:list[idx+1]||null,idx:idx,before:idx<0,list:list};
+  const windowCur=list[idx<0?0:idx]||SLOTS[0];
+  const overdue=list.filter(s=>!ck[s.id]&&!missMap[s.id]&&n>(slotMin(s)+(s.dur||45)));
+  // Find active immediate block: current window if unfinished, else next unfinished block, else windowCur
+  let immediate=windowCur;
+  if(ck[immediate.id]||missMap[immediate.id]){
+    const upcoming=list.find(s=>!ck[s.id]&&!missMap[s.id]&&slotMin(s)>=slotMin(windowCur));
+    if(upcoming)immediate=upcoming;
+  }
+  const nxt=list.find(s=>slotMin(s)>slotMin(immediate)&&!ck[s.id]&&!missMap[s.id])||list[idx+1]||null;
+  const doneCount=list.filter(s=>ck[s.id]).length;
+  return {
+    cur:immediate,
+    windowCur,
+    next:nxt,
+    idx,
+    before:idx<0,
+    list,
+    overdue,
+    doneCount,
+    totalCount:list.length
+  };
+}
+
+function agentToTopic(agent){
+  if(agent==='body')return 'body';
+  if(agent==='meals')return 'meals';
+  if(agent==='launch')return 'launch';
+  if(agent==='ticker')return 'markets';
+  if(agent==='scout')return 'deals';
+  if(agent==='wrench')return 'diy';
+  if(agent==='circle')return 'family';
+  return 'schedule';
+}
+
+function getTopicStatus(topicId){
+  const k=dkey(),n=slotNow(),list=n.list,ck=state.checks[k]||{};
+  const missMap=(state.missed&&state.missed[k])||{};
+  const prof=state.profile||{},nMin=nowMin();
+  const isNow=!n.before && n.cur && !ck[n.cur.id] && !missMap[n.cur.id] && agentToTopic(n.cur.agent)===topicId;
+
+  const tSlots=topicId==='schedule'
+    ? list
+    : list.filter(s=>agentToTopic(s.agent)===topicId);
+  const doneSlots=tSlots.filter(s=>ck[s.id]).length;
+  const overdueSlots=tSlots.filter(s=>s.isOverdue||s.isMissed).length;
+  const dueOrPassed=tSlots.filter(s=>nMin>=slotMin(s));
+  const pendingDue=dueOrPassed.filter(s=>!ck[s.id]);
+
+  let pct=tSlots.length?Math.round(doneSlots/tSlots.length*100):0;
+  let ryg='yellow';
+  let badge='In Progress';
+  let summary='';
+
+  if(topicId==='body'){
+    const wDone=Object.values(state.workoutDone[k]||{}).filter(Boolean).length;
+    const wat=state.water[k]||0,wTarget=prof.waterTarget||10;
+    const wSlot=tSlots.find(s=>s.id==='workout');
+    const overdueBody=(wSlot&&wSlot.isOverdue&&!wDone)||overdueSlots>0;
+    if((wDone>0 && wat>=wTarget) || (tSlots.length && doneSlots===tSlots.length)){
+      ryg='green';badge='Locked In';
+    } else if(overdueBody){
+      ryg='red';badge='Needs Movement';
+    } else {
+      ryg='yellow';badge='Active Today';
+    }
+    pct=Math.min(100,Math.round(((wDone>0?50:doneSlots?35:0)+(Math.min(1,wat/wTarget)*50))));
+    summary=`${wDone>0?'Workout complete ✓':'Workout pending'} · ${wat}/${wTarget} glasses water · ${prof.workoutStyle||'Movement'}`;
+  } else if(topicId==='meals'){
+    const prot=state.protein[k]||0,pTarget=prof.proteinTarget||180;
+    const recs=activeRecipes();
+    const todayName=DAY_NAMES[new Date().getDay()];
+    const dinner=recs.find(r=>r.id===state.mealPlan[todayName])||recs[0];
+    pct=Math.min(100,Math.round(prot/pTarget*100));
+    if(prot>=pTarget || (tSlots.length && doneSlots===tSlots.length)){
+      ryg='green';badge='Protein Hit';
+    } else if(overdueSlots>0 || (nMin>960 && prot<pTarget*0.4)){
+      ryg='red';badge='Fuel Needed';
+    } else {
+      ryg='yellow';badge='Fueling Up';
+    }
+    summary=`${prot}g / ${pTarget}g protein today · Tonight: ${dinner?clip(dinner.name,30):'High-protein meal'}`;
+  } else if(topicId==='launch'){
+    const actV=state.ventures.find(v=>v.active)||state.ventures[0];
+    const w=week();
+    pct=tSlots.length?Math.round(doneSlots/tSlots.length*100):Math.min(100,Math.round(((w.convos||0)/(state.targets.convos||10))*100));
+    if((tSlots.length && doneSlots===tSlots.length) || ((w.convos||0)>=(state.targets.convos||10))){
+      ryg='green';badge='Momentum On';
+    } else if(overdueSlots>0){
+      ryg='red';badge='Action Due';
+    } else {
+      ryg='yellow';badge='Next Up';
+    }
+    summary=actV?`Active: ${clip(actV.name,34)} (${w.convos||0}/${state.targets.convos||10} convos)`:'Define your #1 active venture & outreach';
+  } else if(topicId==='markets'){
+    const isWknd=[0,6].indexOf(new Date().getDay())>=0;
+    const todayPnl=state.trades.filter(t=>t.date===k).reduce((a,t)=>a+(+t.pnl||0),0);
+    const allChk=(state.tradeRules.checklist||[]).every(Boolean);
+    if(isWknd || (tSlots.length && doneSlots===tSlots.length)){
+      ryg='green';badge=isWknd?'Markets Closed':'Discipline Kept';pct=100;
+    } else if(overdueSlots>0){
+      ryg='red';badge='Window Passed';pct=0;
+    } else {
+      ryg='yellow';badge=allChk?'Setup Cleared':'Pre-Trade Gate';pct=allChk?60:30;
+    }
+    summary=isWknd?`Markets closed weekend · ${state.watchlist.length} tickers on Monday watch`:`${state.watchlist.length} watchlist tickers · Today P&L: $${todayPnl}`;
+  } else if(topicId==='deals'){
+    const netFlip=state.flips.reduce((a,f)=>a+((+f.sell||0)-(+f.buy||0)-(+f.fees||0)),0);
+    if(tSlots.length && doneSlots===tSlots.length){
+      ryg='green';badge='Sweep Complete';
+    } else if(overdueSlots>0){
+      ryg='red';badge='Action Due';
+    } else {
+      ryg='yellow';badge='Pipeline Live';
+    }
+    summary=`${state.hunts.length} active hunts · ${state.flips.length} flips ($${netFlip} est. profit)`;
+  } else if(topicId==='diy'){
+    const p=state.projects[0];
+    const pSteps=p&&Array.isArray(p.steps)?p.steps:[];
+    const pDone=pSteps.filter(x=>x.done).length;
+    const totalSaved=state.projects.reduce((a,x)=>a+(+x.estSave||0),0);
+    const hasDiyToday=tSlots.some(s=>!s.isAutoFill);
+    if((hasDiyToday && doneSlots===tSlots.length) || (!hasDiyToday && (!pSteps.length || pDone===pSteps.length))){
+      ryg='green';badge='All Clear';pct=100;
+    } else if(overdueSlots>0){
+      ryg='red';badge='Step Overdue';
+    } else {
+      ryg='yellow';badge=hasDiyToday?'DIY Scheduled':'On Deck';
+      pct=pSteps.length?Math.round(pDone/pSteps.length*100):50;
+    }
+    summary=p?`${clip(p.title,34)} (${pDone}/${pSteps.length} steps · $${totalSaved} saved)`:'No open repairs';
+  } else if(topicId==='family'){
+    const ideas=activeFamilyIdeas();
+    const todayLog=state.familyLog.filter(l=>l.date===k).length;
+    if(todayLog>0 || (tSlots.length && doneSlots===tSlots.length)){
+      ryg='green';badge='Connected ✓';
+    } else if(overdueSlots>0){
+      ryg='red';badge='Reconnect';
+    } else {
+      ryg='yellow';badge='Locked 4 PM';
+    }
+    summary=todayLog>0?`${todayLog} family moment logged today`:`Next idea: ${ideas[0]?clip(ideas[0].title,36):'Phone-free family time'}`;
+  } else {
+    // schedule
+    const bDone=getBig3(k).filter(x=>x.done).length;
+    if(list.length && doneSlots===list.length){
+      ryg='green';badge='Day Complete';
+    } else if(overdueSlots>0){
+      ryg='red';badge=`${overdueSlots} Overdue`;
+    } else {
+      ryg='yellow';badge=`${doneSlots}/${list.length} Done`;
+    }
+    pct=list.length?Math.round(doneSlots/list.length*100):0;
+    summary=`${doneSlots} of ${list.length} blocks done · Big 3: ${bDone}/3 · ${state.focus[k]||0}m focused`;
+  }
+
+  if(isNow){
+    badge='Right Now';
+  }
+  const status=isNow?'indigo':ryg;
+  return {
+    status,ryg,isCurrent:isNow,pct,
+    done:doneSlots,total:tSlots.length,
+    overdueCount:overdueSlots,pendingCount:pendingDue.length,
+    badge,summary
+  };
 }
 
 function getBig3(k){const b=state.big3[k];return b&&b.length===3?b:[{t:'',done:false},{t:'',done:false},{t:'',done:false}];}
 function ensureBig3(k){if(!state.big3[k]||state.big3[k].length!==3)state.big3[k]=[{t:'',done:false},{t:'',done:false},{t:'',done:false}];return state.big3[k];}
 function week(){const k=wkey();return state.week[k]||{convos:0,shipped:0,flipsListed:0};}
+
+/* ---------- Aura Audio, Chime, Water Ripples & Dynamic Dialogue ---------- */
+let auraCtxAudio=null;
+let auraWatcherTimer=null;
+let lastUserActivityTs=Date.now();
+const auraPingLog={upcoming:{},overdueAt:0,idleAt:0};
+const auraState={
+  lastReadout:null,
+  lastTrigger:'init',
+  speaking:false
+};
+
+['pointerdown','keydown','touchstart'].forEach(ev=>{
+  window.addEventListener(ev,()=>{lastUserActivityTs=Date.now();},{passive:true});
+});
+
+function playAuraChime(kind){
+  if(!state||!state.profile||!state.profile.auraAudio)return;
+  try{
+    const AC=window.AudioContext||window.webkitAudioContext;
+    if(!AC)return;
+    if(!auraCtxAudio)auraCtxAudio=new AC();
+    if(auraCtxAudio.state==='suspended')auraCtxAudio.resume().catch(()=>{});
+    const now=auraCtxAudio.currentTime;
+    const notes=kind==='complete'?[523.25,659.25,783.99]:kind==='alert'?[440,587.33]:[432,540];
+    notes.forEach((freq,i)=>{
+      const osc=auraCtxAudio.createOscillator();
+      const gain=auraCtxAudio.createGain();
+      osc.type='sine';
+      osc.frequency.setValueAtTime(freq,now+i*0.09);
+      gain.gain.setValueAtTime(0.0001,now+i*0.09);
+      gain.gain.exponentialRampToValueAtTime(0.08,now+i*0.09+0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001,now+i*0.09+0.38);
+      osc.connect(gain);gain.connect(auraCtxAudio.destination);
+      osc.start(now+i*0.09);osc.stop(now+i*0.09+0.42);
+    });
+  }catch(e){}
+}
+
+function getAuraVoices(){
+  if(!('speechSynthesis' in window))return [];
+  const all=window.speechSynthesis.getVoices()||[];
+  const eng=all.filter(v=>/^en/i.test(v.lang));
+  return eng.length?eng:all;
+}
+
+function stopAuraSpeech(){
+  try{if('speechSynthesis' in window)window.speechSynthesis.cancel();}catch(e){}
+  auraState.speaking=false;
+  const btn=$('#audioAvatarSpeakBtn'),av=$('#auraAvatarBtn');
+  if(av)av.classList.remove('is-speaking');
+  if(btn)btn.textContent='🔊 Listen';
+}
+
+function speakAura(text,opts){
+  opts=opts||{};
+  if(!('speechSynthesis' in window))return;
+  if(!opts.force && (!state.profile||!state.profile.auraAudio))return;
+  const clean=String(text||'').replace(/\*\*/g,'').replace(/[•✓]/g,'');
+  if(!clean)return;
+  try{
+    window.speechSynthesis.cancel();
+    const utt=new SpeechSynthesisUtterance(clean);
+    const voices=getAuraVoices();
+    const prefName=state.profile&&state.profile.auraVoiceName;
+    let chosen=voices.find(v=>v.name===prefName);
+    if(!chosen){
+      chosen=voices.find(v=>/samantha|ava|allison|google|natural|serena|daniel/i.test(v.name))||voices[0];
+    }
+    if(chosen)utt.voice=chosen;
+    utt.rate=+(state.profile&&state.profile.auraVoiceRate)||1.0;
+    utt.pitch=1.02;
+    utt.onstart=()=>{
+      auraState.speaking=true;
+      const av=$('#auraAvatarBtn');if(av)av.classList.add('is-speaking');
+    };
+    utt.onend=utt.onerror=()=>{
+      auraState.speaking=false;
+      const av=$('#auraAvatarBtn');if(av)av.classList.remove('is-speaking');
+    };
+    window.speechSynthesis.speak(utt);
+  }catch(e){}
+}
+
+function spawnWaterRipples(){
+  const layer=$('#auraRippleLayer'),wrap=$('#auraImgWrap');
+  if(wrap){
+    wrap.classList.remove('is-rippling');
+    void wrap.offsetWidth;
+    wrap.classList.add('is-rippling');
+    setTimeout(()=>wrap.classList.remove('is-rippling'),850);
+  }
+  if(!layer)return;
+  for(let i=0;i<3;i++){
+    const ring=document.createElement('span');
+    ring.className='water-ripple';
+    ring.style.animationDelay=(i*170)+'ms';
+    layer.appendChild(ring);
+    setTimeout(()=>{if(ring.parentNode)ring.parentNode.removeChild(ring);},1350);
+  }
+}
+
+function generateAuraReadout(trigger,ctx){
+  const k=dkey(),n=slotNow(),prof=state.profile||{},name=prof.name||'friend';
+  const cur=n.cur,mDone=(state.morningDone[k]||{}).done;
+  const pct=n.totalCount?Math.round(n.doneCount/n.totalCount*100):0;
+  const prot=state.protein[k]||0,pTarget=prof.proteinTarget||180;
+  const over=n.overdue||[];
+
+  if(trigger==='complete' && ctx){
+    const nxtText=n.next?`Up next at ${fmtMin(slotMin(n.next))}: "${n.next.title}".`:'You cleared your remaining blocks!';
+    return {
+      mood:'green',
+      headline:`Nice lock-in, ${name} — "${clip(ctx.title,40)}" complete.`,
+      body:`You're at ${n.doneCount} of ${n.totalCount} blocks (${pct}%) today. ${nxtText} Keep that calm momentum rolling.`
+    };
+  }
+  if(trigger==='postpone' && ctx){
+    return {
+      mood:'yellow',
+      headline:`Adjusted without guilt — shifted "${clip(ctx.title,34)}" +30m.`,
+      body:`No spirals. Take a 2-minute breath or water reset, then lock onto your immediate block at ${fmtMin(slotMin(cur))}.`
+    };
+  }
+  if(trigger==='missed' && ctx){
+    return {
+      mood:'yellow',
+      headline:`Released "${clip(ctx.title,38)}" so you can win right now.`,
+      body:`One missed block doesn't define today. Your fresh immediate focus is "${cur.title}" — start with just 120 seconds.`
+    };
+  }
+  if(trigger==='upcoming' && ctx){
+    return {
+      mood:'indigo',
+      headline:`Heads up, ${name}: "${clip(ctx.title,38)}" starts in ${ctx.minsLeft} min.`,
+      body:`Wrap up your current thought, take a sip of water, and glide into ${ctx.title} at ${fmtMin(slotMin(ctx))}.`
+    };
+  }
+  if(trigger==='overdue' && over.length){
+    return {
+      mood:'red',
+      headline:`Gentle check-in: "${clip(over[0].title,40)}" is waiting on you.`,
+      body:`You have ${over.length} overdue item${over.length>1?'s':''}. Let's knock it out now, postpone it +30 min, or release it cleanly so your mind stays clear.`
+    };
+  }
+  if(trigger==='idle'){
+    return {
+      mood:'red',
+      headline:`Still with me, ${name}? Let's catch your focus right here.`,
+      body:`Before distraction pulls you into a feed, let's do the first 2 minutes of "${cur.title}". Tap Complete when done, or talk to me below.`
+    };
+  }
+
+  // Default / 'tap' / 'init' dynamic time-of-day voice
+  if(!mDone && nowMin()<720){
+    return {
+      mood:'indigo',
+      headline:`Good morning, ${name}. Let's ground your mind before the world pulls at you.`,
+      body:`Complete your 2-minute Morning Ignition ritual first (${n.doneCount}/${n.totalCount} blocks locked). I'm right here beside you all day.`
+    };
+  }
+  if(over.length){
+    return {
+      mood:'red',
+      headline:`Eyes here, ${name} — ${over.length} block${over.length>1?'s':''} slipped past schedule.`,
+      body:`Your top waiting item is "${over[0].title}". No self-judgment—finish it now, push it +30m, or skip it to reclaim your focus.`
+    };
+  }
+  if(pct>=100){
+    return {
+      mood:'green',
+      headline:`Full sweep complete, ${name}! All ${n.totalCount} blocks locked in.`,
+      body:`Protein stands at ${prot}g/${pTarget}g. Unplug your screen, enjoy your family tonight, and rest deeply.`
+    };
+  }
+  return {
+    mood:'indigo',
+    headline:n.before
+      ? `Ready for ${fmtMin(slotMin(cur))}, ${name} — "${clip(cur.title,40)}".`
+      : `Right now (${fmtMin(nowMin())}): Lock in on "${clip(cur.title,38)}".`,
+    body:`${n.doneCount} of ${n.totalCount} blocks done (${pct}%) · Protein ${prot}g/${pTarget}g. ${cur.detail} Tap any glowing topic orb to dive deeper.`
+  };
+}
+
+function triggerAuraReadout(trigger,ctx,opts){
+  opts=opts||{};
+  const ro=generateAuraReadout(trigger,ctx);
+  auraState.lastReadout=ro;
+  auraState.lastTrigger=trigger;
+
+  const hd=$('#auraHeadline'),msg=$('#auraMessage'),card=$('#auraDialogueCard');
+  if(hd)hd.textContent=ro.headline;
+  if(msg)msg.textContent=ro.body;
+  if(card){
+    card.dataset.mood=ro.mood;
+  }
+  if(opts.ripple)spawnWaterRipples();
+  if(opts.chime)playAuraChime(opts.chimeKind||trigger);
+  if(opts.speak && state.profile && state.profile.auraAudio){
+    speakAura(ro.headline+'. '+ro.body);
+  } else if(opts.forceSpeak){
+    speakAura(ro.headline+'. '+ro.body,{force:true});
+  }
+  return ro;
+}
+
+function startAuraWatcher(){
+  if(auraWatcherTimer)clearInterval(auraWatcherTimer);
+  auraWatcherTimer=setInterval(()=>{
+    if(!currentUser || !state.profile || !state.profile.auraReminders)return;
+    const k=dkey(),n=slotNow(),nowM=nowMin(),nowTs=Date.now();
+    const remindMs=(+state.profile.auraReminderMins||15)*60000;
+    const ck=state.checks[k]||{},missMap=(state.missed&&state.missed[k])||{};
+
+    // 1. Check upcoming block within 5 minutes
+    const soon=n.list.find(s=>{
+      if(ck[s.id]||missMap[s.id])return false;
+      const diff=slotMin(s)-nowM;
+      return diff>0 && diff<=5 && !auraPingLog.upcoming[k+':'+s.id];
+    });
+    if(soon){
+      auraPingLog.upcoming[k+':'+soon.id]=true;
+      const minsLeft=slotMin(soon)-nowM;
+      const ro=triggerAuraReadout('upcoming',{title:soon.title,minsLeft,t:soon.t},{speak:true,ripple:true,chime:true,chimeKind:'alert'});
+      notifyUser('Aura Reminder',ro.headline);
+      return;
+    }
+
+    // 2. Check overdue tasks or prolonged inactivity while app is open
+    const idleMs=nowTs-lastUserActivityTs;
+    const hasOpenOverdue=n.overdue && n.overdue.length>0;
+    const activeOpen=!n.before && n.cur && !ck[n.cur.id] && !missMap[n.cur.id];
+
+    if(hasOpenOverdue && (nowTs-auraPingLog.overdueAt)>=remindMs){
+      auraPingLog.overdueAt=nowTs;
+      const ro=triggerAuraReadout('overdue',n.overdue[0],{speak:true,ripple:true,chime:true,chimeKind:'alert'});
+      notifyUser('Aura Focus Check',ro.headline);
+      return;
+    }
+
+    if(document.visibilityState==='visible' && activeOpen && idleMs>=remindMs && (nowTs-auraPingLog.idleAt)>=remindMs){
+      auraPingLog.idleAt=nowTs;
+      const ro=triggerAuraReadout('idle',null,{speak:true,ripple:true,chime:true,chimeKind:'alert'});
+      toast('Aura: '+ro.headline);
+    }
+  },60000);
+}
+
+/* ---------- Progression Actions (Complete / Postpone / Missed) ---------- */
+function completeSlot(slotId){
+  const k=dkey(),c=state.checks[k]=state.checks[k]||{};
+  const wasDone=!!c[slotId];
+  c[slotId]=!wasDone;
+  if(c[slotId]){
+    if(state.missed&&state.missed[k])delete state.missed[k][slotId];
+    if(state.postponed&&state.postponed[k])delete state.postponed[k][slotId];
+  }
+  const slot=(buildDaySchedule(selectedDayIdx).find(x=>x.id===slotId))||(SLOTS.find(x=>x.id===slotId))||{title:'Activity'};
+  save();
+  if(c[slotId]){
+    const ro=triggerAuraReadout('complete',slot,{speak:true,chime:true,chimeKind:'complete'});
+    toast(ro.headline);
+  }
+  render();
+  if(c[slotId])spawnWaterRipples();
+}
+
+function postponeSlot(slotId,minsDelta){
+  const delta=minsDelta||30,k=dkey();
+  state.postponed=state.postponed||{};
+  const map=state.postponed[k]=state.postponed[k]||{};
+  map[slotId]={shiftMins:((map[slotId]&&map[slotId].shiftMins)||0)+delta};
+  if(state.missed&&state.missed[k])delete state.missed[k][slotId];
+  const slot=(state.customSlots.find(x=>x.id===slotId))||(SLOTS.find(x=>x.id===slotId))||{title:'Activity'};
+  save();
+  const ro=triggerAuraReadout('postpone',slot,{speak:true,chime:true});
+  render();
+  spawnWaterRipples();
+  toast(ro.headline);
+}
+
+function markMissedSlot(slotId){
+  const k=dkey();
+  if(state.checks[k])delete state.checks[k][slotId];
+  state.missed=state.missed||{};
+  const map=state.missed[k]=state.missed[k]||{};
+  map[slotId]=true;
+  const slot=(state.customSlots.find(x=>x.id===slotId))||(SLOTS.find(x=>x.id===slotId))||{title:'Activity'};
+  save();
+  const ro=triggerAuraReadout('missed',slot,{speak:true,chime:true});
+  render();
+  spawnWaterRipples();
+  toast(ro.headline);
+}
 
 /* ---------- 3-Dot Activity Block Menu Modal (Edit Content, Day/Frequency, Move & Share) ---------- */
 function openSlotMenuModal(slotId){
@@ -139,7 +744,6 @@ function openSlotMenuModal(slotId){
   const rendered=dayList.find(x=>x.id===slotId);
   let raw=state.customSlots.find(x=>x.id===slotId);
 
-  // If user clicked 3-dots on an auto-generated gap filler, let them customize & promote it into customSlots
   if(!raw && rendered){
     raw={
       id:rendered.id,
@@ -207,7 +811,7 @@ function openSlotMenuModal(slotId){
               <div>
                 <label class="lab" for="slAgent">Domain / Agent</label>
                 <select id="slAgent">
-                  ${Object.keys(AG).filter(k=>k!=='chief').map(k=>`<option value="${k}" ${raw.agent===k?'selected':''}>${esc(AG[k].name)} (${esc(clip(AG[k].role,22))})</option>`).join('')}
+                  ${Object.keys(AG).filter(k=>k!=='chief'&&k!=='aura').map(k=>`<option value="${k}" ${raw.agent===k?'selected':''}>${esc(AG[k].name)} (${esc(clip(AG[k].role,22))})</option>`).join('')}
                 </select>
               </div>
             </div>
@@ -238,7 +842,7 @@ function openSlotMenuModal(slotId){
             ${!raw.isObligation?`
               <div>
                 <label class="lab" for="slFallback">Off-Day Logical Substitute Activity (Optional)</label>
-                <input type="text" id="slFallback" value="${esc((raw.fallback&&raw.fallback.title)||'')}" placeholder="Leave blank for Chief’s smart time-of-day activity">
+                <input type="text" id="slFallback" value="${esc((raw.fallback&&raw.fallback.title)||'')}" placeholder="Leave blank for Aura’s smart time-of-day activity">
               </div>
             `:''}
           </div>
@@ -346,8 +950,6 @@ function openSlotMenuModal(slotId){
         target.fallback={title:fbTitle,detail:'Custom substitute activity when '+newTitle+' is off.',agent:'anchor'};
       }
 
-      // If the block was moved to a new time (>= 35m difference), check if the old time slot is now empty
-      // and insert a logical gap-filler slot at oldT if no other block occupies oldT
       let refilledMsg='';
       if(oldT && oldT!==newT && Math.abs(mins(oldT)-mins(newT))>=30){
         const occupied=state.customSlots.some(x=>x.id!==target.id && Math.abs(mins(x.t)-mins(oldT))<30);
@@ -393,7 +995,7 @@ function openBlockTimeModal(){
             </div>
             <button class="btn sm" type="button" data-act="close-modal">Close</button>
           </div>
-          <p class="hint">Block out time for doctor appointments, kids’ school events, errands, golf tee times, or personal commitments outside the app. Life Lock In will automatically shift overlapping blocks around your obligation.</p>
+          <p class="hint">Block out time for doctor appointments, kids’ school events, errands, golf tee times, or personal commitments outside the app. Aura will automatically shift overlapping blocks around your obligation.</p>
           <div class="card sun">
             <div>
               <label class="lab" for="obTitle">Obligation / Appointment Name</label>
@@ -476,7 +1078,7 @@ let toastT=null;
 function toast(m){
   const el=$('#toast');if(!el)return;
   el.textContent=m;el.classList.add('on');
-  clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('on'),3400);
+  clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('on'),3600);
 }
 function notifyUser(title,body){
   toast(title+': '+body);
@@ -506,19 +1108,19 @@ function finishFocus(done){
   focus=null;
   const pill=$('#fpill');if(pill)pill.classList.remove('on');
   if(spent>=1){const k=dkey();state.focus[k]=(state.focus[k]||0)+spent;save();}
-  notifyUser('Anchor Focus',done?'Focus block complete! Stand up, hydrate, and log your win.':(spent>=1?spent+' focus minutes logged.':'Timer stopped.'));
+  notifyUser('Aura Focus',done?'Focus block complete! Stand up, hydrate, and log your win.':(spent>=1?spent+' focus minutes logged.':'Timer stopped.'));
   renderIfIdle(true);
 }
 
-/* ---------- Calendar (.ics & CSV) Export ---------- */
+/* ---------- Calendar (.ics) Export ---------- */
 function exportIcs(){
   const d=new Date(),ymd=d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate());
-  let ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Life Lock In//Chief of Staff OS//EN'];
+  let ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Life Lock In//Aura OS//EN'];
   const list=buildDaySchedule(selectedDayIdx);
   list.forEach((s,i)=>{
     const st=slotMin(s),en=s.dur?(st+s.dur):(i<list.length-1?slotMin(list[i+1]):st+30);
     const sh=pad(Math.floor(st/60)),sm=pad(st%60),eh=pad(Math.floor(en/60)),em=pad(en%60);
-    const agName=(AG[s.agent]&&AG[s.agent].name)||'Life Lock In';
+    const agName=(AG[s.agent]&&AG[s.agent].name)||'Aura';
     ics.push('BEGIN:VEVENT','DTSTART:'+ymd+'T'+sh+sm+'00','DTEND:'+ymd+'T'+eh+em+'00','SUMMARY:['+agName+'] '+s.title,'DESCRIPTION:'+s.detail.replace(/\n/g,' '),'END:VEVENT');
   });
   ics.push('END:VCALENDAR');
@@ -545,7 +1147,7 @@ function logSync(agent,svc,op,detail){
 function openConnectModal(svcId,reqAgent,reqOp,pendingAction){
   const svc=getSvc(svcId);if(!svc)return;
   const c=getConn(svcId);
-  const agName=reqAgent&&AG[reqAgent]?AG[reqAgent].name:'Chief of Staff';
+  const agName=reqAgent&&AG[reqAgent]?AG[reqAgent].name:'Aura';
   const root=$('#modalRoot');
   root.innerHTML=`
     <div class="modal-backdrop">
@@ -594,7 +1196,7 @@ function openConnectModal(svcId,reqAgent,reqOp,pendingAction){
   if(unBtn){
     unBtn.onclick=()=>{
       c.linked=false;
-      logSync(reqAgent||'chief',svcId,'MODIFY',`Disconnected ${svc.name} integration.`);
+      logSync(reqAgent||'aura',svcId,'MODIFY',`Disconnected ${svc.name} integration.`);
       root.innerHTML='';
       toast(svc.name+' disconnected.');
       render();
@@ -608,7 +1210,7 @@ function openConnectModal(svcId,reqAgent,reqOp,pendingAction){
     c.modify=$('#cPermMod').checked;
     if(reqOp&&!c[reqOp.toLowerCase()])c[reqOp.toLowerCase()]=true;
     const scopes=['read','write','modify'].filter(k=>c[k]).map(k=>k.toUpperCase()).join('/');
-    logSync(reqAgent||'chief',svcId,'AUTH',`Linked ${svc.name} (${c.account}) with [${scopes}] permissions for ${svc.agents.map(a=>AG[a].name).join(', ')}.`);
+    logSync(reqAgent||'aura',svcId,'AUTH',`Linked ${svc.name} (${c.account}) with [${scopes}] permissions for ${svc.agents.map(a=>AG[a].name).join(', ')}.`);
     root.innerHTML='';
     toast(`${svc.name} linked with ${scopes} access!`);
     if(pendingAction)executeAgentAction(svcId,reqAgent,reqOp,pendingAction);
@@ -677,8 +1279,8 @@ function executeAgentAction(svcId,agentId,op,actionKey){
       });
       state.customGroceries.forEach(g=>rows.push(['Custom',g,state.groceryChecked[g]?'Checked':'Need',wkey()]));
       const tsv=rows.map(r=>r.join('\t')).join('\n');
-      copyText(tsv,'Body wrote Weekly Grocery rows to clipboard for Google Sheets!');
-      logSync('body','gsheets','WRITE',`Body wrote ${rows.length-1} high-protein grocery items to Google Sheets (${c.account}).`);
+      copyText(tsv,'Nourish wrote Weekly Grocery rows to clipboard for Google Sheets!');
+      logSync('meals','gsheets','WRITE',`Nourish wrote ${rows.length-1} high-protein grocery items to Google Sheets (${c.account}).`);
       if(c.account&&c.account.startsWith('http'))window.open(c.account,'_blank','noopener');
       render();
       break;
@@ -705,12 +1307,12 @@ function executeAgentAction(svcId,agentId,op,actionKey){
     }
     case 'gdocs_reflection':{
       const m=state.morningDone[k]||{},b=getBig3(k);
-      const doc=`# Life Lock In Daily Reflection & Executive Brief (${k} · ${prof.name||'Owner'})\n`+
+      const doc=`# Life Lock In Daily Reflection & Aura Brief (${k} · ${prof.name||'Owner'})\n`+
         `Reaffirmation Completed: ${m.aff?'Yes':'Pending'}\n`+
         `Morning Self-Reflection: ${m.ref||'(Not entered yet)'}\n`+
         `Big 3 Outcomes:\n1. ${b[0].t||'Unset'}\n2. ${b[1].t||'Unset'}\n3. ${b[2].t||'Unset'}\n`+
         `Wins Logged Today: ${state.wins.filter(w=>w.d===k).map(w=>w.t).join('; ')||'None yet'}`;
-      copyText(doc,'Spark wrote your Daily Reflection & Brief to clipboard for Google Docs!');
+      copyText(doc,'Spark wrote your Daily Reflection & Aura Brief to clipboard for Google Docs!');
       logSync('spark','gdocs','WRITE',`Spark appended ${k} Morning Reflection & Big 3 to Google Docs journal.`);
       if(c.account&&c.account.startsWith('http'))window.open(c.account,'_blank','noopener');
       render();
@@ -757,8 +1359,8 @@ function executeAgentAction(svcId,agentId,op,actionKey){
     }
     case 'imessage_wife':{
       const phone=(c.account||'').replace(/[^\d+]/g,'');
-      const r=recs.find(x=>x.id===state.mealPlan[['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date().getDay()]])||recs[0];
-      const txt=`Hey ❤️ Checking in from my Life Lock In dashboard — planning ${r.name} (${r.protein}g protein) for dinner tonight and 4:00 PM family time. Need anything while I'm out?`;
+      const r=recs.find(x=>x.id===state.mealPlan[DAY_NAMES[new Date().getDay()]])||recs[0];
+      const txt=`Hey ❤️ Checking in from Life Lock In — planning ${r.name} (${r.protein}g protein) for dinner tonight and 4:00 PM family time. Need anything while I'm out?`;
       logSync('circle','imessage','WRITE',`Circle prepared iMessage check-in to ${prof.spouseName||'partner'} with tonight's dinner (${r.name}).`);
       window.location.href=`sms:${phone}?&body=${encodeURIComponent(txt)}`;
       render();
@@ -774,7 +1376,7 @@ function executeAgentAction(svcId,agentId,op,actionKey){
       break;
     }
     case 'whatsapp_family':{
-      const phone=(c.account||'').replace(/[^\d]/g,'');
+      const phone=(c.account||'').replace(/[^\d+]/g,'');
       const txt=`Family update${prof.city?' from '+prof.city:''}! Cooking a high-protein dinner together tonight and getting outdoors at 4pm!`;
       logSync('circle','whatsapp','WRITE',`Circle launched WhatsApp message for family thread.`);
       window.open(`https://wa.me/${phone}?text=${encodeURIComponent(txt)}`,'_blank','noopener');
@@ -782,7 +1384,7 @@ function executeAgentAction(svcId,agentId,op,actionKey){
       break;
     }
     case 'whatsapp_bd':{
-      const phone=(c.account||'').replace(/[^\d]/g,'');
+      const phone=(c.account||'').replace(/[^\d+]/g,'');
       const txt=`Hey! Following up on our partnership chat — moving ${actV?actV.name:'our project'} forward today. Free for a quick 10-min call?`;
       logSync('launch','whatsapp','WRITE',`Launch opened WhatsApp partner follow-up thread.`);
       window.open(`https://wa.me/${phone}?text=${encodeURIComponent(txt)}`,'_blank','noopener');
@@ -805,7 +1407,7 @@ function executeAgentAction(svcId,agentId,op,actionKey){
       break;
     }
     case 'ios_reminders_push':{
-      logSync('body','youtube_ios','WRITE',`Body & Wrench synced weekly grocery checklist and DIY parts to "${c.account}".`);
+      logSync(agentId||'meals','youtube_ios','WRITE',`Synced checklist & items to "${c.account}".`);
       toast('Synced checklist to '+c.account+'!');
       render();
       break;
@@ -814,10 +1416,11 @@ function executeAgentAction(svcId,agentId,op,actionKey){
 }
 
 function domainIntegrationsBar(agentId,items){
+  const ag=AG[agentId]||AG.aura;
   return `<div class="card soft" style="margin-bottom:18px;padding:12px 14px">
     <div class="hd">
       <div class="row">
-        <span class="tag">${esc(AG[agentId].name)} App Integrations</span>
+        <span class="tag">${esc(ag.name)} App Integrations</span>
         <span class="hint small">Agents prompt to link &amp; verify Read/Write/Modify permissions on first use:</span>
       </div>
       <a class="btn sm link" href="#connect">Manage All Apps →</a>
@@ -833,8 +1436,8 @@ function domainIntegrationsBar(agentId,items){
   </div>`;
 }
 
-/* ---------- Chief of Staff Intelligence Engine ---------- */
-function buildChiefReply(qText){
+/* ---------- Aura Intelligence & Conversational Engine ---------- */
+function buildAuraReply(qText){
   const k=dkey(),n=slotNow(),b=getBig3(k);
   const prof=state.profile||{},pTarget=prof.proteinTarget||180;
   const actV=state.ventures.find(v=>v.active)||state.ventures[0];
@@ -845,90 +1448,112 @@ function buildChiefReply(qText){
 
   let reply='',issued=[];
   if(s.includes('morning')||s.includes('brief')){
-    reply=`Good morning${prof.name?', '+prof.name:''}${prof.city?' in '+prof.city:''}. Here is your Chief of Staff gameplan (${prof.programPack||'Life Lock In OS'}):\n\n`+
-      `1. **Mindset & Body (Spark + Body):** Complete your Morning Ignition Gate if you haven't yet. Target **${pTarget}g+ protein** today (currently ${prot}g) and complete your **${prof.workoutStyle||'daily workout'}**.\n`+
-      `2. **Morning Market Window (Ticker):** You have a hard stop at **${state.tradeRules.stopTime} AM** and a max of ${state.tradeRules.maxTrades} setups. Protect your focus for your 9:00 AM revenue block.\n`+
-      `3. **Income & Ventures (Launch + Scout):** Active venture is **${actV?actV.name:'your primary project'}**. Your #1 move at 9:00 AM: *${actV?actV.next:'Complete 3 high-value outreach conversations'}*.\n`+
-      `4. **Family & Sports (Circle):** 4:00 PM is locked for ${prof.kidsDesc||prof.spouseName||'family bonding'} (${(prof.favoriteSports||[]).slice(0,3).join(', ')||'sports & outdoor play'}), followed by a phone-free dinner.`;
+    reply=`Good morning${prof.name?', '+prof.name:''}${prof.city?' in '+prof.city:''}. Here is Aura's gameplan for you today (${prof.programPack||'Life Lock In'}):\n\n`+
+      `1. **Mindset & Body (Spark + Body):** Complete Morning Ignition if you haven't yet, hydrate, and finish your **${prof.workoutStyle||'daily workout'}**.\n`+
+      `2. **Meals (Nourish):** Hit **${pTarget}g+ protein** today (currently ${prot}g) using your meal plan.\n`+
+      `3. **Markets (Ticker):** Hard stop at **${state.tradeRules.stopTime} AM** and max ${state.tradeRules.maxTrades} A+ setups.\n`+
+      `4. **Career & Ventures (Launch):** Active venture is **${actV?actV.name:'your primary project'}** — next move: *${actV?actV.next:'Complete 3 warm outreach conversations'}*.\n`+
+      `5. **Family & Sports (Circle):** 4:00 PM locked for ${prof.kidsDesc||prof.spouseName||'family bonding'} (${(prof.favoriteSports||[]).slice(0,3).join(', ')||'sports & outdoor play'}).`;
     issued=[
       {agent:'spark',title:'Complete Morning Reaffirmation & 60s Breathing Gate'},
-      {agent:'body',title:'Hit '+pTarget+'g protein target & '+clip(prof.workoutStyle||'Morning Workout',35)},
+      {agent:'body',title:'Complete '+clip(prof.workoutStyle||'Morning Workout',35)+' & hydrate'},
+      {agent:'meals',title:'Hit '+pTarget+'g protein target today'},
       {agent:'launch',title:clip(actV&&actV.next?actV.next:'Send 3 high-value outreach messages',65)}
     ];
   } else if(s.includes('trade')||s.includes('market')||s.includes('stock')){
-    reply=`**Ticker Risk Desk Check-In:**\n`+
+    reply=`**Ticker Market Check-In:**\n`+
       `• Today's Net P&L: **$${todayPnl}** (Max daily loss guardrail: -$${state.tradeRules.maxLoss}).\n`+
       `• Watchlist focus: ${state.watchlist.length?state.watchlist.map(w=>w.sym+' ('+w.bias+')').join(', '):'No tickers added yet'}.\n`+
-      `• **Trading Discipline Rule:** Boredom is not a signal. Verify all 3 Pre-Trade Checklist boxes on the Markets tab before entry, and close your charts at **${state.tradeRules.stopTime} AM** sharp.`;
+      `• **Rule:** Boredom is not a signal. Check all 3 Pre-Trade boxes on Markets and close charts by **${state.tradeRules.stopTime} AM**.`;
     issued=[{agent:'ticker',title:'Log opening setup thesis and close charts at '+state.tradeRules.stopTime+' AM'}];
   } else if(s.includes('stuck')||s.includes('paralysis')||s.includes('phone')||s.includes('scroll')){
     const trig=TRIGGERS[Math.floor(Math.random()*TRIGGERS.length)];
-    reply=`**Pattern Interrupt (Anchor + Shield + Spark):**\n`+
-      `Zero guilt—your brain is just looking for quick dopamine. Let's flip the switch in 90 seconds:\n\n`+
-      `1. **Physical Reset:** Stand up right now, drink a glass of water, and do 15 pushups or air squats.\n`+
+    reply=`**Aura Pattern Interrupt:**\n`+
+      `Zero guilt—your brain was just chasing quick dopamine. Let's reset in 90 seconds:\n\n`+
+      `1. **Physical Reset:** Stand up now, drink water, do 15 pushups or air squats.\n`+
       `2. **Action Trigger:** ${trig}\n`+
-      `3. **Right Now Block:** *${n.cur.title}*. Start a 25-minute Focus Timer on the Today tab and park every stray idea in the Parking Lot.`;
+      `3. **Right Now Block:** *${n.cur.title}*. Start a 25-minute focus sprint and park stray thoughts.`;
     issued=[{agent:'anchor',title:'Run a 25-minute single-task Focus Timer right now'}];
   } else if(s.includes('deal')||s.includes('flip')||s.includes('resell')||s.includes('marketplace')){
     reply=`**Scout Arbitrage & Deal Brief:**\n`+
       `Your active flip pipeline has **$${netFlip} in projected net profit** across ${state.flips.length} items.\n\n`+
-      `• **Rule #1:** Deal hunting on FB Marketplace, OfferUp, eBay, and Slickdeals happens inside a **45-minute timer**.\n`+
-      `• **Rule #2:** Plug Buy Price + Fees into the Scout ROI Calculator and aim for **40%+ ROI** or **$75+ net profit**.`;
+      `• **Rule #1:** Deal hunting runs inside a strict **45-minute timer**.\n`+
+      `• **Rule #2:** Aim for **40%+ ROI** or **$75+ net profit** after fees.`;
     issued=[{agent:'scout',title:'List 1 item in inventory or run a 25-min timed deal sweep'}];
   } else if(s.includes('diy')||s.includes('home')||s.includes('car')||s.includes('project')){
     const p=state.projects[0];
     reply=`**Wrench DIY Project Guide:**\n`+
-      `Active Project: **${p?p.title:'Home & Auto Maintenance'}** (Estimated savings vs. pro quote: **$${p?p.estSave:150}**).\n\n`+
-      `• Confirm every item in the Parts & Tools list is ready before starting, and use the 1-click YouTube walkthrough on the Home & Auto tab.`;
+      `Active Project: **${p?p.title:'Home & Auto Maintenance'}** (Estimated savings: **$${p?p.estSave:150}**).\n\n`+
+      `• Verify every item in your Parts & Tools list first, then follow the YouTube walkthrough on Home & Auto.`;
     issued=[{agent:'wrench',title:'Complete next step on '+(p?p.title:'active DIY project')}];
   } else if(s.includes('family')||s.includes('sport')||s.includes('kid')||s.includes('wife')){
     const ideas=activeFamilyIdeas();
     const idea=ideas[Math.floor(Math.random()*ideas.length)];
     reply=`**Circle Family & Sports Plan:**\n`+
-      `Tonight's recommended bonding activity: **${idea.title}** (${idea.sport} · ${idea.time}).\n`+
+      `Tonight's bonding idea: **${idea.title}** (${idea.sport} · ${idea.time}).\n`+
       `• *How to run it:* ${idea.note}\n`+
-      `• Put all phones in a basket at 6:30 PM dinner.`;
+      `• Phones in the basket at 6:30 PM dinner.`;
     issued=[{agent:'circle',title:idea.title+' at 4:00 PM'}];
+  } else if(s.includes('meal')||s.includes('food')||s.includes('protein')||s.includes('eat')){
+    const recs=activeRecipes();
+    const dinner=recs.find(r=>r.id===state.mealPlan[DAY_NAMES[new Date().getDay()]])||recs[0];
+    reply=`**Nourish Meal & Protein Check:**\n`+
+      `• Today's protein: **${prot}g / ${pTarget}g**.\n`+
+      `• Tonight's plan: **${dinner?dinner.name:'High-protein meal'}** (${dinner?dinner.protein:50}g protein). Check the Meals orb for recipes & shopping list.`;
+    issued=[{agent:'meals',title:'Hit '+pTarget+'g protein & prep '+(dinner?clip(dinner.name,30):'dinner')}];
   } else {
-    const doneSteps=SLOTS.filter(x=>(state.checks[k]||{})[x.id]).length;
-    reply=`**Chief Status Check (${fmtMin(nowMin())}):**\n`+
-      `• **Schedule:** ${doneSteps} of ${SLOTS.length} daily blocks completed. Current block: **${n.cur.title}**.\n`+
-      `• **Big 3:** ${b.filter(x=>x.t).length?b.map((x,i)=>`#${i+1} ${x.t||'unset'}${x.done?' (Done)':''}`).join(' · '):'Not locked yet—fill in your Big 3 on Today.'}\n`+
-      `• **Discipline:** ${state.focus[k]||0} focus mins logged · ${soc}/${state.budget}m social budget · ${prot}g/${pTarget}g protein.\n`+
-      `• **Next 10 Minutes:** Do the first 5 minutes of *${n.cur.title}* right now.`;
+    reply=`**Aura Status Check (${fmtMin(nowMin())}):**\n`+
+      `• **Progress:** ${n.doneCount} of ${n.totalCount} daily blocks completed. Immediate block: **${n.cur.title}**.\n`+
+      `• **Big 3:** ${b.filter(x=>x.t).length?b.map((x,i)=>`#${i+1} ${x.t||'unset'}${x.done?' (Done)':''}`).join(' · '):'Not locked yet—fill in your Big 3 on Schedule.'}\n`+
+      `• **Pulse:** ${state.focus[k]||0} focus mins · ${soc}/${state.budget}m social · ${prot}g/${pTarget}g protein.\n`+
+      `• **Next 5 Minutes:** Do the smallest 120-second start on *${n.cur.title}*.`;
     issued=[{agent:n.cur.agent,title:'Complete current block: '+clip(n.cur.title,55)}];
   }
   return {reply,tasks:issued};
 }
 
-function sendChief(text){
+function sendAura(text){
   text=String(text||'').trim();
   if(!text)return;
   const ts=Date.now();
   state.messages.push({id:rid(),from:'you',t:text,ts:ts});
-  const res=buildChiefReply(text);
-  const botMsg={id:rid(),from:'chief',t:res.reply,ts:ts+10,tasks:res.tasks};
+  const res=buildAuraReply(text);
+  const botMsg={id:rid(),from:'aura',t:res.reply,ts:ts+10,tasks:res.tasks};
   res.tasks.forEach(t=>state.tasks.push({id:rid(),agent:t.agent,title:t.title,done:false,ts:ts+10}));
   state.messages.push(botMsg);
+  // Also reflect the reply inside Aura's home dialogue strip
+  const firstLine=res.reply.split('\n')[0].replace(/\*\*/g,'');
+  const rest=res.reply.split('\n').slice(1).join(' ').replace(/\*\*/g,'').trim();
+  auraState.lastReadout={
+    mood:'indigo',
+    headline:clip(firstLine,90),
+    body:clip(rest||firstLine,210)
+  };
   save();
+  if(state.profile&&state.profile.auraAudio)speakAura(res.reply);
   render();
 }
+const buildChiefReply=buildAuraReply;
+const sendChief=sendAura;
 
 function triggerAgentNudge(id){
   const k=dkey(),prot=state.protein[k]||0,prof=state.profile||{},pTarget=prof.proteinTarget||180;
+  const wat=state.water[k]||0,wTarget=prof.waterTarget||10;
   const nudges={
     anchor:`Right now is "${slotNow().cur.title}". Set a 25-minute timer, close extra browser tabs, and put your phone face-down across the room.`,
     spark:`Read your reaffirmation out loud: "${prof.affirmation||AFFIRMATIONS[0]}" Now take 3 deep breaths and start for just 120 seconds.`,
-    body:`You are at ${prot}g of your ${pTarget}g protein goal today. Grab 40g of protein (Greek yogurt, cottage cheese, eggs, or shake) and 16oz of water right now.`,
+    body:`You are at ${wat}/${wTarget} glasses of water today. Drink 16oz now and move your body for 10–40 minutes to prime focus.`,
+    meals:`You are at ${prot}g of your ${pTarget}g protein goal today. Grab 40g of protein (Greek yogurt, cottage cheese, eggs, or shake) right now.`,
     ticker:`Check the clock: if it's past ${state.tradeRules.stopTime} AM, your morning trade window is closed. Log your setups and shift to building your venture.`,
     scout:`Stick to high-margin deals (40%+ ROI). Spend 15 minutes photographing and listing 1 item before browsing new deals.`,
     wrench:`Check your active DIY project parts list first. Watch the 5-minute YouTube walkthrough before turning the first wrench.`,
     launch:`Leverage your background (${prof.careerBackground||'your network'}). Message 2 contacts or leads right now with a specific, helpful offer.`,
-    circle:`Lock in 4:00 PM (${(prof.favoriteSports||['sports'])[0]}) with ${prof.kidsDesc||prof.spouseName||'your family'}, and prep tonight's high-protein dinner early.`
+    circle:`Lock in 4:00 PM (${(prof.favoriteSports||['sports'])[0]}) with ${prof.kidsDesc||prof.spouseName||'your family'}, and keep dinner phone-free.`
   };
+  const ag=AG[id]||AG.aura;
   state.nudges[id]={t:nudges[id]||'Stay locked on your next 10-minute action.',ts:Date.now()};
   save();render();
-  toast(AG[id].name+' sent a nudge.');
+  toast(ag.name+' sent a nudge.');
 }
 
 /* ---------- Morning Ignition Modal (Forced Wake-up Ritual) ---------- */
@@ -945,12 +1570,12 @@ function openMorningModal(){
       <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
         <div class="hd">
           <div>
-            <p class="eyebrow">Spark · Forced Morning Ritual</p>
+            <p class="eyebrow">Aura · Spark Morning Ritual</p>
             <h2 id="mTitle">${esc(prof.name?prof.name+'’s ':'')}Morning Ignition</h2>
           </div>
           <button class="btn sm" data-act="close-modal">Close</button>
         </div>
-        <p class="hint">Before checking feeds or placing a trade, anchor your mind, body, and #1 priority for the day.</p>
+        <p class="hint">Before checking feeds or placing a trade, anchor your mind, body, and #1 priority with Aura.</p>
         <div class="card sun">
           <p class="eyebrow">Step 1 · Daily Reaffirmation (Read Aloud)</p>
           <p style="font:600 18px/1.3 var(--font-display)">“${esc(aff)}”</p>
@@ -1018,8 +1643,10 @@ function openMorningModal(){
     (state.checks[k]=state.checks[k]||{})['wake']=true;
     save();
     root.innerHTML='';
-    toast('Morning Ignition locked! Chief updated your Today dashboard.');
+    const ro=triggerAuraReadout('complete',{title:'Morning Ignition'},{speak:true,chime:true,chimeKind:'complete'});
+    toast('Morning Ignition locked! Aura updated your day.');
     render();
+    spawnWaterRipples();
   };
 }
 
@@ -1038,6 +1665,11 @@ function openOnboardingModal(startAt){
     wakeTime:p.wakeTime||'06:30',
     bedTime:p.bedTime||'22:00',
     programPack:p.programPack||'ADHD Focus & Structure',
+    avatarType:p.avatarType||'preset',
+    avatarPreset:p.avatarPreset||'aura_nebula',
+    avatarData:p.avatarData||'',
+    avatarPreviewSrc:getAvatarSrc(p),
+    auraAudio:!!p.auraAudio,
     weightLbs:p.weightLbs||'',
     goalWeightLbs:p.goalWeightLbs||'',
     proteinTarget:p.proteinTarget||160,
@@ -1082,9 +1714,39 @@ function paintOnboardingModal(){
 
   if(wizStep===1){
     body=`
-      <p class="eyebrow">Module 1 of 6 · Demographics &amp; Focus Program</p>
-      <h2>Welcome! Let’s tailor Life Lock In to your life</h2>
-      <p class="hint">Your answers configure your Chief of Staff, daily schedule, workouts, and agent guardrails. All data stays private to your account (${esc(currentUser?currentUser.email:'')}).</p>
+      <p class="eyebrow">Module 1 of 6 · Aura Avatar, Voice &amp; Demographics</p>
+      <h2>Meet Aura — Customize Your Personal Guide</h2>
+      <p class="hint">Aura is your voice and guide throughout the day. Pick an avatar preset or upload your own photo or animated GIF. Your data stays private (${esc(currentUser?currentUser.email:'')}).</p>
+
+      <div class="card soft">
+        <div class="hd">
+          <div class="row" style="gap:14px">
+            <img id="wizAvatarPreview" class="avatar-preview-lg" src="${d.avatarPreviewSrc||AVATAR_PRESETS[0].src}" alt="Selected Aura Avatar">
+            <div>
+              <span class="lab" style="margin-bottom:2px">Choose Aura’s Avatar</span>
+              <p class="hint small">Centered on your home screen with a glowing indigo aura</p>
+              <label class="btn sm solid" style="margin-top:8px;cursor:pointer">
+                Upload Image / GIF
+                <input type="file" id="wizAvatarFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+              </label>
+            </div>
+          </div>
+        </div>
+        <div class="avatar-grid">
+          ${AVATAR_PRESETS.map(av=>{
+            const sel=d.avatarType==='preset'&&d.avatarPreset===av.id;
+            return `<button type="button" class="avatar-option ${sel?'sel':''}" data-wiz-avatar="${av.id}">
+              <img src="${av.src}" alt="${esc(av.name)}">
+              <span>${esc(av.name)}</span>
+            </button>`;
+          }).join('')}
+        </div>
+        <label class="row" style="cursor:pointer;margin-top:4px">
+          <input type="checkbox" data-wiz="auraAudio" ${d.auraAudio?'checked':''} style="width:18px;height:18px;accent-color:var(--indigo-bright)">
+          <span><b>Enable Aura Speaker Voice</b> — read check-ins &amp; periodic focus reminders aloud</span>
+        </label>
+      </div>
+
       <div class="grid-2 equal" style="gap:10px">
         <div><label class="lab">Your First Name</label><input type="text" data-wiz="name" value="${esc(d.name)}" placeholder="e.g., Matt"></div>
         <div><label class="lab">City / Location</label><input type="text" data-wiz="city" value="${esc(d.city)}" placeholder="e.g., Palm Springs, CA"></div>
@@ -1106,8 +1768,8 @@ function paintOnboardingModal(){
   } else if(wizStep===2){
     body=`
       <p class="eyebrow">Module 2 of 6 · Body, Exercise &amp; Nutrition Targets</p>
-      <h2>Configure Your Body Agent</h2>
-      <p class="hint">Body uses your demographics to set your daily protein target, hydration goal, and daily forced workout routine.</p>
+      <h2>Configure Your Body &amp; Nourish Topics</h2>
+      <p class="hint">Body uses your demographics for workouts &amp; hydration; Nourish handles your daily protein targets and meal planning.</p>
       <div class="grid-2 equal" style="gap:10px">
         <div><label class="lab">Current Weight (lbs)</label><input type="number" id="wizWeight" data-wiz="weightLbs" value="${esc(d.weightLbs)}" placeholder="e.g., 190"></div>
         <div><label class="lab">Goal Weight (lbs)</label><input type="number" id="wizGoalWeight" data-wiz="goalWeightLbs" value="${esc(d.goalWeightLbs)}" placeholder="e.g., 180"></div>
@@ -1132,7 +1794,7 @@ function paintOnboardingModal(){
         <div>
           <label class="lab">Dietary Approach</label>
           <select data-wiz="dietStyle">
-            ${['High-Protein Whole Foods','High-Protein Mediterranean','Low-Carb / Keto High-Protein',' Dairy-Light High-Protein','Family-Friendly High-Protein'].map(s=>`<option ${d.dietStyle===s?'selected':''}>${esc(s)}</option>`).join('')}
+            ${['High-Protein Whole Foods','High-Protein Mediterranean','Low-Carb / Keto High-Protein','Dairy-Light High-Protein','Family-Friendly High-Protein'].map(s=>`<option ${d.dietStyle===s?'selected':''}>${esc(s)}</option>`).join('')}
           </select>
         </div>
       </div>`;
@@ -1140,8 +1802,8 @@ function paintOnboardingModal(){
     const allRecs=RECIPES.concat(d.customDishes||[]);
     body=`
       <p class="eyebrow">Module 3 of 6 · Favorite High-Protein Dishes &amp; Recipes</p>
-      <h2>Pick Your Favorite Dishes for Weekly Meal Plans</h2>
-      <p class="hint">Tap the dishes you love (or add your own below). Body will build your weekly meal plan and aisle-sorted grocery shopping list from these.</p>
+      <h2>Pick Your Favorite Dishes for Your Meals Orb</h2>
+      <p class="hint">Tap the dishes you love (or add your own below). The Meals &amp; Nutrition topic builds your weekly meal plan and grocery list from these.</p>
       <div class="chips">
         ${allRecs.map(r=>{
           const sel=d.favoriteDishes.indexOf(r.id)>=0;
@@ -1162,7 +1824,7 @@ function paintOnboardingModal(){
   } else if(wizStep===4){
     body=`
       <p class="eyebrow">Module 4 of 6 · Business Ideas, Career, Markets &amp; Deals</p>
-      <h2>Configure Launch, Ticker &amp; Scout Agents</h2>
+      <h2>Configure Career, Markets &amp; Deals Orbs</h2>
       <div>
         <label class="lab">Your Career Background / Unfair Advantage</label>
         <input type="text" data-wiz="careerBackground" value="${esc(d.careerBackground)}" placeholder="e.g., Ex-Google Business Development, Sales &amp; Partnerships">
@@ -1199,7 +1861,7 @@ function paintOnboardingModal(){
   } else if(wizStep===5){
     body=`
       <p class="eyebrow">Module 5 of 6 · Family, Relationships &amp; Favorite Activities</p>
-      <h2>Configure Your Circle Agent</h2>
+      <h2>Configure Your Family &amp; Sports Orb</h2>
       <p class="hint">Circle helps you plan meaningful family bonding, partner connection, and sports sessions every afternoon and weekend.</p>
       <div class="grid-2 equal" style="gap:10px">
         <div><label class="lab">Partner / Spouse (Optional)</label><input type="text" data-wiz="spouseName" value="${esc(d.spouseName)}" placeholder="e.g., Wife (from Latvia)"></div>
@@ -1217,7 +1879,7 @@ function paintOnboardingModal(){
   } else {
     body=`
       <p class="eyebrow">Module 6 of 6 · Home/Auto DIY, Reaffirmation &amp; App Connectors</p>
-      <h2>Final Touches: Wrench, Spark &amp; Connected Apps</h2>
+      <h2>Final Touches: Home/DIY, Affirmation &amp; Integrations</h2>
       <div class="grid-2 equal" style="gap:10px">
         <div><label class="lab">Current Home or Auto DIY Project</label><input type="text" data-wiz="diyTitle" value="${esc(d.diyTitle)}" placeholder="e.g., SUV Oil &amp; Filter Service or AC Tune-Up"></div>
         <div><label class="lab">Tools / Parts Needed</label><input type="text" data-wiz="diyParts" value="${esc(d.diyParts)}" placeholder="e.g., 6qt 0W-20 oil, filter, 14mm socket"></div>
@@ -1228,7 +1890,7 @@ function paintOnboardingModal(){
       </div>
       <div class="card soft">
         <span class="lab">App Connectors (Google Calendar, Sheets, Docs, Gmail, Apple Messages, WhatsApp, Facebook)</span>
-        <p class="hint small">As a new user, your app connectors start clean and unlinked. Whenever an agent needs to read, write, or modify an external service—or inside the <b>Integrations</b> tab—you’ll be prompted to link your own account.</p>
+        <p class="hint small">As a new user, your app connectors start clean and unlinked. Whenever an agent needs to read, write, or modify an external service—or inside the <b>Integrations</b> menu item—you’ll be prompted to link your own account.</p>
       </div>`;
   }
 
@@ -1242,11 +1904,37 @@ function paintOnboardingModal(){
             ${wizStep>1?`<button class="btn" type="button" id="wizPrevBtn">← Back</button>`:`<button class="btn link" type="button" data-act="close-modal">Skip for now</button>`}
           </div>
           <div class="row">
-            ${wizStep<6?`<button class="btn solid" type="button" id="wizNextBtn">Next Module (${wizStep}/6) →</button>`:`<button class="btn solid" type="button" id="wizFinishBtn">Finish &amp; Launch My Life Lock In OS ✓</button>`}
+            ${wizStep<6?`<button class="btn solid" type="button" id="wizNextBtn">Next Module (${wizStep}/6) →</button>`:`<button class="btn solid" type="button" id="wizFinishBtn">Finish &amp; Meet Aura ✓</button>`}
           </div>
         </div>
       </div>
     </div>`;
+
+  const wizFile=$('#wizAvatarFile');
+  if(wizFile){
+    wizFile.onchange=e=>{
+      const f=e.target.files&&e.target.files[0];
+      handleAvatarFileUpload(f,(storedVal,previewUrl)=>{
+        wizDraft.avatarType='upload';
+        wizDraft.avatarData=storedVal;
+        wizDraft.avatarPreviewSrc=previewUrl;
+        captureWizInputs();
+        paintOnboardingModal();
+        toast('Custom avatar ready!');
+      });
+    };
+  }
+  root.querySelectorAll('[data-wiz-avatar]').forEach(btn=>{
+    btn.onclick=()=>{
+      captureWizInputs();
+      const id=btn.dataset.wizAvatar;
+      wizDraft.avatarType='preset';
+      wizDraft.avatarPreset=id;
+      const pre=AVATAR_PRESETS.find(x=>x.id===id);
+      if(pre)wizDraft.avatarPreviewSrc=pre.src;
+      paintOnboardingModal();
+    };
+  });
 
   const prev=$('#wizPrevBtn');
   if(prev)prev.onclick=()=>{captureWizInputs();wizStep--;paintOnboardingModal();};
@@ -1312,6 +2000,13 @@ function applyOnboardingWizard(){
   p.wakeTime=d.wakeTime||'06:30';
   p.bedTime=d.bedTime||'22:00';
   p.programPack=d.programPack;
+  p.avatarType=d.avatarType||'preset';
+  p.avatarPreset=d.avatarPreset||'aura_nebula';
+  if(d.avatarType==='upload'&&d.avatarData){
+    p.avatarData=d.avatarData;
+    if(currentUser&&d.avatarPreviewSrc)avatarCache[currentUser.email]=d.avatarPreviewSrc;
+  }
+  p.auraAudio=!!d.auraAudio;
   p.weightLbs=d.weightLbs;
   p.goalWeightLbs=d.goalWeightLbs;
   p.proteinTarget=+d.proteinTarget||160;
@@ -1329,16 +2024,13 @@ function applyOnboardingWizard(){
   p.affirmation=d.affirmation.trim()||AFFIRMATIONS[0];
   p.onboarded=true;
 
-  // Adjust schedule shift from wakeTime vs default 06:00
   state.shift=Math.max(-90,Math.min(180,mins(p.wakeTime)-mins('06:00')));
 
-  // Distribute favorite dishes across Mon-Sun meal plan
   const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
   days.forEach((day,i)=>{
     state.mealPlan[day]=p.favoriteDishes[i%p.favoriteDishes.length];
   });
 
-  // Seed ventures if provided
   if(d.venture1.trim()){
     if(state.ventures.length){
       state.ventures[0].name=d.venture1.trim();
@@ -1352,7 +2044,6 @@ function applyOnboardingWizard(){
     state.ventures.push({id:rid(),name:d.venture2.trim(),stage:0,next:'Parked until active venture reaches revenue',active:false});
   }
 
-  // Seed watchlist tickers
   if(d.tickers.trim()){
     const syms=d.tickers.split(',').map(s=>s.trim().toUpperCase()).filter(Boolean);
     if(syms.length){
@@ -1360,12 +2051,10 @@ function applyOnboardingWizard(){
     }
   }
 
-  // Seed deal hunt
   if(d.hunt1.trim()&&!state.hunts.length){
     state.hunts.push({id:rid(),item:d.hunt1.trim(),maxBuy:+d.hunt1Max||250,estSell:(+d.hunt1Max||250)*1.8,purpose:p.resellerLicense?'Resell Flip':'Personal Deal'});
   }
 
-  // Seed DIY project
   if(d.diyTitle.trim()&&!state.projects.length){
     state.projects.push({
       id:rid(),title:d.diyTitle.trim(),cat:'Home / Auto DIY',
@@ -1379,7 +2068,6 @@ function applyOnboardingWizard(){
     });
   }
 
-  // Update account display name
   if(currentUser){
     currentUser.name=p.name;
     const accs=loadAccounts();
@@ -1389,6 +2077,8 @@ function applyOnboardingWizard(){
   save();
   $('#modalRoot').innerHTML='';
   updateUserChip();
+  updateTopbarChrome();
+  triggerAuraReadout('init',null,{speak:p.auraAudio});
   render();
   toast('Your Life Lock In OS is personalized and ready!');
 }
