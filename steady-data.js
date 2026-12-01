@@ -591,6 +591,7 @@ function normalize(s,isFresh,email,name){
 
 /* ---------- Multi-User Auth & Per-User Isolated Storage ---------- */
 const ACC_KEY='steady.accounts.v1';
+const REQ_KEY='steady.access_requests.v1';
 const SESS_KEY='steady.session.v1';
 const RESET_KEY='steady.resets.v1';
 
@@ -598,6 +599,21 @@ function simpleHash(str){
   let h=2166136261>>>0;
   for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}
   return 'h_'+h.toString(16);
+}
+
+function generateApprovalCode(email){
+  return simpleHash('approve:'+(email||'').trim().toLowerCase()).replace('h_','').toUpperCase().slice(0,6).padEnd(6,'7');
+}
+
+function loadAccessRequests(){
+  try{
+    const r=localStorage.getItem(REQ_KEY);
+    return r?JSON.parse(r):{};
+  }catch(e){return {};}
+}
+
+function saveAccessRequests(reqs){
+  try{localStorage.setItem(REQ_KEY,JSON.stringify(reqs));}catch(e){}
 }
 
 function loadAccounts(){
