@@ -249,15 +249,69 @@
     }
     .paper-canvas {
       background: #ffffff;
-      color: #1e293b;
+      color: #111827;
       border-radius: 6px;
-      padding: 24px 30px;
+      padding: 32px 38px;
       box-shadow: 0 4px 12px rgba(0,0,0,0.4);
       overflow-y: auto;
       max-height: 720px;
-      font-family: 'Times New Roman', Georgia, serif;
-      font-size: 13px;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 12.5px;
       line-height: 1.45;
+    }
+    .ats-h1 {
+      font-size: 20px;
+      font-weight: 700;
+      color: #000000;
+      margin: 0 0 2px 0;
+    }
+    .ats-contact {
+      font-size: 12px;
+      color: #334155;
+      border-bottom: 1.5px solid #0f172a;
+      padding-bottom: 6px;
+      margin-bottom: 10px;
+    }
+    .ats-h2 {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #000000;
+      border-bottom: 1px solid #334155;
+      padding-bottom: 2px;
+      margin: 12px 0 6px 0;
+      letter-spacing: 0.4px;
+    }
+    .ats-h3 {
+      font-size: 13px;
+      font-weight: 700;
+      color: #0f172a;
+      margin: 8px 0 1px 0;
+    }
+    .ats-dates {
+      font-size: 12px;
+      font-style: italic;
+      color: #475569;
+      margin: 0 0 4px 0;
+    }
+    .ats-bullet {
+      display: flex;
+      gap: 6px;
+      margin: 3px 0;
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+    .ats-bmark {
+      user-select: none;
+      font-weight: 700;
+    }
+    .ats-btext {
+      flex: 1;
+    }
+    .ats-p {
+      font-size: 12.5px;
+      line-height: 1.45;
+      margin: 4px 0;
     }
     .paper-canvas h1, .paper-canvas h2, .paper-canvas h3 {
       font-family: Arial, Helvetica, sans-serif;
