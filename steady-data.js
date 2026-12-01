@@ -137,7 +137,7 @@ const SLOTS=[
 /* ---------- Master Catalog of High-Protein Recipes ---------- */
 const RECIPES=[
   {
-    id:'r1',name:'Desert Power Steak & Egg Skillet',slot:'Breakfast / Post-Workout',protein:58,cals:610,prep:'12 min',
+    id:'r1',name:'Desert Power Steak & Egg Skillet',category:'Breakfast & Skillets',slot:'Breakfast / Post-Workout',protein:58,carbs:14,fat:34,cals:610,baseServings:1,prep:'12 min',
     ingredients:[
       {item:'Top sirloin or flank steak (6 oz)',cat:'Meat & Seafood'},
       {item:'Whole pasture-raised eggs (3 large)',cat:'Dairy & Eggs'},
@@ -149,7 +149,7 @@ const RECIPES=[
     steps:'Sear seasoned steak cubes in cast iron 4 min. Toss in spinach & tomatoes for 1 min, crack 3 eggs alongside, serve with cold cottage cheese and sliced avocado.'
   },
   {
-    id:'r2',name:'Latvian-Style High-Protein Biezpiena Plācenīši (Cottage Cheese Pancakes)',slot:'Family Breakfast',protein:46,cals:520,prep:'15 min',
+    id:'r2',name:'Latvian-Style High-Protein Biezpiena Plācenīši (Cottage Cheese Pancakes)',category:'Breakfast & Skillets',slot:'Family Breakfast',protein:46,carbs:42,fat:14,cals:520,baseServings:2,prep:'15 min',
     ingredients:[
       {item:'Farmer’s cheese or dry-curd cottage cheese (1.5 cups)',cat:'Dairy & Eggs'},
       {item:'Eggs (2 large)',cat:'Dairy & Eggs'},
@@ -161,7 +161,7 @@ const RECIPES=[
     steps:'Mash cottage cheese with eggs, protein powder, and oat flour. Pan-fry golden patties 3 min per side. Top with Greek yogurt and berries.'
   },
   {
-    id:'r3',name:'Chipotle Lime Grilled Chicken & Quinoa Power Bowl',slot:'Lunch',protein:62,cals:640,prep:'18 min',
+    id:'r3',name:'Chipotle Lime Grilled Chicken & Quinoa Power Bowl',category:'Bowls & Lunches',slot:'Lunch',protein:62,carbs:54,fat:16,cals:640,baseServings:1,prep:'18 min',
     ingredients:[
       {item:'Chicken breast (8 oz raw)',cat:'Meat & Seafood'},
       {item:'Cooked quinoa or jasmine rice (3/4 cup)',cat:'Pantry'},
@@ -173,7 +173,7 @@ const RECIPES=[
     steps:'Grill diced chipotle-lime chicken breast with peppers and onions. Layer over warm quinoa and black beans, top with crisp romaine and Greek yogurt crema.'
   },
   {
-    id:'r4',name:'Wild Salmon, Crispy Potatoes & Lemon-Dill Asparagus',slot:'Family Dinner',protein:54,cals:630,prep:'22 min',
+    id:'r4',name:'Wild Salmon, Crispy Potatoes & Lemon-Dill Asparagus',category:'Family Dinners',slot:'Family Dinner',protein:54,carbs:44,fat:24,cals:630,baseServings:4,prep:'22 min',
     ingredients:[
       {item:'Wild salmon fillets (4 x 6 oz)',cat:'Meat & Seafood'},
       {item:'Baby gold potatoes (1.5 lbs halved)',cat:'Produce'},
@@ -184,7 +184,7 @@ const RECIPES=[
     steps:'Roast halved baby potatoes at 425°F for 15 min, add salmon and asparagus seasoned with lemon, garlic, and fresh dill for 10–12 min until flaky.'
   },
   {
-    id:'r5',name:'Baltic Herb Chicken Shashlik Skewers & Cucumber Salad',slot:'Family Grill Dinner',protein:64,cals:580,prep:'25 min',
+    id:'r5',name:'Baltic Herb Chicken Shashlik Skewers & Cucumber Salad',category:'Grill & Skewers',slot:'Family Grill Dinner',protein:64,carbs:36,fat:18,cals:580,baseServings:4,prep:'25 min',
     ingredients:[
       {item:'Chicken breast & thigh chunks (2 lbs)',cat:'Meat & Seafood'},
       {item:'Kefir or Greek yogurt marinade (1 cup)',cat:'Dairy & Eggs'},
@@ -195,7 +195,7 @@ const RECIPES=[
     steps:'Marinate chicken in kefir/yogurt, garlic, onion, and black pepper. Grill skewers outdoors, serve with creamy dill-cucumber salad.'
   },
   {
-    id:'r6',name:'Double-Protein Smash Burger Bowls',slot:'Quick Dinner / Post-Sports',protein:60,cals:660,prep:'15 min',
+    id:'r6',name:'Double-Protein Smash Burger Bowls',category:'Bowls & Lunches',slot:'Quick Dinner / Post-Sports',protein:60,carbs:46,fat:24,cals:660,baseServings:4,prep:'15 min',
     ingredients:[
       {item:'93/7 Lean ground beef (2 lbs)',cat:'Meat & Seafood'},
       {item:'Reduced-fat sharp cheddar slices (4 slices)',cat:'Dairy & Eggs'},
@@ -206,7 +206,7 @@ const RECIPES=[
     steps:'Crisp lean beef patties on hot griddle, melt cheddar, serve over chopped lettuce, tomatoes, and pickles with air-fried sweet potato wedges.'
   },
   {
-    id:'r7',name:'Mediterranean Grilled Shrimp & Feta Orzo Skillet',slot:'Light Dinner',protein:52,cals:540,prep:'16 min',
+    id:'r7',name:'Mediterranean Grilled Shrimp & Feta Orzo Skillet',category:'Seafood & Skillets',slot:'Light Dinner',protein:52,carbs:48,fat:15,cals:540,baseServings:4,prep:'16 min',
     ingredients:[
       {item:'Jumbo peeled shrimp (1.5 lbs)',cat:'Meat & Seafood'},
       {item:'Chickpea or high-protein orzo pasta (1 box)',cat:'Pantry'},
@@ -216,7 +216,7 @@ const RECIPES=[
     steps:'Sauté garlic shrimp 4 min with lemon and oregano, toss with cooked high-protein chickpea orzo, spinach, tomatoes, and feta.'
   },
   {
-    id:'r8',name:'Turkey Taco Lettuce Boats & Guacamole Fiesta',slot:'Family Taco Night',protein:56,cals:570,prep:'15 min',
+    id:'r8',name:'Turkey Taco Lettuce Boats & Guacamole Fiesta',category:'Family Dinners',slot:'Family Taco Night',protein:56,carbs:34,fat:21,cals:570,baseServings:4,prep:'15 min',
     ingredients:[
       {item:'99% Lean ground turkey breast (2 lbs)',cat:'Meat & Seafood'},
       {item:'Romaine hearts & taco shells (2 heads / 1 box)',cat:'Produce'},
@@ -412,6 +412,7 @@ function founderPreset(email,name){
     ],whyIdx:0,
     water:{},protein:{},workoutDone:{},
     mealPlan:{Mon:'r1',Tue:'r3',Wed:'r4',Thu:'r5',Fri:'r6',Sat:'r2',Sun:'r4'},
+    mealServings:{Mon:2,Tue:2,Wed:4,Thu:4,Fri:4,Sat:2,Sun:4},
     groceryChecked:{},customGroceries:[],
     tradeRules:{maxTrades:2,maxLoss:250,stopTime:'08:00',checklist:[false,false,false]},
     watchlist:[
@@ -529,6 +530,7 @@ function freshUserDefaults(email,name){
     ],whyIdx:0,
     water:{},protein:{},workoutDone:{},
     mealPlan:{Mon:'r1',Tue:'r3',Wed:'r4',Thu:'r6',Fri:'r3',Sat:'r1',Sun:'r4'},
+    mealServings:{Mon:2,Tue:2,Wed:2,Thu:2,Fri:2,Sat:2,Sun:2},
     groceryChecked:{},customGroceries:[],
     tradeRules:{maxTrades:2,maxLoss:200,stopTime:'08:00',checklist:[false,false,false]},
     watchlist:[
@@ -566,7 +568,7 @@ function normalize(s,isFresh,email,name){
   if(!Array.isArray(o.profile.favoriteDishes))o.profile.favoriteDishes=d.profile.favoriteDishes;
   if(!Array.isArray(o.profile.customDishes))o.profile.customDishes=[];
   if(!Array.isArray(o.profile.favoriteSports))o.profile.favoriteSports=d.profile.favoriteSports;
-  ['morningDone','big3','checks','social','focus','week','nudges','water','protein','workoutDone','mealPlan','groceryChecked','tradeRules','targets','bridge','connections'].forEach(k=>{
+  ['morningDone','big3','checks','social','focus','week','nudges','water','protein','workoutDone','mealPlan','mealServings','groceryChecked','tradeRules','targets','bridge','connections'].forEach(k=>{
     if(!o[k]||typeof o[k]!=='object'||Array.isArray(o[k]))o[k]=d[k];
   });
   INTEGRATIONS.forEach(it=>{
