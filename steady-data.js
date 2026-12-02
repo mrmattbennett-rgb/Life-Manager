@@ -597,6 +597,7 @@ function founderPreset(email,name){
       avatarPreset:'aura_nebula',
       avatarData:'',
       auraAudio:false,
+      auraSpeechEngine:'kokoro',
       kokoroVoiceId:'af_heart',
       auraVoiceName:'',
       auraVoiceRate:1.0,
@@ -727,6 +728,7 @@ function freshUserDefaults(email,name){
       avatarPreset:'aura_nebula',
       avatarData:'',
       auraAudio:false,
+      auraSpeechEngine:'kokoro',
       kokoroVoiceId:'af_heart',
       auraVoiceName:'',
       auraVoiceRate:1.0,
@@ -786,6 +788,7 @@ function normalize(s,isFresh,email,name){
   if(!o.profile.avatarPreset)o.profile.avatarPreset='aura_nebula';
   if(!o.profile.avatarType)o.profile.avatarType='preset';
   if(typeof o.profile.auraAudio!=='boolean')o.profile.auraAudio=false;
+  o.profile.auraSpeechEngine=(o.profile.auraSpeechEngine==='browser')?'browser':'kokoro';
   if(!isValidKokoroVoice(o.profile.kokoroVoiceId)){
     let savedVoice='';
     try{savedVoice=localStorage.getItem(KOKORO_VOICE_STORAGE_KEY)||'';}catch(e){}

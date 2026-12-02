@@ -113,6 +113,14 @@ async function processQueue(){
 self.onmessage=event=>{
   const msg=event&&event.data;
   if(!msg)return;
+  if(msg.type==='warmup'){
+    ensureTTS().then(()=>{
+      if(!processing && !pendingReq && tts){
+        self.postMessage({type:'status',status:'ready',progress:100,detail:'Kokoro-JS · Ready'});
+      }
+    }).catch(()=>{});
+    return;
+  }
   if(msg.type==='cancel'){
     canceledSeq=Math.max(canceledSeq,+msg.seq||0);
     if(pendingReq&&pendingReq.seq<=canceledSeq)pendingReq=null;
