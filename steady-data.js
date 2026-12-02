@@ -98,16 +98,18 @@ const AVATAR_PRESETS=[
   }
 ];
 
-const GEMINI_VOICES=[
-  {id:'Aoede',name:'Aoede',gender:'Female',style:'Warm, breezy & natural',sample:"Hey, I'm Aoede. Take a breath—let's lock in on your next win together."},
-  {id:'Kore',name:'Kore',gender:'Female',style:'Calm, firm & grounded',sample:"I'm Kore. Calm, steady, and grounded. One block at a time, you've got this."},
-  {id:'Zephyr',name:'Zephyr',gender:'Female',style:'Bright, clear & upbeat',sample:"Hi! I'm Zephyr. Energy is high—ready to knock out your top priority?"},
-  {id:'Leda',name:'Leda',gender:'Female',style:'Gentle, youthful & soothing',sample:"Hello, I'm Leda. Let's ease into your rhythm with clarity and zero pressure."},
-  {id:'Charon',name:'Charon',gender:'Male',style:'Deep, steady & informative',sample:"This is Charon. Clear signal, zero noise. Here's your next focus block."},
-  {id:'Puck',name:'Puck',gender:'Male',style:'Lively, upbeat & conversational',sample:"Hey there, I'm Puck! Let's turn momentum up and get something shipped right now."},
-  {id:'Fenrir',name:'Fenrir',gender:'Male',style:'Energetic, confident & direct',sample:"I'm Fenrir. Eyes forward—start the clock and execute the first two minutes."},
-  {id:'Orus',name:'Orus',gender:'Male',style:'Focused, steady & clear',sample:"I'm Orus. Sharp focus, clean plan. Ready when you are."}
+const KOKORO_VOICE_STORAGE_KEY='lifelockin.kokoroVoiceId';
+const KOKORO_VOICES=[
+  {id:'af_heart',name:'Heart',gender:'Female',accent:'US',label:'Heart — US Female',sample:"Hey, I'm Heart. Take a breath—let's lock in on your next win together."},
+  {id:'af_bella',name:'Bella',gender:'Female',accent:'US',label:'Bella — US Female',sample:"I'm Bella. Calm, steady, and grounded. One block at a time, you've got this."},
+  {id:'af_nicole',name:'Nicole',gender:'Female',accent:'US',label:'Nicole — US Female',sample:"Hello, I'm Nicole. Let's ease into your rhythm with clarity and zero pressure."},
+  {id:'af_sarah',name:'Sarah',gender:'Female',accent:'US',label:'Sarah — US Female',sample:"Hi! I'm Sarah. Energy is clear—ready to knock out your top priority?"},
+  {id:'am_michael',name:'Michael',gender:'Male',accent:'US',label:'Michael — US Male',sample:"This is Michael. Clear signal, zero noise. Here's your next focus block."},
+  {id:'am_fenrir',name:'Fenrir',gender:'Male',accent:'US',label:'Fenrir — US Male',sample:"I'm Fenrir. Eyes forward—start the clock and execute the first two minutes."},
+  {id:'bf_emma',name:'Emma',gender:'Female',accent:'UK',label:'Emma — UK Female',sample:"Hello, I'm Emma. Steady focus, clean structure—let's make this hour count."},
+  {id:'bm_george',name:'George',gender:'Male',accent:'UK',label:'George — UK Male',sample:"Good day, I'm George. Let's stay calm, deliberate, and finish what matters."}
 ];
+const isValidKokoroVoice=id=>KOKORO_VOICES.some(v=>v.id===id);
 
 const ORBS=[
   {
@@ -555,8 +557,6 @@ const VIEWS=[
 const QUICK={
   morning:{label:'Morning Brief',text:'Give me my personalized morning brief across schedule, markets, workout, and my #1 revenue move.'},
   trade:{label:'Pre-Trade Check',text:'Market is open. Keep me disciplined—review my watchlist and remind me of my trading rules.'},
-  stuck:{label:'I’m Stuck (Focus Reset)',text:'I’m stuck in task paralysis right now. Give me a 2-minute physical + action reset.'},
-  phone:{label:'Phone Pulled Me In',text:'I got sucked into scrolling/deal-hunting. Interrupt the loop and put me back on rail.'},
   deals:{label:'Deal / Flip Idea',text:'Help me evaluate a marketplace flip or deal fast without losing my afternoon.'},
   diy:{label:'Home/Car DIY Guide',text:'Break down my active home/auto DIY project into safe, fast steps.'},
   family:{label:'Family & Sports Tonight',text:'Suggest a great activity or sport for my family this afternoon.'},
@@ -595,8 +595,7 @@ function founderPreset(email,name){
       avatarPreset:'aura_nebula',
       avatarData:'',
       auraAudio:false,
-      auraGeminiVoice:'Aoede',
-      geminiApiKey:'',
+      kokoroVoiceId:'af_heart',
       auraVoiceName:'',
       auraVoiceRate:1.0,
       auraVoicePitch:0,
@@ -726,8 +725,7 @@ function freshUserDefaults(email,name){
       avatarPreset:'aura_nebula',
       avatarData:'',
       auraAudio:false,
-      auraGeminiVoice:'Aoede',
-      geminiApiKey:'',
+      kokoroVoiceId:'af_heart',
       auraVoiceName:'',
       auraVoiceRate:1.0,
       auraVoicePitch:0,
@@ -786,8 +784,11 @@ function normalize(s,isFresh,email,name){
   if(!o.profile.avatarPreset)o.profile.avatarPreset='aura_nebula';
   if(!o.profile.avatarType)o.profile.avatarType='preset';
   if(typeof o.profile.auraAudio!=='boolean')o.profile.auraAudio=false;
-  if(!o.profile.auraGeminiVoice)o.profile.auraGeminiVoice='Aoede';
-  if(typeof o.profile.geminiApiKey!=='string')o.profile.geminiApiKey='';
+  if(!isValidKokoroVoice(o.profile.kokoroVoiceId)){
+    let savedVoice='';
+    try{savedVoice=localStorage.getItem(KOKORO_VOICE_STORAGE_KEY)||'';}catch(e){}
+    o.profile.kokoroVoiceId=isValidKokoroVoice(savedVoice)?savedVoice:'af_heart';
+  }
   if(typeof o.profile.auraReminders!=='boolean')o.profile.auraReminders=true;
   o.profile.auraReminderMins=Math.min(10,Math.max(1,+o.profile.auraReminderMins||10));
   o.profile.auraVoiceRate=Math.min(2.0,Math.max(0.5,parseFloat(o.profile.auraVoiceRate)||1.0));
@@ -883,6 +884,11 @@ function loadUserData(user){
   }catch(e){
     state=normalize(null,!user.isFounder,user.email,user.name);
   }
+  try{
+    if(state&&state.profile&&isValidKokoroVoice(state.profile.kokoroVoiceId)){
+      localStorage.setItem(KOKORO_VOICE_STORAGE_KEY,state.profile.kokoroVoiceId);
+    }
+  }catch(e){}
 }
 
 function saveLocal(){
