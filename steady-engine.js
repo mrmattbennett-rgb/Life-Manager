@@ -607,6 +607,14 @@ async function processQueue(){
 self.onmessage=event=>{
   const msg=event&&event.data;
   if(!msg)return;
+  if(msg.type==='warmup'){
+    ensureTTS().then(()=>{
+      if(!processing && !pendingReq && tts){
+        self.postMessage({type:'status',status:'ready',progress:100,detail:'Kokoro-JS · Ready'});
+      }
+    }).catch(()=>{});
+    return;
+  }
   if(msg.type==='cancel'){
     canceledSeq=Math.max(canceledSeq,+msg.seq||0);
     if(pendingReq&&pendingReq.seq<=canceledSeq)pendingReq=null;
@@ -634,7 +642,10 @@ let kokoroWorkerBlobUrl=null;
 let kokoroSpeakSeq=0;
 const kokoroPendingJobs=new Map();
 const kokoroAudioCache=new Map();
-const kokoroState={status:'idle',progress:0,detail:'Kokoro-JS · Ready on Demand'};
+const kokoroPreviewDataCache=(typeof window!=='undefined'&&window.KOKORO_PREVIEW_CLIPS&&typeof window.KOKORO_PREVIEW_CLIPS==='object')?Object.assign({},window.KOKORO_PREVIEW_CLIPS):{};
+const kokoroPreviewFetchPromises={};
+const kokoroPreviewBufCache=new Map();
+const kokoroState={status:'idle',progress:0,detail:'Instant Previews · Kokoro Ready on Demand'};
 const auraPingLog={upcoming:{},overdueAt:0,idleAt:0};
 const auraState={
   lastReadout:null,
@@ -744,12 +755,18 @@ function saveSelectedKokoroVoiceId(voiceId){
 
 function updateKokoroUI(){
   const badge=$('#kokoroStatusBadge');
+  const isBrowserEngine=!!(state&&state.profile&&state.profile.auraSpeechEngine==='browser');
   if(badge){
-    badge.textContent=kokoroState.detail;
-    badge.className='tag '+(kokoroState.status==='ready'?'good':kokoroState.status==='fallback'?'warn':'indigo');
+    if(isBrowserEngine){
+      badge.textContent='Instant Browser Voice';
+      badge.className='tag good';
+    } else {
+      badge.textContent=kokoroState.detail;
+      badge.className='tag '+(kokoroState.status==='ready'?'good':kokoroState.status==='fallback'?'warn':'indigo');
+    }
   }
   const wrap=$('#kokoroProgressWrap');
-  if(wrap)wrap.hidden=(kokoroState.status!=='loading');
+  if(wrap)wrap.hidden=(isBrowserEngine || kokoroState.status!=='loading');
   const bar=$('#kokoroProgressBar');
   if(bar)bar.style.width=Math.max(0,Math.min(100,+kokoroState.progress||0))+'%';
   const txt=$('#kokoroProgressText');
@@ -884,6 +901,116 @@ function generateWithKokoroWorker(text,voice,speed,seq,cacheKey){
       reject(err);
     }
   });
+}
+
+function fetchKokoroPreviewUri(voiceId){
+  const id=getKokoroVoiceMeta(voiceId).id;
+  if(kokoroPreviewDataCache[id])return Promise.resolve(kokoroPreviewDataCache[id]);
+  if(typeof fetch!=='function'||(typeof window!=='undefined'&&window.__STEADY_SINGLE_FILE__))return Promise.resolve('');
+  if(kokoroPreviewFetchPromises[id])return kokoroPreviewFetchPromises[id];
+  kokoroPreviewFetchPromises[id]=fetch('./previews/'+id+'.txt')
+    .then(r=>r.ok?r.text():'')
+    .then(txt=>{
+      const clean=String(txt||'').replace(/\s+/g,'');
+      if(clean.indexOf('data:audio/')===0){
+        kokoroPreviewDataCache[id]=clean;
+        return clean;
+      }
+      return '';
+    })
+    .catch(()=>'')
+    .finally(()=>{delete kokoroPreviewFetchPromises[id];});
+  return kokoroPreviewFetchPromises[id];
+}
+
+function prefetchKokoroPreviews(){
+  if(typeof KOKORO_VOICES==='undefined')return;
+  KOKORO_VOICES.forEach(kv=>{fetchKokoroPreviewUri(kv.id).catch(()=>{});});
+}
+
+function warmKokoroWorker(){
+  if(kokoroTtsInstance || kokoroState.status!=='idle')return;
+  if(!state||!state.profile||!state.profile.auraAudio||state.profile.auraSpeechEngine==='browser')return;
+  const worker=spawnKokoroWorker(false);
+  if(!worker)return;
+  try{worker.postMessage({type:'warmup'});}catch(e){}
+}
+
+async function playInstantPreviewClip(voiceId,rate,pitchSt,seq){
+  const uri=await fetchKokoroPreviewUri(voiceId);
+  if(seq!==kokoroSpeakSeq)return true;
+  if(!uri)return false;
+  const safeRate=Math.max(0.5,Math.min(2.0,+rate||1.0));
+  const safePitch=Math.max(-6,Math.min(6,parseFloat(pitchSt)||0));
+
+  if(Math.abs(safePitch)<0.05 && typeof Audio!=='undefined'){
+    const htmlOk=await new Promise(resolve=>{
+      try{
+        const audio=new Audio(uri);
+        try{audio.playbackRate=safeRate;}catch(e){}
+        try{audio.preservesPitch=true;audio.mozPreservesPitch=true;audio.webkitPreservesPitch=true;}catch(e){}
+        activeAuraHtmlAudio=audio;
+        setSpeakingUI(true);
+        let settled=false;
+        const finish=ok=>{
+          if(settled)return;
+          settled=true;
+          if(activeAuraHtmlAudio===audio){
+            activeAuraHtmlAudio=null;
+            if(seq===kokoroSpeakSeq)setSpeakingUI(false);
+          }
+          resolve(ok);
+        };
+        audio.onended=()=>finish(true);
+        audio.onerror=()=>finish(false);
+        const p=audio.play();
+        if(p && typeof p.catch==='function')p.catch(()=>finish(false));
+      }catch(e){resolve(false);}
+    });
+    if(htmlOk || seq!==kokoroSpeakSeq)return true;
+  }
+
+  try{
+    let audioBuf=kokoroPreviewBufCache.get(voiceId);
+    const ctx=ensureAudioCtx();
+    if(!ctx)return false;
+    if(!audioBuf){
+      const comma=uri.indexOf(',');
+      const b64=comma>=0?uri.slice(comma+1):uri;
+      const bin=atob(b64);
+      const bytes=new Uint8Array(bin.length);
+      for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+      audioBuf=await ctx.decodeAudioData(bytes.buffer);
+      if(kokoroPreviewBufCache.size>=8){
+        const oldest=kokoroPreviewBufCache.keys().next().value;
+        kokoroPreviewBufCache.delete(oldest);
+      }
+      kokoroPreviewBufCache.set(voiceId,audioBuf);
+    }
+    if(seq!==kokoroSpeakSeq)return true;
+    if(ctx.state==='suspended')await ctx.resume().catch(()=>{});
+    if(seq!==kokoroSpeakSeq)return true;
+    return await new Promise(resolve=>{
+      try{if(activeAuraAudioSource){activeAuraAudioSource.stop();activeAuraAudioSource.disconnect();}}catch(e){}
+      const src=ctx.createBufferSource();
+      src.buffer=audioBuf;
+      if(src.playbackRate)src.playbackRate.value=safeRate;
+      if(src.detune)src.detune.value=safePitch*100;
+      src.connect(ctx.destination);
+      activeAuraAudioSource=src;
+      setSpeakingUI(true);
+      src.onended=()=>{
+        if(activeAuraAudioSource===src){
+          activeAuraAudioSource=null;
+          if(seq===kokoroSpeakSeq)setSpeakingUI(false);
+        }
+        resolve(true);
+      };
+      src.start(0);
+    });
+  }catch(e){
+    return false;
+  }
 }
 
 function setSpeakingUI(on){
@@ -1099,13 +1226,37 @@ function speakAura(text,opts){
   const rate=opts.rate!=null?+opts.rate:(+prof.auraVoiceRate||1.0);
   const pitchSt=opts.pitch!=null?+opts.pitch:(prof.auraVoicePitch!=null?+prof.auraVoicePitch:0);
   const emotion=opts.emotion!=null?+opts.emotion:(prof.auraVoiceEmotion!=null?+prof.auraVoiceEmotion:50);
+  const engine=opts.engine||(prof.auraSpeechEngine==='browser'?'browser':'kokoro');
+  if(engine==='browser'){
+    speakBrowserNatural(clean,selectedVoiceId,rate,pitchSt,emotion);
+    return;
+  }
   speakWithKokoroTTS(clean,selectedVoiceId,rate,pitchSt,emotion,seq);
 }
 
 function previewStudioVoice(voiceId,customText){
   const kv=getKokoroVoiceMeta(voiceId||getSelectedKokoroVoiceId());
-  const sampleText=customText||kv.sample;
-  speakAura(sampleText,{force:true,voiceId:kv.id,previewVoiceId:kv.id});
+  if(customText){
+    speakAura(customText,{force:true,voiceId:kv.id,previewVoiceId:kv.id});
+    return kv;
+  }
+  stopAuraSpeech();
+  ensureAudioCtx();
+  const seq=kokoroSpeakSeq;
+  auraState.previewingVoiceId=kv.id;
+  setSpeakingUI(true);
+  const prof=state.profile||{};
+  const rate=+prof.auraVoiceRate||1.0;
+  const pitchSt=prof.auraVoicePitch!=null?+prof.auraVoicePitch:0;
+  playInstantPreviewClip(kv.id,rate,pitchSt,seq).then(ok=>{
+    if(!ok && seq===kokoroSpeakSeq){
+      speakAura(kv.sample,{force:true,voiceId:kv.id,previewVoiceId:kv.id});
+    }
+  }).catch(()=>{
+    if(seq===kokoroSpeakSeq){
+      speakAura(kv.sample,{force:true,voiceId:kv.id,previewVoiceId:kv.id});
+    }
+  });
   return kv;
 }
 
@@ -2351,7 +2502,7 @@ function executeAgentAction(svcId,agentId,op,actionKey){
       break;
     }
     case 'whatsapp_family':{
-      const phone=(c.account||'').replace(/[^\d]/g,'');
+      const phone=(c.account||'').replace(/[^\d+]/g,'');
       const txt=`Family update${prof.city?' from '+prof.city:''}! Cooking a high-protein dinner together tonight and getting outdoors at 4pm!`;
       logSync('circle','whatsapp','WRITE',`Circle launched WhatsApp message for family thread.`);
       window.open(`https://wa.me/${phone}?text=${encodeURIComponent(txt)}`,'_blank','noopener');
@@ -2359,7 +2510,7 @@ function executeAgentAction(svcId,agentId,op,actionKey){
       break;
     }
     case 'whatsapp_bd':{
-      const phone=(c.account||'').replace(/[^\d]/g,'');
+      const phone=(c.account||'').replace(/[^\d+]/g,'');
       const txt=`Hey! Following up on our partnership chat — moving ${actV?actV.name:'our project'} forward today. Free for a quick 10-min call?`;
       logSync('launch','whatsapp','WRITE',`Launch opened WhatsApp partner follow-up thread.`);
       window.open(`https://wa.me/${phone}?text=${encodeURIComponent(txt)}`,'_blank','noopener');
