@@ -1342,7 +1342,9 @@ function renderVoiceStudioPanel(p,voices){
   const pitchSt=(p.auraVoicePitch===undefined||p.auraVoicePitch===''||isNaN(parseFloat(p.auraVoicePitch)))?0:Math.min(6,Math.max(-6,parseFloat(p.auraVoicePitch)));
   const emotion=(p.auraVoiceEmotion===undefined||p.auraVoiceEmotion===''||isNaN(parseFloat(p.auraVoiceEmotion)))?50:Math.min(100,Math.max(0,Math.round(parseFloat(p.auraVoiceEmotion))));
   const emMeta=voiceEmotionMeta(emotion);
-  const stCls=kokoroState.status==='ready'?'good':kokoroState.status==='fallback'?'warn':'indigo';
+  const isBrowserEng=p.auraSpeechEngine==='browser';
+  const stCls=isBrowserEng?'good':(kokoroState.status==='ready'?'good':kokoroState.status==='fallback'?'warn':'indigo');
+  const stText=isBrowserEng?'Instant Browser Voice':kokoroState.detail;
 
   return `
     <div class="sec" style="display:grid;gap:12px">
@@ -1358,13 +1360,13 @@ function renderVoiceStudioPanel(p,voices){
             <h4 style="margin:2px 0 0;font:700 16px/1.2 var(--font-display)">Curated Voice Selector &amp; Delivery</h4>
           </div>
           <div class="row" style="gap:6px">
-            <span class="tag ${stCls}" id="kokoroStatusBadge">${esc(kokoroState.detail)}</span>
+            <span class="tag ${stCls}" id="kokoroStatusBadge">${esc(stText)}</span>
             <button class="btn xs" type="button" id="studioStopBtn" data-act="studio-stop" ${auraState.speaking?'':'disabled'}>■ Stop</button>
             <button class="btn xs indigo" type="button" data-act="studio-preview">▶ Preview</button>
           </div>
         </div>
 
-        <div class="kokoro-progress-wrap" id="kokoroProgressWrap" ${kokoroState.status==='loading'?'':'hidden'}>
+        <div class="kokoro-progress-wrap" id="kokoroProgressWrap" ${(!isBrowserEng && kokoroState.status==='loading')?'':'hidden'}>
           <div class="bar"><i id="kokoroProgressBar" style="width:${Math.max(0,Math.min(100,+kokoroState.progress||0))}%"></i></div>
           <span class="hint small" id="kokoroProgressText">${esc(kokoroState.detail)}</span>
         </div>
@@ -1438,6 +1440,14 @@ function renderVoiceStudioPanel(p,voices){
             <div class="studio-ticks"><span>0% Stable</span><span>50% Balanced</span><span>100% Expressive</span></div>
           </div>
         </div>
+      </div>
+
+      <div>
+        <label class="lab" for="auraSpeechEngineSelect">Live Speech Engine (Tasks &amp; Aura Readouts · Previews Always Instant)</label>
+        <select id="auraSpeechEngineSelect" data-field="prof" data-k="auraSpeechEngine">
+          <option value="kokoro" ${p.auraSpeechEngine!=='browser'?'selected':''}>Kokoro-JS Neural (On-Device · 8 Curated Voices)</option>
+          <option value="browser" ${p.auraSpeechEngine==='browser'?'selected':''}>Instant Browser / Cloud Voices (Zero-Wait)</option>
+        </select>
       </div>
 
       <div class="grid-2 equal" style="gap:10px">
@@ -1776,7 +1786,13 @@ function render(){
   renderDrawerNav();
   if(VIEW==='today')bindHomeStage();
   else if(['schedule','body','meals','launch','markets','deals','diy','family'].indexOf(VIEW)>=0)bindTopicAuraStage(VIEW);
-  if(VIEW==='prefs')bindPrefsListeners();
+  if(VIEW==='prefs'){
+    bindPrefsListeners();
+    prefetchKokoroPreviews();
+  }
+  if(state.profile&&state.profile.auraAudio&&state.profile.auraSpeechEngine!=='browser'){
+    warmKokoroWorker();
+  }
   if(VIEW==='aura'||VIEW==='chief'){const t=$('#thread');if(t&&t.lastElementChild)t.lastElementChild.scrollIntoView({block:'nearest'});}
 }
 
@@ -2063,6 +2079,13 @@ function field(f,el){
         if(accs[currentUser.email]){accs[currentUser.email].name=state.profile.name;saveAccounts(accs);}
         updateUserChip();
       }
+      if(d.k==='auraSpeechEngine'){
+        save();
+        updateKokoroUI();
+        if(state.profile.auraSpeechEngine!=='browser'&&state.profile.auraAudio)warmKokoroWorker();
+        toast('Speech engine updated.');
+        break;
+      }
       save();
       toast('Preference saved.');
       break;
@@ -2076,7 +2099,10 @@ function field(f,el){
     case 'prof-bool':{
       state.profile[d.k]=el.checked;
       save();updateTopbarChrome();
-      if(d.k==='auraAudio'&&!el.checked)stopAuraSpeech();
+      if(d.k==='auraAudio'){
+        if(!el.checked)stopAuraSpeech();
+        else if(state.profile.auraSpeechEngine!=='browser')warmKokoroWorker();
+      }
       toast('Setting updated.');
       break;
     }
