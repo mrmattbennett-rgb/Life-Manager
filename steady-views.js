@@ -1318,11 +1318,207 @@ function viewConnect(){
 }
 
 function renderVoiceStudioPanel(p,voices){
-  const curVoice=p.auraGeminiVoice||'Aoede';
+  const provider=(['voicestudio','gemini','browser'].includes(p.voiceProvider))?p.voiceProvider:'voicestudio';
+  const curGeminiVoice=p.auraGeminiVoice||'Aoede';
+  const vsUrl=String(p.vsUrl||'http://127.0.0.1:3900').trim().replace(/\/+$/,'')||'http://127.0.0.1:3900';
+  const vsVoiceId=p.vsVoiceId||'default';
+  const vsModel=p.vsModel||'tts-1';
+  const vsSteps=Math.min(128,Math.max(1,Math.round(+p.vsQualitySteps||16)));
   const rate=Math.min(2.0,Math.max(0.5,parseFloat(p.auraVoiceRate)||1.0));
   const pitchSt=(p.auraVoicePitch===undefined||p.auraVoicePitch===''||isNaN(parseFloat(p.auraVoicePitch)))?0:Math.min(6,Math.max(-6,parseFloat(p.auraVoicePitch)));
   const emotion=(p.auraVoiceEmotion===undefined||p.auraVoiceEmotion===''||isNaN(parseFloat(p.auraVoiceEmotion)))?50:Math.min(100,Math.max(0,Math.round(parseFloat(p.auraVoiceEmotion))));
   const emMeta=voiceEmotionMeta(emotion);
+  const vsGuidance=vsEmotionToGuidance(emotion);
+  const vsList=getVoiceStudioVoiceList();
+  const clonedCount=vsList.filter(v=>v.type==='profile').length;
+
+  let statusClass='st-wait',statusText='○ VoiceStudio Ready to Connect';
+  if(provider==='voicestudio'){
+    if(vsRuntime.status==='connected'){
+      statusClass='st-ok';
+      statusText='● VoiceStudio Live'+(clonedCount?(' · '+clonedCount+' Cloned'):(' · '+vsList.length+' Voices'));
+    } else if(vsRuntime.status==='connecting'){
+      statusClass='st-wait';
+      statusText='◌ Connecting to VoiceStudio…';
+    } else if(vsRuntime.status==='error'){
+      statusClass='st-err';
+      statusText='⚠ Offline · Fallback Active';
+    }
+  } else if(provider==='gemini'){
+    statusClass=p.geminiApiKey?'st-ok':'st-wait';
+    statusText=p.geminiApiKey?'● Gemini HD Active':'○ Add Key for HD (Browser Fallback)';
+  } else {
+    statusClass='st-ok';
+    statusText='● Device Natural ('+voices.length+')';
+  }
+
+  const origins=Array.from(new Set([location.origin,'https://lifelockin.com'].filter(x=>x&&x!=='null'))).join(',');
+  const corsCmd=`OMNIVOICE_ALLOWED_ORIGINS=${origins} voicestudio`;
+
+  const engineOptions=['tts-1','tts-1-hd','voxcpm2','omnivoice'];
+  if(Array.isArray(vsRuntime.engines)){
+    vsRuntime.engines.forEach(en=>{
+      const eid=typeof en==='string'?en:(en&&(en.id||en.name));
+      if(eid&&!engineOptions.includes(eid))engineOptions.push(eid);
+    });
+  }
+  if(vsModel&&!engineOptions.includes(vsModel))engineOptions.unshift(vsModel);
+
+  let providerBody='';
+  if(provider==='voicestudio'){
+    providerBody=`
+      <div class="vs-conn-box">
+        <div class="vs-conn-top">
+          <div>
+            <b>Open-Source VoiceStudio Connection</b>
+            <p class="hint small" style="margin:2px 0 0">${vsRuntime.status==='error'&&vsRuntime.error?`<span style="color:#f87171">${esc(vsRuntime.error)}</span>`:(vsRuntime.status==='connected'?`Connected (${esc(vsRuntime.protocol||'voicestudio.speech.v1')}) — ${vsList.length} voices ready.`:'Point to your local or self-hosted debpalash/VoiceStudio server (default port 3900).')}</p>
+          </div>
+          <button class="btn xs indigo" type="button" id="vsConnectBtn" data-act="vs-connect">⚡ Connect &amp; Load Voices</button>
+        </div>
+        <div class="grid-2 equal" style="gap:10px">
+          <div>
+            <label class="lab" for="vsUrlIn">VoiceStudio Server URL</label>
+            <input type="url" id="vsUrlIn" data-field="prof" data-k="vsUrl" value="${esc(vsUrl)}" placeholder="http://127.0.0.1:3900">
+          </div>
+          <div>
+            <label class="lab" for="vsModelSel">Engine / Model &amp; Steps</label>
+            <div class="row" style="gap:6px">
+              <select id="vsModelSel" data-field="prof" data-k="vsModel" style="flex:1">
+                ${engineOptions.map(m=>`<option value="${esc(m)}" ${vsModel===m?'selected':''}>${esc(m==='tts-1'?'tts-1 (OmniVoice Default)':(m==='voxcpm2'?'voxcpm2 (Voice Design)':m))}</option>`).join('')}
+              </select>
+              <select id="vsStepsSel" data-field="prof-float" data-k="vsQualitySteps" style="width:128px">
+                <option value="16" ${vsSteps<=16?'selected':''}>16 steps · Fast</option>
+                <option value="24" ${vsSteps>16&&vsSteps<=24?'selected':''}>24 steps · Balanced</option>
+                <option value="32" ${vsSteps>24?'selected':''}>32 steps · HD</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <details class="vs-setup-drawer">
+          <summary style="cursor:pointer;font:600 12px/1.3 var(--font-ui);color:#c7d2fe">Setup Guide, Optional Auth, Instant Voice Clone &amp; CORS Origins</summary>
+          <div style="display:grid;gap:10px;margin-top:10px">
+            <div class="grid-2 equal" style="gap:10px">
+              <div>
+                <label class="lab" for="vsApiKeyIn">OMNIVOICE_API_KEY (Optional)</label>
+                <input type="password" id="vsApiKeyIn" data-field="prof" data-k="vsApiKey" value="${esc(p.vsApiKey||'')}" placeholder="Optional Bearer / xi-api-key">
+              </div>
+              <div>
+                <label class="lab" for="vsPinIn">6-Digit PIN (Optional)</label>
+                <input type="password" id="vsPinIn" data-field="prof" data-k="vsPin" maxlength="6" value="${esc(p.vsPin||'')}" placeholder="Optional X-OmniVoice-Pin">
+              </div>
+            </div>
+            <div class="card soft" style="padding:10px">
+              <span class="lab">Instant Voice Clone (POST /elevenlabs/v1/voices/add)</span>
+              <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px">
+                <input type="text" id="vsCloneName" placeholder="Cloned voice name (e.g., Aura Coach)" style="flex:1;min-width:140px">
+                <input type="text" id="vsCloneLang" value="en" placeholder="Lang" style="width:58px">
+                <input type="file" id="vsCloneFile" accept="audio/*" style="flex:1;min-width:160px">
+                <button class="btn xs indigo" type="button" id="vsCloneBtn">＋ Clone Voice</button>
+              </div>
+            </div>
+            <div>
+              <div class="hd" style="margin-bottom:4px">
+                <span class="lab" style="margin:0">Run VoiceStudio with Browser Origin Access</span>
+                <button class="btn xs" type="button" data-act="vs-copy-cors">Copy CORS Command</button>
+              </div>
+              <pre class="vs-code-block" id="vsCorsSnippet">brew tap debpalash/tap &amp;&amp; brew install --cask debpalash/tap/voicestudio
+${esc(corsCmd)}</pre>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <div>
+        <span class="lab">1. Voice Selector (${vsRuntime.status==='connected'?'Live VoiceStudio Profiles &amp; Aliases':'Starter Presets — Connect to Load Cloned Voices'})</span>
+        <div class="voice-grid">
+          ${vsList.map(v=>{
+            const sel=vsVoiceId===v.id;
+            const playing=auraState.speaking && auraState.previewingVoiceId===v.id;
+            const pillTxt=v.type==='profile'?'Clone':(v.type==='engine'?'Engine':'Alias');
+            return `<button type="button" class="voice-card ${sel?'sel':''}${playing?' is-playing':''}" data-act="select-vs-voice" data-voice="${esc(v.id)}">
+              <div class="voice-card-top">
+                <b>${esc(v.name)}</b>
+                <span class="voice-type-pill ${v.type==='profile'?'clone':''}">${pillTxt}</span>
+              </div>
+              <small>${esc(v.style||v.description||'VoiceStudio voice')}</small>
+              <span class="voice-card-sample">“${esc(v.sample||'Ready to speak with Studio Controls.')}”</span>
+              <div class="voice-card-foot">
+                <span>${sel?'✓ Selected':'Select'}</span>
+                <span class="voice-play-txt">▶ Preview</span>
+                <span class="voice-eq" aria-hidden="true"><i></i><i></i><i></i></span>
+              </div>
+            </button>`;
+          }).join('')}
+        </div>
+      </div>
+
+      <div>
+        <label class="lab" for="vsDesignPromptIn">Voice Design / Style Instruction (Optional · Sent as instruct &amp; VoxCPM2 description)</label>
+        <input type="text" id="vsDesignPromptIn" data-field="prof" data-k="vsDesignPrompt" value="${esc(p.vsDesignPrompt||'')}" placeholder="e.g., Warm, grounded executive coach with calm clarity">
+      </div>`;
+  } else if(provider==='gemini'){
+    providerBody=`
+      <div class="card soft" style="padding:10px 12px">
+        <div class="hd">
+          <label class="lab" for="geminiKeyIn" style="margin:0">Gemini API Key (Ultra-Realistic HD Voice)</label>
+          <a class="btn xs link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get Free Key ↗</a>
+        </div>
+        <input type="password" id="geminiKeyIn" data-field="prof" data-k="geminiApiKey" value="${esc(p.geminiApiKey||'')}" placeholder="Google AI Studio key for live Gemini 2.5 Flash TTS voices…">
+        <p class="hint small">Stored privately in your browser only. Without a key, Aura filters out robotic voices and matches your selected persona with a natural device voice.</p>
+      </div>
+      <div>
+        <span class="lab">1. Gemini Persona Selector (Click Any Card to Preview Sample)</span>
+        <div class="voice-grid">
+          ${GEMINI_VOICES.map(gv=>{
+            const sel=curGeminiVoice===gv.id;
+            const playing=auraState.speaking && auraState.previewingVoiceId===gv.id;
+            return `<button type="button" class="voice-card ${sel?'sel':''}${playing?' is-playing':''}" data-act="pref-gemini-voice" data-voice="${gv.id}">
+              <div class="voice-card-top">
+                <b>${esc(gv.name)}</b>
+                <span class="voice-gender">${esc(gv.gender)}</span>
+              </div>
+              <small>${esc(gv.style)}</small>
+              <span class="voice-card-sample">“${esc(gv.sample)}”</span>
+              <div class="voice-card-foot">
+                <span>${sel?'✓ Selected':'Select'}</span>
+                <span class="voice-play-txt">▶ Preview</span>
+                <span class="voice-eq" aria-hidden="true"><i></i><i></i><i></i></span>
+              </div>
+            </button>`;
+          }).join('')}
+        </div>
+      </div>`;
+  } else {
+    const shownVoices=voices.slice(0,11);
+    const curBrowser=p.auraVoiceName||'';
+    providerBody=`
+      <div>
+        <span class="lab">1. Browser Natural Voice Selector (${voices.length} Non-Robotic System Voices)</span>
+        <div class="voice-grid">
+          <button type="button" class="voice-card ${!curBrowser?'sel':''}" data-act="select-browser-voice" data-voice="">
+            <div class="voice-card-top"><b>Auto Natural Match</b><span class="voice-type-pill">Auto</span></div>
+            <small>Picks highest-scoring neural/natural voice matching your persona.</small>
+            <div class="voice-card-foot"><span>${!curBrowser?'✓ Selected':'Select'}</span><span class="voice-play-txt">▶ Preview</span><span class="voice-eq" aria-hidden="true"><i></i><i></i><i></i></span></div>
+          </button>
+          ${shownVoices.map(v=>{
+            const sel=curBrowser===v.name;
+            const playing=auraState.speaking && auraState.previewingVoiceId===v.name;
+            return `<button type="button" class="voice-card ${sel?'sel':''}${playing?' is-playing':''}" data-act="select-browser-voice" data-voice="${esc(v.name)}">
+              <div class="voice-card-top">
+                <b>${esc(v.name)}</b>
+                <span class="voice-type-pill">${esc(v.lang||'en')}</span>
+              </div>
+              <small>${v.localService?'On-device local voice':'Enhanced / neural service voice'}</small>
+              <div class="voice-card-foot">
+                <span>${sel?'✓ Selected':'Select'}</span>
+                <span class="voice-play-txt">▶ Preview</span>
+                <span class="voice-eq" aria-hidden="true"><i></i><i></i><i></i></span>
+              </div>
+            </button>`;
+          }).join('')}
+        </div>
+      </div>`;
+  }
 
   return `
     <div class="sec" style="display:grid;gap:12px">
@@ -1334,38 +1530,23 @@ function renderVoiceStudioPanel(p,voices){
       <div class="voice-studio-panel" id="voiceStudioPanel">
         <div class="hd">
           <div>
-            <p class="eyebrow" style="color:#A5B4FC">Voice Studio</p>
-            <h4 style="margin:2px 0 0;font:700 16px/1.2 var(--font-display)">Persona Selector &amp; Delivery Tuning</h4>
+            <p class="eyebrow" style="color:#A5B4FC">Voice Studio · Open-Source Speech Engine</p>
+            <h4 style="margin:2px 0 0;font:700 16px/1.2 var(--font-display)">debpalash/VoiceStudio, Cloned Voices &amp; Delivery Controls</h4>
           </div>
           <div class="row" style="gap:6px">
-            <span class="tag ${p.geminiApiKey?'good':'indigo'}">${p.geminiApiKey?'Gemini HD TTS Active':'Natural Persona Match'}</span>
+            <span class="vs-status-pill ${statusClass}" id="vsStatusPill">${statusText}</span>
             <button class="btn xs" type="button" id="studioStopBtn" data-act="studio-stop" ${auraState.speaking?'':'disabled'}>■ Stop</button>
             <button class="btn xs indigo" type="button" data-act="studio-preview">▶ Preview</button>
           </div>
         </div>
 
-        <div>
-          <span class="lab">1. Voice Selector (Click Any Card to Preview Sample)</span>
-          <div class="voice-grid">
-            ${GEMINI_VOICES.map(gv=>{
-              const sel=curVoice===gv.id;
-              const playing=auraState.speaking && auraState.previewingVoiceId===gv.id;
-              return `<button type="button" class="voice-card ${sel?'sel':''}${playing?' is-playing':''}" data-act="pref-gemini-voice" data-voice="${gv.id}">
-                <div class="voice-card-top">
-                  <b>${esc(gv.name)}</b>
-                  <span class="voice-gender">${esc(gv.gender)}</span>
-                </div>
-                <small>${esc(gv.style)}</small>
-                <span class="voice-card-sample">“${esc(gv.sample)}”</span>
-                <div class="voice-card-foot">
-                  <span>${sel?'✓ Selected':'Select'}</span>
-                  <span class="voice-play-txt">▶ Preview</span>
-                  <span class="voice-eq" aria-hidden="true"><i></i><i></i><i></i></span>
-                </div>
-              </button>`;
-            }).join('')}
-          </div>
+        <div class="vs-provider-tabs" role="tablist" aria-label="Voice Provider">
+          <button type="button" class="vs-provider-tab ${provider==='voicestudio'?'active':''}" data-act="set-voice-provider" data-provider="voicestudio">VoiceStudio (Open Source)</button>
+          <button type="button" class="vs-provider-tab ${provider==='gemini'?'active':''}" data-act="set-voice-provider" data-provider="gemini">Gemini HD</button>
+          <button type="button" class="vs-provider-tab ${provider==='browser'?'active':''}" data-act="set-voice-provider" data-provider="browser">Browser Natural</button>
         </div>
+
+        ${providerBody}
 
         <div class="studio-controls">
           <div class="hd">
@@ -1397,28 +1578,19 @@ function renderVoiceStudioPanel(p,voices){
           <div class="studio-slider-row">
             <div class="studio-slider-hd">
               <label class="lab" for="studioEmotionSlider" style="margin:0">Stability / Emotion</label>
-              <span class="studio-val" id="studioEmotionVal">${emotion}% · ${esc(emMeta.label)}</span>
+              <span class="studio-val" id="studioEmotionVal">${emotion}% · ${esc(emMeta.label)}${provider==='voicestudio'?' · Guidance '+vsGuidance.toFixed(2):''}</span>
             </div>
             <input class="studio-range" id="studioEmotionSlider" type="range" min="0" max="100" step="5" value="${esc(emotion)}" data-field="prof-float" data-k="auraVoiceEmotion">
-            <div class="studio-ticks"><span>0% Stable</span><span>50% Balanced</span><span>100% Expressive</span></div>
+            <div class="studio-ticks"><span>0% Stable (Guidance 3.0)</span><span>50% Balanced (2.1)</span><span>100% Expressive (1.2)</span></div>
           </div>
         </div>
-      </div>
-
-      <div class="card soft" style="padding:10px 12px">
-        <div class="hd">
-          <label class="lab" for="geminiKeyIn" style="margin:0">Gemini API Key (Optional · Ultra-Realistic HD Voice)</label>
-          <a class="btn xs link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get Free Key ↗</a>
-        </div>
-        <input type="password" id="geminiKeyIn" data-field="prof" data-k="geminiApiKey" value="${esc(p.geminiApiKey||'')}" placeholder="Optional Google AI Studio key for live Gemini HD voices…">
-        <p class="hint small">Stored privately in your browser only. Without a key, Aura filters out robotic voices and picks your device’s most natural human voice matching your selected persona.</p>
       </div>
 
       <div class="grid-2 equal" style="gap:10px">
         <div>
           <label class="lab">Device Natural Voice Fallback (${voices.length} Natural Voices)</label>
           <select data-field="prof" data-k="auraVoiceName">
-            <option value="">Auto-Match Selected Gemini Persona</option>
+            <option value="">Auto-Match Selected Persona</option>
             ${voices.map(v=>`<option value="${esc(v.name)}" ${p.auraVoiceName===v.name?'selected':''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('')}
           </select>
         </div>
@@ -1621,8 +1793,22 @@ function bindPrefsListeners(){
   if(emSl&&emVal){
     emSl.addEventListener('input',()=>{
       const v=Math.min(100,Math.max(0,Math.round(parseFloat(emSl.value)||0)));
-      emVal.textContent=v+'% · '+voiceEmotionMeta(v).label;
+      const isVs=((state.profile&&state.profile.voiceProvider)||'voicestudio')==='voicestudio';
+      emVal.textContent=v+'% · '+voiceEmotionMeta(v).label+(isVs?(' · Guidance '+vsEmotionToGuidance(v).toFixed(2)):'');
     });
+  }
+  const cloneBtn=$('#vsCloneBtn');
+  if(cloneBtn){
+    cloneBtn.onclick=()=>{
+      const nm=($('#vsCloneName')&&$('#vsCloneName').value)||'';
+      const f=$('#vsCloneFile')&&$('#vsCloneFile').files&&$('#vsCloneFile').files[0];
+      const lang=($('#vsCloneLang')&&$('#vsCloneLang').value)||'en';
+      cloneBtn.disabled=true;
+      toast('Cloning voice in VoiceStudio…');
+      cloneVoiceInVoiceStudio(nm,f,lang)
+        .then(()=>toast('Cloned "'+nm.trim()+'" and selected in VoiceStudio!'))
+        .catch(err=>{cloneBtn.disabled=false;toast((err&&err.message)||'Voice clone failed.');});
+    };
   }
 }
 
@@ -1845,6 +2031,71 @@ function act(a,el){
       speakAura(ro.headline+'. '+ro.body,{force:true});
       break;
     }
+    case 'set-voice-provider':{
+      state.profile.voiceProvider=d.provider||'voicestudio';
+      stopAuraSpeech();
+      save();
+      render();
+      toast('Voice provider switched to '+(state.profile.voiceProvider==='voicestudio'?'VoiceStudio (Open Source)':(state.profile.voiceProvider==='gemini'?'Gemini HD':'Browser Natural'))+'.');
+      break;
+    }
+    case 'vs-connect':{
+      toast('Connecting to VoiceStudio…');
+      connectVoiceStudio()
+        .then(rt=>toast('Connected to VoiceStudio ('+rt.voices.length+' voices loaded).'))
+        .catch(err=>toast((err&&err.message)||'VoiceStudio connection failed.'));
+      break;
+    }
+    case 'vs-copy-cors':{
+      const origins=Array.from(new Set([location.origin,'https://lifelockin.com'].filter(x=>x&&x!=='null'))).join(',');
+      const cmd=`OMNIVOICE_ALLOWED_ORIGINS=${origins} voicestudio`;
+      if(navigator.clipboard&&navigator.clipboard.writeText){
+        navigator.clipboard.writeText(cmd).then(()=>toast('Copied OMNIVOICE_ALLOWED_ORIGINS command!')).catch(()=>toast(cmd));
+      } else {
+        toast('Command ready: '+cmd);
+      }
+      break;
+    }
+    case 'select-vs-voice':{
+      const vid=d.voice||'default';
+      const vObj=getVoiceStudioVoiceList().find(v=>v.id===vid)||{id:vid,name:vid};
+      state.profile.voiceProvider='voicestudio';
+      state.profile.vsVoiceId=vObj.id;
+      state.profile.vsVoiceName=vObj.name;
+      save();
+      if($('#voiceStudioPanel')){
+        document.querySelectorAll('.voice-card[data-voice]').forEach(btn=>{
+          const isSel=btn.dataset.voice===state.profile.vsVoiceId;
+          btn.classList.toggle('sel',isSel);
+          const lbl=btn.querySelector('.voice-card-foot span:first-child');
+          if(lbl)lbl.textContent=isSel?'✓ Selected':'Select';
+        });
+      } else {
+        render();
+      }
+      previewStudioVoice(vObj.id,null,{provider:'voicestudio'});
+      toast('Previewing '+vObj.name+'…');
+      break;
+    }
+    case 'select-browser-voice':{
+      const bName=d.voice||'';
+      state.profile.voiceProvider='browser';
+      state.profile.auraVoiceName=bName;
+      save();
+      if($('#voiceStudioPanel')){
+        document.querySelectorAll('.voice-card[data-voice]').forEach(btn=>{
+          const isSel=btn.dataset.voice===bName;
+          btn.classList.toggle('sel',isSel);
+          const lbl=btn.querySelector('.voice-card-foot span:first-child');
+          if(lbl)lbl.textContent=isSel?'✓ Selected':'Select';
+        });
+      } else {
+        render();
+      }
+      previewStudioVoice(bName,null,{provider:'browser'});
+      toast('Previewing '+(bName||'Auto Natural Voice')+'…');
+      break;
+    }
     case 'pref-gemini-voice':{
       state.profile.auraGeminiVoice=d.voice||'Aoede';
       save();
@@ -1858,7 +2109,7 @@ function act(a,el){
       } else {
         render();
       }
-      const gv=previewStudioVoice(state.profile.auraGeminiVoice);
+      const gv=previewStudioVoice(state.profile.auraGeminiVoice,null,{provider:'gemini'});
       toast('Previewing '+gv.name+'…');
       break;
     }
@@ -1873,8 +2124,14 @@ function act(a,el){
     }
     case 'studio-preview':
     case 'test-aura-voice':{
-      const gv=previewStudioVoice(state.profile.auraGeminiVoice||'Aoede');
-      toast('Previewing '+gv.name+' with current Studio Controls…');
+      const uIn=$('#vsUrlIn');if(uIn&&uIn.value)state.profile.vsUrl=String(uIn.value).trim().replace(/\/+$/,'')||'http://127.0.0.1:3900';
+      const dIn=$('#vsDesignPromptIn');if(dIn)state.profile.vsDesignPrompt=dIn.value||'';
+      const spSl=$('#studioSpeedSlider');if(spSl)state.profile.auraVoiceRate=Math.min(2.0,Math.max(0.5,parseFloat(spSl.value)||1.0));
+      const piSl=$('#studioPitchSlider');if(piSl){const pv=parseFloat(piSl.value);if(!isNaN(pv))state.profile.auraVoicePitch=Math.min(6,Math.max(-6,pv));}
+      const emSl=$('#studioEmotionSlider');if(emSl){const ev=parseFloat(emSl.value);if(!isNaN(ev))state.profile.auraVoiceEmotion=Math.min(100,Math.max(0,Math.round(ev)));}
+      save();
+      const vObj=previewStudioVoice();
+      toast('Previewing '+(vObj&&vObj.name?vObj.name:'Aura')+' with current Studio Controls…');
       break;
     }
     case 'studio-stop':{
@@ -1886,6 +2143,8 @@ function act(a,el){
       state.profile.auraVoiceRate=1.0;
       state.profile.auraVoicePitch=0;
       state.profile.auraVoiceEmotion=50;
+      state.profile.vsQualitySteps=16;
+      state.profile.vsDesignPrompt='';
       save();
       render();
       toast('Voice Studio controls reset.');
@@ -2028,7 +2287,7 @@ function field(f,el){
     case 'bridge-goal':state.bridge.goal=el.value.replace(/[^\d]/g,'');save();render();break;
     case 'bridge-earned':state.bridge.earned=el.value.replace(/[^\d]/g,'');save();render();break;
     case 'prof':{
-      state.profile[d.k]=el.value.trim();
+      state.profile[d.k]=(d.k==='vsUrl')?(el.value.trim().replace(/\/+$/,'')||'http://127.0.0.1:3900'):el.value.trim();
       if(d.k==='wakeTime')state.shift=Math.max(-90,Math.min(180,mins(el.value)-mins('06:00')));
       if(d.k==='name'&&currentUser){
         currentUser.name=state.profile.name;
@@ -2061,6 +2320,7 @@ function field(f,el){
       else if(d.k==='auraVoiceRate')val=Math.min(2.0,Math.max(0.5,val||1.0));
       else if(d.k==='auraVoicePitch')val=Math.min(6,Math.max(-6,val));
       else if(d.k==='auraVoiceEmotion')val=Math.min(100,Math.max(0,Math.round(val)));
+      else if(d.k==='vsQualitySteps')val=Math.min(128,Math.max(1,Math.round(val||16)));
       state.profile[d.k]=val;
       save();
       toast('Setting updated.');
