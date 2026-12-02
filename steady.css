@@ -441,20 +441,6 @@ main{flex:1;padding:18px max(16px,env(safe-area-inset-right,0px)) 52px max(16px,
 }
 .studio-range{width:100%;accent-color:var(--indigo-bright);cursor:pointer;height:6px}
 .studio-ticks{display:flex;justify-content:space-between;font:500 10.5px/1 var(--font-mono);color:var(--ink-3)}
-.vs-provider-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
-.vs-provider-tab{padding:8px 13px;border-radius:10px;border:1px solid var(--line);background:var(--bg-2);color:var(--ink-2);font:600 12px/1.2 var(--font-ui);cursor:pointer;transition:all .16s ease}
-.vs-provider-tab:hover{border-color:var(--indigo-soft);color:var(--ink)}
-.vs-provider-tab.active{background:rgba(99,102,241,.16);border-color:var(--indigo-bright);color:#fff;box-shadow:0 0 12px rgba(99,102,241,.2)}
-.vs-conn-box{padding:14px;border-radius:14px;background:var(--bg-2);border:1px solid var(--line);margin-bottom:14px}
-.vs-conn-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
-.vs-status-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font:600 11px/1.2 var(--font-mono);border:1px solid var(--line);background:var(--surface)}
-.vs-status-pill.st-ok{border-color:rgba(16,185,129,.45);background:rgba(16,185,129,.12);color:#34d399}
-.vs-status-pill.st-wait{border-color:rgba(245,158,11,.45);background:rgba(245,158,11,.12);color:#fbbf24}
-.vs-status-pill.st-err{border-color:rgba(239,68,68,.45);background:rgba(239,68,68,.12);color:#f87171}
-.vs-setup-drawer{margin-top:10px;padding:12px;border-radius:12px;background:var(--surface);border:1px solid var(--line)}
-.vs-code-block{padding:9px 11px;border-radius:8px;background:var(--bg);border:1px solid var(--line);font:500 11.5px/1.45 var(--font-mono);color:var(--ink);overflow-x:auto;white-space:pre-wrap;word-break:break-all;margin:8px 0}
-.voice-type-pill{display:inline-block;padding:2px 7px;border-radius:999px;font:600 10px/1.2 var(--font-mono);text-transform:uppercase;letter-spacing:.03em;border:1px solid var(--line);background:var(--surface);color:var(--ink-2)}
-.voice-type-pill.clone{border-color:rgba(99,102,241,.45);background:rgba(99,102,241,.16);color:#a5b4fc}
 
 .ryg-pill{display:inline-flex;align-items:center;gap:4px;font:600 10.5px/1 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;padding:4px 8px;border-radius:99px}
 .ryg-pill.st-indigo{background:var(--indigo);color:#FFFFFF;box-shadow:0 0 10px rgba(99,102,241,0.6)}
