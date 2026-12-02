@@ -109,6 +109,18 @@ const GEMINI_VOICES=[
   {id:'Orus',name:'Orus',gender:'Male',style:'Focused, steady & clear',sample:"I'm Orus. Sharp focus, clean plan. Ready when you are."}
 ];
 
+const VOICESTUDIO_STARTER_VOICES=[
+  {id:'default',name:'Engine Default',type:'engine',language:'en',style:'Native VoiceStudio engine voice or voice-design prompt',sample:"VoiceStudio online. Let's lock in your focus block and execute cleanly."},
+  {id:'nova',name:'Nova',type:'openai_alias',language:'en',style:'Warm, articulate & upbeat alias',sample:"Hey! Nova via VoiceStudio—let's turn momentum up and clear your top priority."},
+  {id:'alloy',name:'Alloy',type:'openai_alias',language:'en',style:'Balanced, steady & neutral alias',sample:"Alloy active. Clear signal, zero noise—here is your next focused step."},
+  {id:'echo',name:'Echo',type:'openai_alias',language:'en',style:'Measured, calm & resonant alias',sample:"Echo speaking. Breathe steady, take the first two minutes, and stay in rhythm."},
+  {id:'shimmer',name:'Shimmer',type:'openai_alias',language:'en',style:'Light, expressive & encouraging alias',sample:"Hi, Shimmer here. Gentle clarity first—you've got plenty of runway today."},
+  {id:'onyx',name:'Onyx',type:'openai_alias',language:'en',style:'Deep, grounded & direct alias',sample:"Onyx online. Eyes forward—start the timer and move the needle right now."},
+  {id:'fable',name:'Fable',type:'openai_alias',language:'en',style:'Storyteller cadence & crisp diction alias',sample:"Fable ready. One intentional chapter at a time makes the whole day click."},
+  {id:'sage',name:'Sage',type:'openai_alias',language:'en',style:'Composed, thoughtful advisor alias',sample:"Sage check-in. Pause, review your priority, and lock into what matters most."},
+  {id:'coral',name:'Coral',type:'openai_alias',language:'en',style:'Bright, friendly conversational alias',sample:"Hey there, Coral here! Quick nudge—let's wrap this block strong."}
+];
+
 const ORBS=[
   {
     id:'schedule',label:'Schedule',short:'Schedule',
@@ -597,6 +609,15 @@ function founderPreset(email,name){
       auraAudio:false,
       auraGeminiVoice:'Aoede',
       geminiApiKey:'',
+      voiceProvider:'voicestudio',
+      vsUrl:'http://127.0.0.1:3900',
+      vsApiKey:'',
+      vsPin:'',
+      vsModel:'tts-1',
+      vsVoiceId:'default',
+      vsVoiceName:'Engine Default',
+      vsDesignPrompt:'',
+      vsQualitySteps:16,
       auraVoiceName:'',
       auraVoiceRate:1.0,
       auraVoicePitch:0,
@@ -728,6 +749,15 @@ function freshUserDefaults(email,name){
       auraAudio:false,
       auraGeminiVoice:'Aoede',
       geminiApiKey:'',
+      voiceProvider:'voicestudio',
+      vsUrl:'http://127.0.0.1:3900',
+      vsApiKey:'',
+      vsPin:'',
+      vsModel:'tts-1',
+      vsVoiceId:'default',
+      vsVoiceName:'Engine Default',
+      vsDesignPrompt:'',
+      vsQualitySteps:16,
       auraVoiceName:'',
       auraVoiceRate:1.0,
       auraVoicePitch:0,
@@ -786,6 +816,15 @@ function normalize(s,isFresh,email,name){
   if(!o.profile.avatarPreset)o.profile.avatarPreset='aura_nebula';
   if(!o.profile.avatarType)o.profile.avatarType='preset';
   if(typeof o.profile.auraAudio!=='boolean')o.profile.auraAudio=false;
+  if(!['voicestudio','gemini','browser'].includes(o.profile.voiceProvider))o.profile.voiceProvider='voicestudio';
+  o.profile.vsUrl=String(o.profile.vsUrl||'').trim().replace(/\/+$/,'')||'http://127.0.0.1:3900';
+  if(typeof o.profile.vsApiKey!=='string')o.profile.vsApiKey='';
+  if(typeof o.profile.vsPin!=='string')o.profile.vsPin='';
+  o.profile.vsModel=String(o.profile.vsModel||'').trim()||'tts-1';
+  o.profile.vsVoiceId=String(o.profile.vsVoiceId||'').trim()||'default';
+  o.profile.vsVoiceName=String(o.profile.vsVoiceName||'').trim()||o.profile.vsVoiceId||'Engine Default';
+  if(typeof o.profile.vsDesignPrompt!=='string')o.profile.vsDesignPrompt='';
+  o.profile.vsQualitySteps=Math.min(128,Math.max(1,Math.round(parseFloat(o.profile.vsQualitySteps)||16)));
   if(!o.profile.auraGeminiVoice)o.profile.auraGeminiVoice='Aoede';
   if(typeof o.profile.geminiApiKey!=='string')o.profile.geminiApiKey='';
   if(typeof o.profile.auraReminders!=='boolean')o.profile.auraReminders=true;
