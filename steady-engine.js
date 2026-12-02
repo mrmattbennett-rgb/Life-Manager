@@ -494,7 +494,6 @@ let activeAuraHtmlAudio=null;
 let activeAuraBlobUrl=null;
 let activeAuraAbort=null;
 const geminiAudioCache=new Map();
-const vsAudioCache=new Map();
 const auraPingLog={upcoming:{},overdueAt:0,idleAt:0};
 const auraState={
   lastReadout:null,
@@ -502,14 +501,6 @@ const auraState={
   topicReadouts:{},
   speaking:false,
   previewingVoiceId:null
-};
-const vsRuntime={
-  status:'untested',
-  error:'',
-  voices:[],
-  engines:[],
-  protocol:'',
-  lastCheckedAt:0
 };
 
 ['pointerdown','keydown','touchstart'].forEach(ev=>{
@@ -586,153 +577,6 @@ function voiceEmotionMeta(val){
   return {bucket:4,label:'High Emotion',geminiCue:'Say enthusiastically with high emotion'};
 }
 
-function vsBaseUrl(){
-  const raw=(state&&state.profile&&state.profile.vsUrl)||'http://127.0.0.1:3900';
-  return String(raw).trim().replace(/\/+$/,'')||'http://127.0.0.1:3900';
-}
-
-function vsAuthHeaders(extra,opts){
-  const h=Object.assign({},extra||{});
-  const prof=(state&&state.profile)||{};
-  const key=String(prof.vsApiKey||'').trim();
-  const pin=String(prof.vsPin||'').trim();
-  if(key){
-    h['Authorization']='Bearer '+key;
-    if(opts&&opts.elevenlabs)h['xi-api-key']=key;
-  }
-  if(pin)h['X-OmniVoice-Pin']=pin;
-  return h;
-}
-
-function vsEmotionToGuidance(emotionVal){
-  const v=(emotionVal===undefined||emotionVal===null||emotionVal===''||isNaN(parseFloat(emotionVal)))?50:Math.min(100,Math.max(0,Math.round(parseFloat(emotionVal))));
-  return Number((3.0-(v/100)*1.8).toFixed(2));
-}
-
-function vsBuildInstructions(emotionVal,designPrompt){
-  const cue=voiceEmotionMeta(emotionVal).geminiCue;
-  const dp=String(designPrompt||'').trim();
-  return dp?(cue+'. '+dp):cue;
-}
-
-function sortVoiceStudioVoices(list){
-  const rank=t=>t==='profile'?0:(t==='engine'?1:2);
-  return list.slice().sort((a,b)=>{
-    const d=rank(a.type)-rank(b.type);
-    return d!==0?d:String(a.name||a.id).localeCompare(String(b.name||b.id));
-  });
-}
-
-function getVoiceStudioVoiceList(){
-  if(vsRuntime.voices&&vsRuntime.voices.length)return vsRuntime.voices;
-  return VOICESTUDIO_STARTER_VOICES;
-}
-
-async function connectVoiceStudio(opts){
-  opts=opts||{};
-  const base=vsBaseUrl();
-  vsRuntime.status='connecting';
-  vsRuntime.error='';
-  if(!opts.silent&&typeof render==='function'&&location.hash.replace('#','')==='prefs')render();
-  try{
-    try{
-      const wk=await fetch(base+'/.well-known/voicestudio-speech',{headers:vsAuthHeaders()});
-      if(wk.ok){
-        const wkJson=await wk.json();
-        vsRuntime.protocol=wkJson.protocol||wkJson.service||'voicestudio.speech.v1';
-      }
-    }catch(e){}
-    const resp=await fetch(base+'/v1/audio/voices',{headers:vsAuthHeaders()});
-    if(!resp.ok){
-      const txt=await resp.text().catch(()=>'');
-      const hint=(resp.status===401||resp.status===403)?' Check API Key, 6-digit PIN, or OMNIVOICE_ALLOWED_ORIGINS.':'';
-      throw new Error('HTTP '+resp.status+(txt?': '+txt.slice(0,90):'')+hint);
-    }
-    const json=await resp.json();
-    const rawVoices=Array.isArray(json.voices)?json.voices:[];
-    const mapped=rawVoices.map(v=>{
-      const id=String(v.voice_id||v.id||'').trim();
-      const type=v.type||(v.addressable_by_name?'openai_alias':'engine');
-      return {
-        id,
-        name:String(v.name||id).trim(),
-        type,
-        language:v.language||'en',
-        style:v.description||(type==='profile'?'Cloned VoiceStudio profile':(type==='openai_alias'?'OpenAI-compatible VoiceStudio alias':'Native VoiceStudio voice')),
-        sample:type==='profile'?`Hello, I'm ${v.name||id} via VoiceStudio. Let's lock in on your next win.`:`VoiceStudio ${v.name||id} active. Clear signal—ready for your next block.`,
-        addressableByName:!!v.addressable_by_name
-      };
-    }).filter(v=>v.id);
-    if(!mapped.some(v=>v.id==='default')){
-      mapped.push({
-        id:'default',
-        name:'Engine Default',
-        type:'engine',
-        language:'en',
-        style:'Native VoiceStudio engine voice or Voice Design prompt',
-        sample:"VoiceStudio Engine Default online. Let's lock in your focus block."
-      });
-    }
-    vsRuntime.voices=sortVoiceStudioVoices(mapped);
-    vsRuntime.engines=Array.isArray(json.engines)?json.engines:[];
-    vsRuntime.status='connected';
-    vsRuntime.error='';
-    vsRuntime.lastCheckedAt=Date.now();
-    if(state&&state.profile){
-      const cur=state.profile.vsVoiceId;
-      const found=vsRuntime.voices.find(v=>v.id===cur);
-      if(!found&&vsRuntime.voices.length){
-        state.profile.vsVoiceId=vsRuntime.voices[0].id;
-        state.profile.vsVoiceName=vsRuntime.voices[0].name;
-      } else if(found){
-        state.profile.vsVoiceName=found.name;
-      }
-      if(!state.profile.vsModel&&vsRuntime.engines.length){
-        state.profile.vsModel=vsRuntime.engines[0].id||'tts-1';
-      }
-      save();
-    }
-    if(!opts.silent&&typeof render==='function')render();
-    return vsRuntime;
-  }catch(err){
-    const msg=(err&&err.name==='TypeError')
-      ?('Cannot reach '+base+' (start VoiceStudio or add '+location.origin+' to OMNIVOICE_ALLOWED_ORIGINS)')
-      :((err&&err.message)||'VoiceStudio connection failed');
-    vsRuntime.status='error';
-    vsRuntime.error=msg;
-    if(!opts.silent&&typeof render==='function')render();
-    throw err;
-  }
-}
-
-async function cloneVoiceInVoiceStudio(name,file,language){
-  const cleanName=String(name||'').trim();
-  if(!cleanName)throw new Error('Enter a name for the cloned voice.');
-  if(!file)throw new Error('Select a short clean WAV/MP3 voice sample.');
-  const fd=new FormData();
-  fd.append('name',cleanName);
-  fd.append('files',file,file.name||'voice_sample.wav');
-  if(language)fd.append('labels',JSON.stringify({language:String(language).trim()}));
-  const resp=await fetch(vsBaseUrl()+'/elevenlabs/v1/voices/add',{
-    method:'POST',
-    headers:vsAuthHeaders(null,{elevenlabs:true}),
-    body:fd
-  });
-  if(!resp.ok){
-    const txt=await resp.text().catch(()=>'');
-    throw new Error('Clone failed HTTP '+resp.status+(txt?': '+txt.slice(0,120):''));
-  }
-  const out=await resp.json();
-  await connectVoiceStudio({silent:true});
-  if(state&&state.profile&&out.voice_id){
-    state.profile.vsVoiceId=out.voice_id;
-    state.profile.vsVoiceName=cleanName;
-    save();
-  }
-  if(typeof render==='function')render();
-  return out;
-}
-
 function pcmToWavBlob(pcmBytes,sampleRate){
   const sr=sampleRate||24000;
   const len=pcmBytes.byteLength;
@@ -787,7 +631,11 @@ function stopAuraSpeech(){
   setSpeakingUI(false);
 }
 
-async function playAudioBufferData(bytes,mimeType,rate,pitchSt){
+async function playBase64PcmAudio(b64,mimeType,rate,pitchSt){
+  const bin=atob(b64);
+  const bytes=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+
   const mt=String(mimeType||'').toLowerCase();
   const isRiff=bytes.length>=4 && bytes[0]===0x52 && bytes[1]===0x49 && bytes[2]===0x46 && bytes[3]===0x46;
   const rateMatch=mt.match(/rate=(\d+)/i);
@@ -796,39 +644,35 @@ async function playAudioBufferData(bytes,mimeType,rate,pitchSt){
   const safePitch=Math.max(-6,Math.min(6,parseFloat(pitchSt)||0));
 
   async function playViaWebAudio(){
-    try{
-      const ctx=ensureAudioCtx();
-      if(!ctx)throw new Error('No AudioContext');
-      let audioBuf=null;
-      if(isRiff || /wav|mp3|mpeg|ogg/.test(mt)){
-        audioBuf=await ctx.decodeAudioData(bytes.buffer.slice(0));
-      } else {
-        const samples=Math.floor(bytes.length/2);
-        const floatData=new Float32Array(samples);
-        const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
-        for(let i=0;i<samples;i++)floatData[i]=view.getInt16(i*2,true)/32768;
-        audioBuf=ctx.createBuffer(1,samples,sampleRate);
-        audioBuf.copyToChannel(floatData,0);
-      }
-      return await new Promise(resolve=>{
-        try{if(activeAuraAudioSource){activeAuraAudioSource.stop();activeAuraAudioSource.disconnect();}}catch(e){}
-        const src=ctx.createBufferSource();
-        src.buffer=audioBuf;
-        src.playbackRate.value=safeRate;
-        if(src.detune)src.detune.value=safePitch*100;
-        src.connect(ctx.destination);
-        activeAuraAudioSource=src;
-        setSpeakingUI(true);
-        src.onended=()=>{
-          if(activeAuraAudioSource===src)activeAuraAudioSource=null;
-          setSpeakingUI(false);
-          resolve();
-        };
-        src.start(0);
-      });
-    }catch(e){
-      setSpeakingUI(false);
+    const ctx=ensureAudioCtx();
+    if(!ctx)throw new Error('No AudioContext');
+    let audioBuf=null;
+    if(isRiff || /wav|mp3|mpeg|ogg/.test(mt)){
+      audioBuf=await ctx.decodeAudioData(bytes.buffer.slice(0));
+    } else {
+      const samples=Math.floor(bytes.length/2);
+      const floatData=new Float32Array(samples);
+      const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+      for(let i=0;i<samples;i++)floatData[i]=view.getInt16(i*2,true)/32768;
+      audioBuf=ctx.createBuffer(1,samples,sampleRate);
+      audioBuf.copyToChannel(floatData,0);
     }
+    return new Promise(resolve=>{
+      try{if(activeAuraAudioSource){activeAuraAudioSource.stop();activeAuraAudioSource.disconnect();}}catch(e){}
+      const src=ctx.createBufferSource();
+      src.buffer=audioBuf;
+      src.playbackRate.value=safeRate;
+      if(src.detune)src.detune.value=safePitch*100;
+      src.connect(ctx.destination);
+      activeAuraAudioSource=src;
+      setSpeakingUI(true);
+      src.onended=()=>{
+        if(activeAuraAudioSource===src)activeAuraAudioSource=null;
+        setSpeakingUI(false);
+        resolve();
+      };
+      src.start(0);
+    });
   }
 
   if(Math.abs(safePitch)<0.05 && typeof HTMLAudioElement!=='undefined'){
@@ -878,18 +722,6 @@ async function playAudioBufferData(bytes,mimeType,rate,pitchSt){
   }
 
   return playViaWebAudio();
-}
-
-async function playAudioBlob(blob,rate,pitchSt){
-  const buf=await blob.arrayBuffer();
-  return playAudioBufferData(new Uint8Array(buf),blob.type||'audio/wav',rate,pitchSt);
-}
-
-async function playBase64PcmAudio(b64,mimeType,rate,pitchSt){
-  const bin=atob(b64);
-  const bytes=new Uint8Array(bin.length);
-  for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
-  return playAudioBufferData(bytes,mimeType,rate,pitchSt);
 }
 
 function speakBrowserNatural(clean,geminiVoiceId,rate,pitchSt,emotion){
@@ -966,75 +798,6 @@ async function speakWithGeminiTTS(clean,voiceName,apiKey,rate,pitchSt,emotion){
   }
 }
 
-async function speakWithVoiceStudio(clean,opts){
-  opts=opts||{};
-  const prof=(state&&state.profile)||{};
-  const base=vsBaseUrl();
-  const voiceId=opts.voiceId||prof.vsVoiceId||'default';
-  const model=opts.model||prof.vsModel||'tts-1';
-  const rate=Math.max(0.5,Math.min(2.0,opts.rate!=null?+opts.rate:(+prof.auraVoiceRate||1.0)));
-  const pitchSt=Math.max(-6,Math.min(6,opts.pitch!=null?+opts.pitch:(prof.auraVoicePitch!=null?+prof.auraVoicePitch:0)));
-  const emotion=(opts.emotion!=null?+opts.emotion:(prof.auraVoiceEmotion!=null?+prof.auraVoiceEmotion:50));
-  const designPrompt=String(opts.designPrompt!=null?opts.designPrompt:(prof.vsDesignPrompt||'')).trim();
-  const numStep=Math.min(128,Math.max(1,Math.round(+(opts.numStep!=null?opts.numStep:(prof.vsQualitySteps||16))||16)));
-  const guidanceScale=vsEmotionToGuidance(emotion);
-  const instruct=vsBuildInstructions(emotion,designPrompt);
-  const cacheKey=[base,model,voiceId,rate.toFixed(2),guidanceScale,numStep,designPrompt,instruct,clean].join('|');
-  try{
-    if(vsAudioCache.has(cacheKey)){
-      const cachedBlob=vsAudioCache.get(cacheKey);
-      await playAudioBlob(cachedBlob,1.0,pitchSt);
-      return;
-    }
-    const ctrl=new AbortController();
-    activeAuraAbort=ctrl;
-    setSpeakingUI(true);
-    const payload={
-      model,
-      voice:voiceId,
-      input:clean.slice(0,4096),
-      response_format:'wav',
-      speed:rate,
-      guidance_scale:guidanceScale,
-      num_step:numStep,
-      instruct
-    };
-    if(designPrompt)payload.description=designPrompt;
-    const resp=await fetch(base+'/v1/audio/speech',{
-      method:'POST',
-      signal:ctrl.signal,
-      headers:vsAuthHeaders({'Content-Type':'application/json'}),
-      body:JSON.stringify(payload)
-    });
-    if(!resp.ok){
-      const txt=await resp.text().catch(()=>'');
-      throw new Error('VoiceStudio HTTP '+resp.status+(txt?': '+txt.slice(0,90):''));
-    }
-    const blob=await resp.blob();
-    if(vsAudioCache.size>=16){
-      const oldest=vsAudioCache.keys().next().value;
-      vsAudioCache.delete(oldest);
-    }
-    vsAudioCache.set(cacheKey,blob);
-    vsRuntime.status='connected';
-    vsRuntime.error='';
-    activeAuraAbort=null;
-    await playAudioBlob(blob,1.0,pitchSt);
-  }catch(e){
-    activeAuraAbort=null;
-    setSpeakingUI(false);
-    if(e&&e.name==='AbortError')return;
-    vsRuntime.status='error';
-    vsRuntime.error=(e&&e.name==='TypeError')
-      ?('Cannot reach '+base+' — check VoiceStudio server or OMNIVOICE_ALLOWED_ORIGINS')
-      :((e&&e.message)||'VoiceStudio speech error');
-    const apiKey=String(prof.geminiApiKey||'').trim();
-    const gVoice=prof.auraGeminiVoice||'Aoede';
-    if(apiKey)speakWithGeminiTTS(clean,gVoice,apiKey,rate,pitchSt,emotion);
-    else speakBrowserNatural(clean,gVoice,rate,pitchSt,emotion);
-  }
-}
-
 function speakAura(text,opts){
   opts=opts||{};
   if(!opts.force && (!state.profile||!state.profile.auraAudio))return;
@@ -1043,50 +806,22 @@ function speakAura(text,opts){
   stopAuraSpeech();
   if(opts.previewVoiceId)auraState.previewingVoiceId=opts.previewVoiceId;
   const prof=state.profile||{};
-  const provider=opts.provider||prof.voiceProvider||'voicestudio';
   const gVoice=opts.voiceId||prof.auraGeminiVoice||'Aoede';
   const apiKey=String(prof.geminiApiKey||'').trim();
   const rate=opts.rate!=null?+opts.rate:(+prof.auraVoiceRate||1.0);
   const pitchSt=opts.pitch!=null?+opts.pitch:(prof.auraVoicePitch!=null?+prof.auraVoicePitch:0);
   const emotion=opts.emotion!=null?+opts.emotion:(prof.auraVoiceEmotion!=null?+prof.auraVoiceEmotion:50);
-  if(provider==='voicestudio'){
-    speakWithVoiceStudio(clean,{
-      voiceId:opts.voiceId||prof.vsVoiceId||'default',
-      model:opts.model||prof.vsModel||'tts-1',
-      rate,pitch:pitchSt,emotion,
-      designPrompt:opts.designPrompt!=null?opts.designPrompt:(prof.vsDesignPrompt||''),
-      numStep:opts.numStep!=null?opts.numStep:(prof.vsQualitySteps||16)
-    });
-    return;
-  }
-  if(provider==='gemini' && apiKey){
+  if(apiKey){
     speakWithGeminiTTS(clean,gVoice,apiKey,rate,pitchSt,emotion);
-    return;
+  } else {
+    speakBrowserNatural(clean,gVoice,rate,pitchSt,emotion);
   }
-  speakBrowserNatural(clean,gVoice,rate,pitchSt,emotion);
 }
 
-function previewStudioVoice(voiceId,customText,opts){
-  opts=opts||{};
-  const prof=state.profile||{};
-  const provider=opts.provider||prof.voiceProvider||'voicestudio';
-  if(provider==='voicestudio'){
-    const list=getVoiceStudioVoiceList();
-    const targetId=voiceId||prof.vsVoiceId||'default';
-    const vObj=list.find(v=>v.id===targetId)||list[0]||{id:targetId,name:targetId};
-    const sampleText=customText||vObj.sample||`Hi, I'm Aura speaking with ${vObj.name} via VoiceStudio.`;
-    speakAura(sampleText,{force:true,provider:'voicestudio',voiceId:vObj.id,previewVoiceId:vObj.id});
-    return vObj;
-  }
-  if(provider==='browser'){
-    const bName=voiceId||prof.auraVoiceName||'';
-    const sampleText=customText||`Hi, I'm Aura speaking through your device's natural voice.`;
-    speakAura(sampleText,{force:true,provider:'browser',voiceId:prof.auraGeminiVoice||'Aoede',previewVoiceId:bName||'auto'});
-    return {id:bName||'auto',name:bName||'Auto Natural Voice'};
-  }
+function previewStudioVoice(voiceId,customText){
   const gv=GEMINI_VOICES.find(g=>g.id===voiceId)||GEMINI_VOICES[0];
   const sampleText=customText||gv.sample||`Hi, I'm Aura speaking in the ${gv.name} style.`;
-  speakAura(sampleText,{force:true,provider:'gemini',voiceId:gv.id,previewVoiceId:gv.id});
+  speakAura(sampleText,{force:true,voiceId:gv.id,previewVoiceId:gv.id});
   return gv;
 }
 
@@ -2909,7 +2644,7 @@ function paintOnboardingModal(){
       wizDraft.auraGeminiVoice=btn.dataset.wizVoice;
       paintOnboardingModal();
       const gv=GEMINI_VOICES.find(g=>g.id===wizDraft.auraGeminiVoice);
-      if(gv)previewStudioVoice(gv.id,null,{provider:'gemini'});
+      if(gv)previewStudioVoice(gv.id);
     };
   });
 
