@@ -2067,7 +2067,7 @@ function executeAgentAction(svcId,agentId,op,actionKey){
       break;
     }
     case 'whatsapp_family':{
-      const phone=(c.account||'').replace(/[^\d+]/g,'');
+      const phone=(c.account||'').replace(/[^\d]/g,'');
       const txt=`Family update${prof.city?' from '+prof.city:''}! Cooking a high-protein dinner together tonight and getting outdoors at 4pm!`;
       logSync('circle','whatsapp','WRITE',`Circle launched WhatsApp message for family thread.`);
       window.open(`https://wa.me/${phone}?text=${encodeURIComponent(txt)}`,'_blank','noopener');
@@ -2075,7 +2075,7 @@ function executeAgentAction(svcId,agentId,op,actionKey){
       break;
     }
     case 'whatsapp_bd':{
-      const phone=(c.account||'').replace(/[^\d+]/g,'');
+      const phone=(c.account||'').replace(/[^\d]/g,'');
       const txt=`Hey! Following up on our partnership chat — moving ${actV?actV.name:'our project'} forward today. Free for a quick 10-min call?`;
       logSync('launch','whatsapp','WRITE',`Launch opened WhatsApp partner follow-up thread.`);
       window.open(`https://wa.me/${phone}?text=${encodeURIComponent(txt)}`,'_blank','noopener');
