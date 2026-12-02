@@ -911,7 +911,7 @@ function fetchKokoroPreviewUri(voiceId){
   kokoroPreviewFetchPromises[id]=fetch('./previews/'+id+'.txt')
     .then(r=>r.ok?r.text():'')
     .then(txt=>{
-      const clean=String(txt||'').replace(/\s+/g,'');
+      const clean=String(txt||'').replace(/#\d+:/g,'').replace(/\s+/g,'');
       if(clean.indexOf('data:audio/')===0){
         kokoroPreviewDataCache[id]=clean;
         return clean;
