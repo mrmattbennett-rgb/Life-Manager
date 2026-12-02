@@ -1317,12 +1317,32 @@ function viewConnect(){
     </div>`;
 }
 
+function syncVoiceSelectorUI(voiceId){
+  const kv=getKokoroVoiceMeta(voiceId);
+  const sel=$('#kokoroVoiceSelect');
+  if(sel)sel.value=kv.id;
+  const badge=$('#kokoroAccentBadge');
+  if(badge){
+    badge.textContent=kv.accent+' Accent';
+    badge.className='accent-badge acc-'+kv.accent.toLowerCase();
+  }
+  document.querySelectorAll('.voice-card[data-voice]').forEach(btn=>{
+    const isSel=btn.dataset.voice===kv.id;
+    btn.classList.toggle('sel',isSel);
+    btn.setAttribute('aria-pressed',isSel?'true':'false');
+  });
+}
+
 function renderVoiceStudioPanel(p,voices){
-  const curVoice=p.auraGeminiVoice||'Aoede';
+  const curVoiceId=getSelectedKokoroVoiceId();
+  const curMeta=getKokoroVoiceMeta(curVoiceId);
+  const usVoices=KOKORO_VOICES.filter(v=>v.accent==='US');
+  const ukVoices=KOKORO_VOICES.filter(v=>v.accent==='UK');
   const rate=Math.min(2.0,Math.max(0.5,parseFloat(p.auraVoiceRate)||1.0));
   const pitchSt=(p.auraVoicePitch===undefined||p.auraVoicePitch===''||isNaN(parseFloat(p.auraVoicePitch)))?0:Math.min(6,Math.max(-6,parseFloat(p.auraVoicePitch)));
   const emotion=(p.auraVoiceEmotion===undefined||p.auraVoiceEmotion===''||isNaN(parseFloat(p.auraVoiceEmotion)))?50:Math.min(100,Math.max(0,Math.round(parseFloat(p.auraVoiceEmotion))));
   const emMeta=voiceEmotionMeta(emotion);
+  const stCls=kokoroState.status==='ready'?'good':kokoroState.status==='fallback'?'warn':'indigo';
 
   return `
     <div class="sec" style="display:grid;gap:12px">
@@ -1334,33 +1354,48 @@ function renderVoiceStudioPanel(p,voices){
       <div class="voice-studio-panel" id="voiceStudioPanel">
         <div class="hd">
           <div>
-            <p class="eyebrow" style="color:#A5B4FC">Voice Studio</p>
-            <h4 style="margin:2px 0 0;font:700 16px/1.2 var(--font-display)">Persona Selector &amp; Delivery Tuning</h4>
+            <p class="eyebrow" style="color:#A5B4FC">Voice Studio · Kokoro-JS</p>
+            <h4 style="margin:2px 0 0;font:700 16px/1.2 var(--font-display)">Curated Voice Selector &amp; Delivery</h4>
           </div>
           <div class="row" style="gap:6px">
-            <span class="tag ${p.geminiApiKey?'good':'indigo'}">${p.geminiApiKey?'Gemini HD TTS Active':'Natural Persona Match'}</span>
+            <span class="tag ${stCls}" id="kokoroStatusBadge">${esc(kokoroState.detail)}</span>
             <button class="btn xs" type="button" id="studioStopBtn" data-act="studio-stop" ${auraState.speaking?'':'disabled'}>■ Stop</button>
             <button class="btn xs indigo" type="button" data-act="studio-preview">▶ Preview</button>
           </div>
         </div>
 
+        <div class="kokoro-progress-wrap" id="kokoroProgressWrap" ${kokoroState.status==='loading'?'':'hidden'}>
+          <div class="bar"><i id="kokoroProgressBar" style="width:${Math.max(0,Math.min(100,+kokoroState.progress||0))}%"></i></div>
+          <span class="hint small" id="kokoroProgressText">${esc(kokoroState.detail)}</span>
+        </div>
+
         <div>
-          <span class="lab">1. Voice Selector (Click Any Card to Preview Sample)</span>
-          <div class="voice-grid">
-            ${GEMINI_VOICES.map(gv=>{
-              const sel=curVoice===gv.id;
-              const playing=auraState.speaking && auraState.previewingVoiceId===gv.id;
-              return `<button type="button" class="voice-card ${sel?'sel':''}${playing?' is-playing':''}" data-act="pref-gemini-voice" data-voice="${gv.id}">
+          <label class="lab" for="kokoroVoiceSelect">1. Curated Kokoro Voice Selector</label>
+          <div class="kokoro-select-row">
+            <select id="kokoroVoiceSelect" data-field="kokoro-voice" aria-label="Curated Kokoro voice selector">
+              <optgroup label="US English">
+                ${usVoices.map(kv=>`<option value="${kv.id}" ${curVoiceId===kv.id?'selected':''}>${esc(kv.label)}</option>`).join('')}
+              </optgroup>
+              <optgroup label="UK English">
+                ${ukVoices.map(kv=>`<option value="${kv.id}" ${curVoiceId===kv.id?'selected':''}>${esc(kv.label)}</option>`).join('')}
+              </optgroup>
+            </select>
+            <span class="accent-badge acc-${curMeta.accent.toLowerCase()}" id="kokoroAccentBadge">${esc(curMeta.accent)} Accent</span>
+          </div>
+
+          <span class="lab" style="margin-top:10px">Tap a Voice to Select &amp; Preview Sample</span>
+          <div class="voice-grid compact">
+            ${KOKORO_VOICES.map(kv=>{
+              const sel=curVoiceId===kv.id;
+              const playing=auraState.speaking && auraState.previewingVoiceId===kv.id;
+              return `<button type="button" class="voice-card compact ${sel?'sel':''}${playing?' is-playing':''}" data-act="pref-kokoro-voice" data-voice="${kv.id}" aria-pressed="${sel?'true':'false'}" title="${esc(kv.label)} — click for sample preview">
                 <div class="voice-card-top">
-                  <b>${esc(gv.name)}</b>
-                  <span class="voice-gender">${esc(gv.gender)}</span>
-                </div>
-                <small>${esc(gv.style)}</small>
-                <span class="voice-card-sample">“${esc(gv.sample)}”</span>
-                <div class="voice-card-foot">
-                  <span>${sel?'✓ Selected':'Select'}</span>
-                  <span class="voice-play-txt">▶ Preview</span>
+                  <b>${esc(kv.name)}</b>
                   <span class="voice-eq" aria-hidden="true"><i></i><i></i><i></i></span>
+                </div>
+                <div class="voice-card-sub">
+                  <span class="voice-gender">${esc(kv.gender)}</span>
+                  <span class="accent-badge acc-${kv.accent.toLowerCase()}">${esc(kv.accent)}</span>
                 </div>
               </button>`;
             }).join('')}
@@ -1405,20 +1440,11 @@ function renderVoiceStudioPanel(p,voices){
         </div>
       </div>
 
-      <div class="card soft" style="padding:10px 12px">
-        <div class="hd">
-          <label class="lab" for="geminiKeyIn" style="margin:0">Gemini API Key (Optional · Ultra-Realistic HD Voice)</label>
-          <a class="btn xs link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get Free Key ↗</a>
-        </div>
-        <input type="password" id="geminiKeyIn" data-field="prof" data-k="geminiApiKey" value="${esc(p.geminiApiKey||'')}" placeholder="Optional Google AI Studio key for live Gemini HD voices…">
-        <p class="hint small">Stored privately in your browser only. Without a key, Aura filters out robotic voices and picks your device’s most natural human voice matching your selected persona.</p>
-      </div>
-
       <div class="grid-2 equal" style="gap:10px">
         <div>
           <label class="lab">Device Natural Voice Fallback (${voices.length} Natural Voices)</label>
           <select data-field="prof" data-k="auraVoiceName">
-            <option value="">Auto-Match Selected Gemini Persona</option>
+            <option value="">Auto-Match Selected Kokoro Voice</option>
             ${voices.map(v=>`<option value="${esc(v.name)}" ${p.auraVoiceName===v.name?'selected':''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('')}
           </select>
         </div>
@@ -1845,21 +1871,15 @@ function act(a,el){
       speakAura(ro.headline+'. '+ro.body,{force:true});
       break;
     }
-    case 'pref-gemini-voice':{
-      state.profile.auraGeminiVoice=d.voice||'Aoede';
-      save();
+    case 'pref-kokoro-voice':{
+      const vid=saveSelectedKokoroVoiceId(d.voice);
       if($('#voiceStudioPanel')){
-        document.querySelectorAll('.voice-card[data-voice]').forEach(btn=>{
-          const isSel=btn.dataset.voice===state.profile.auraGeminiVoice;
-          btn.classList.toggle('sel',isSel);
-          const lbl=btn.querySelector('.voice-card-foot span:first-child');
-          if(lbl)lbl.textContent=isSel?'✓ Selected':'Select';
-        });
+        syncVoiceSelectorUI(vid);
       } else {
         render();
       }
-      const gv=previewStudioVoice(state.profile.auraGeminiVoice);
-      toast('Previewing '+gv.name+'…');
+      const kv=previewStudioVoice(vid);
+      toast('Previewing '+kv.label+'…');
       break;
     }
     case 'pref-avatar-preset':{
@@ -1873,8 +1893,8 @@ function act(a,el){
     }
     case 'studio-preview':
     case 'test-aura-voice':{
-      const gv=previewStudioVoice(state.profile.auraGeminiVoice||'Aoede');
-      toast('Previewing '+gv.name+' with current Studio Controls…');
+      const kv=previewStudioVoice(getSelectedKokoroVoiceId());
+      toast('Previewing '+kv.label+' with current Studio Controls…');
       break;
     }
     case 'studio-stop':{
@@ -2018,7 +2038,14 @@ function field(f,el){
     case 'slot':{completeSlot(d.id);break;}
     case 'big3':ensureBig3(k)[+d.i].t=el.value.trim();save();break;
     case 'big3d':ensureBig3(k)[+d.i].done=el.checked;save();render();break;
-    case 'task':{const t=state.tasks.find(x=>x.id===d.id);if(t){t.done=el.checked;save();render();}break;}
+    case 'task':{const t=state.tasks.find(x=>x.id===d.id);if(t){t.done=el.checked;save();if(t.done)speakAura('Task complete: '+t.title);render();}break;}
+    case 'kokoro-voice':{
+      const vid=saveSelectedKokoroVoiceId(el.value);
+      syncVoiceSelectorUI(vid);
+      const kv=previewStudioVoice(vid);
+      toast('Selected '+kv.label+' — playing preview…');
+      break;
+    }
     case 'meal-day':state.mealPlan[d.day]=el.value;save();render();break;
     case 'groc-chk':state.groceryChecked[d.item]=el.checked;save();render();break;
     case 'tr-chk':state.tradeRules.checklist[+d.i]=el.checked;save();render();break;
@@ -2037,7 +2064,6 @@ function field(f,el){
         updateUserChip();
       }
       save();
-      if(d.k==='geminiApiKey')render();
       toast('Preference saved.');
       break;
     }
