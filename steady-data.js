@@ -315,7 +315,7 @@ const SLOTS=[
     title:'Home / Auto DIY Project or Household Sprint',
     detail:'Scheduled Tue / Thu / Sat: tackle 1 Wrench checklist step (using AI + YouTube guide).',
     agent:'wrench',
-    fallback:{title:'Active Recovery, Sports Practice or Pipeline Follow-Up',detail:'Non-DIY day: hit the pickleball/tennis court, practice golf chipping, or clear 3 items from your Parking Lot.',agent:'body'}
+    fallback:{title:'Active Recovery, Sports Practice or Parking Lot Sprint',detail:'Non-DIY day: hit the pickleball/tennis court, practice golf chipping, or clear 3 items from your Parking Lot.',agent:'body'}
   },
   {id:'scroll',t:'15:30',dur:30,days:[0,1,2,3,4,5,6],title:'Scheduled Social Media Window (Inside Budget)',detail:'Guilt-free scroll or sports highlights inside your daily social budget.',agent:'anchor'},
   {id:'family_sport',t:'16:00',dur:105,days:[0,1,2,3,4,5,6],title:'Family Bonding & Sports Block',detail:'Play your favorite sports or outdoor activities with family and kids.',agent:'circle'},
@@ -557,6 +557,8 @@ const VIEWS=[
 const QUICK={
   morning:{label:'Morning Brief',text:'Give me my personalized morning brief across schedule, markets, workout, and my #1 revenue move.'},
   trade:{label:'Pre-Trade Check',text:'Market is open. Keep me disciplined—review my watchlist and remind me of my trading rules.'},
+  stuck:{label:'I’m Stuck (Focus Reset)',text:'I’m stuck in task paralysis right now. Give me a 2-minute physical + action reset.'},
+  phone:{label:'Phone Pulled Me In',text:'I got sucked into scrolling/deal-hunting. Interrupt the loop and put me back on rail.'},
   deals:{label:'Deal / Flip Idea',text:'Help me evaluate a marketplace flip or deal fast without losing my afternoon.'},
   diy:{label:'Home/Car DIY Guide',text:'Break down my active home/auto DIY project into safe, fast steps.'},
   family:{label:'Family & Sports Tonight',text:'Suggest a great activity or sport for my family this afternoon.'},
