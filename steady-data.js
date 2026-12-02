@@ -100,14 +100,14 @@ const AVATAR_PRESETS=[
 
 const KOKORO_VOICE_STORAGE_KEY='lifelockin.kokoroVoiceId';
 const KOKORO_VOICES=[
-  {id:'af_heart',name:'Heart',gender:'Female',accent:'US',label:'Heart — US Female',sample:"Hey, I'm Heart. Take a breath—let's lock in on your next win together."},
-  {id:'af_bella',name:'Bella',gender:'Female',accent:'US',label:'Bella — US Female',sample:"I'm Bella. Calm, steady, and grounded. One block at a time, you've got this."},
-  {id:'af_nicole',name:'Nicole',gender:'Female',accent:'US',label:'Nicole — US Female',sample:"Hello, I'm Nicole. Let's ease into your rhythm with clarity and zero pressure."},
-  {id:'af_sarah',name:'Sarah',gender:'Female',accent:'US',label:'Sarah — US Female',sample:"Hi! I'm Sarah. Energy is clear—ready to knock out your top priority?"},
-  {id:'am_michael',name:'Michael',gender:'Male',accent:'US',label:'Michael — US Male',sample:"This is Michael. Clear signal, zero noise. Here's your next focus block."},
-  {id:'am_fenrir',name:'Fenrir',gender:'Male',accent:'US',label:'Fenrir — US Male',sample:"I'm Fenrir. Eyes forward—start the clock and execute the first two minutes."},
-  {id:'bf_emma',name:'Emma',gender:'Female',accent:'UK',label:'Emma — UK Female',sample:"Hello, I'm Emma. Steady focus, clean structure—let's make this hour count."},
-  {id:'bm_george',name:'George',gender:'Male',accent:'UK',label:'George — UK Male',sample:"Good day, I'm George. Let's stay calm, deliberate, and finish what matters."}
+  {id:'af_heart',name:'Heart',gender:'Female',accent:'US',label:'Heart — US Female',sample:"Hi, I'm Heart. Ready to lock in."},
+  {id:'af_bella',name:'Bella',gender:'Female',accent:'US',label:'Bella — US Female',sample:"I'm Bella. Calm, steady, one block ahead."},
+  {id:'af_nicole',name:'Nicole',gender:'Female',accent:'US',label:'Nicole — US Female',sample:"Hello, I'm Nicole. Clear focus, zero pressure."},
+  {id:'af_sarah',name:'Sarah',gender:'Female',accent:'US',label:'Sarah — US Female',sample:"Hi, I'm Sarah. Let's tackle priority one."},
+  {id:'am_michael',name:'Michael',gender:'Male',accent:'US',label:'Michael — US Male',sample:"This is Michael. Clear signal, let's focus."},
+  {id:'am_fenrir',name:'Fenrir',gender:'Male',accent:'US',label:'Fenrir — US Male',sample:"I'm Fenrir. Start the clock and execute."},
+  {id:'bf_emma',name:'Emma',gender:'Female',accent:'UK',label:'Emma — UK Female',sample:"Hello, I'm Emma. Steady focus, clean structure."},
+  {id:'bm_george',name:'George',gender:'Male',accent:'UK',label:'George — UK Male',sample:"Good day, I'm George. Calm and deliberate."}
 ];
 const isValidKokoroVoice=id=>KOKORO_VOICES.some(v=>v.id===id);
 
