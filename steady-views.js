@@ -628,7 +628,7 @@ function viewAura(){
         </div>
       </div>
       <div class="row">
-        <a class="btn sm" href="#prefs">Voice Studio &amp; Avatar</a>
+        <a class="btn sm" href="#prefs">Avatar &amp; Voice Settings</a>
         <button class="btn sm" data-act="clear-chat">Clear History</button>
       </div>
     </header>
@@ -1317,162 +1317,6 @@ function viewConnect(){
     </div>`;
 }
 
-function syncVoiceSelectorUI(voiceId){
-  const kv=getKokoroVoiceMeta(voiceId);
-  const sel=$('#kokoroVoiceSelect');
-  if(sel)sel.value=kv.id;
-  const badge=$('#kokoroAccentBadge');
-  if(badge){
-    badge.textContent=kv.accent+' Accent';
-    badge.className='accent-badge acc-'+kv.accent.toLowerCase();
-  }
-  document.querySelectorAll('.voice-card[data-voice]').forEach(btn=>{
-    const isSel=btn.dataset.voice===kv.id;
-    btn.classList.toggle('sel',isSel);
-    btn.setAttribute('aria-pressed',isSel?'true':'false');
-  });
-}
-
-function renderVoiceStudioPanel(p,voices){
-  const curVoiceId=getSelectedKokoroVoiceId();
-  const curMeta=getKokoroVoiceMeta(curVoiceId);
-  const usVoices=KOKORO_VOICES.filter(v=>v.accent==='US');
-  const ukVoices=KOKORO_VOICES.filter(v=>v.accent==='UK');
-  const rate=Math.min(2.0,Math.max(0.5,parseFloat(p.auraVoiceRate)||1.0));
-  const pitchSt=(p.auraVoicePitch===undefined||p.auraVoicePitch===''||isNaN(parseFloat(p.auraVoicePitch)))?0:Math.min(6,Math.max(-6,parseFloat(p.auraVoicePitch)));
-  const emotion=(p.auraVoiceEmotion===undefined||p.auraVoiceEmotion===''||isNaN(parseFloat(p.auraVoiceEmotion)))?50:Math.min(100,Math.max(0,Math.round(parseFloat(p.auraVoiceEmotion))));
-  const emMeta=voiceEmotionMeta(emotion);
-  const isBrowserEng=p.auraSpeechEngine==='browser';
-  const stCls=isBrowserEng?'good':(kokoroState.status==='ready'?'good':kokoroState.status==='fallback'?'warn':'indigo');
-  const stText=isBrowserEng?'Instant Browser Voice':kokoroState.detail;
-
-  return `
-    <div class="sec" style="display:grid;gap:12px">
-      <label class="row" style="cursor:pointer">
-        <input type="checkbox" data-field="prof-bool" data-k="auraAudio" ${p.auraAudio?'checked':''} style="width:18px;height:18px;accent-color:var(--indigo-bright)">
-        <span><b>Enable Aura Speaker Audio</b> (Speak readouts &amp; check-ins aloud)</span>
-      </label>
-
-      <div class="voice-studio-panel" id="voiceStudioPanel">
-        <div class="hd">
-          <div>
-            <p class="eyebrow" style="color:#A5B4FC">Voice Studio · Kokoro-JS</p>
-            <h4 style="margin:2px 0 0;font:700 16px/1.2 var(--font-display)">Curated Voice Selector &amp; Delivery</h4>
-          </div>
-          <div class="row" style="gap:6px">
-            <span class="tag ${stCls}" id="kokoroStatusBadge">${esc(stText)}</span>
-            <button class="btn xs" type="button" id="studioStopBtn" data-act="studio-stop" ${auraState.speaking?'':'disabled'}>■ Stop</button>
-            <button class="btn xs indigo" type="button" data-act="studio-preview">▶ Preview</button>
-          </div>
-        </div>
-
-        <div class="kokoro-progress-wrap" id="kokoroProgressWrap" ${(!isBrowserEng && kokoroState.status==='loading')?'':'hidden'}>
-          <div class="bar"><i id="kokoroProgressBar" style="width:${Math.max(0,Math.min(100,+kokoroState.progress||0))}%"></i></div>
-          <span class="hint small" id="kokoroProgressText">${esc(kokoroState.detail)}</span>
-        </div>
-
-        <div>
-          <label class="lab" for="kokoroVoiceSelect">1. Curated Kokoro Voice Selector</label>
-          <div class="kokoro-select-row">
-            <select id="kokoroVoiceSelect" data-field="kokoro-voice" aria-label="Curated Kokoro voice selector">
-              <optgroup label="US English">
-                ${usVoices.map(kv=>`<option value="${kv.id}" ${curVoiceId===kv.id?'selected':''}>${esc(kv.label)}</option>`).join('')}
-              </optgroup>
-              <optgroup label="UK English">
-                ${ukVoices.map(kv=>`<option value="${kv.id}" ${curVoiceId===kv.id?'selected':''}>${esc(kv.label)}</option>`).join('')}
-              </optgroup>
-            </select>
-            <span class="accent-badge acc-${curMeta.accent.toLowerCase()}" id="kokoroAccentBadge">${esc(curMeta.accent)} Accent</span>
-          </div>
-
-          <span class="lab" style="margin-top:10px">Tap a Voice to Select &amp; Preview Sample</span>
-          <div class="voice-grid compact">
-            ${KOKORO_VOICES.map(kv=>{
-              const sel=curVoiceId===kv.id;
-              const playing=auraState.speaking && auraState.previewingVoiceId===kv.id;
-              return `<button type="button" class="voice-card compact ${sel?'sel':''}${playing?' is-playing':''}" data-act="pref-kokoro-voice" data-voice="${kv.id}" aria-pressed="${sel?'true':'false'}" title="${esc(kv.label)} — click for sample preview">
-                <div class="voice-card-top">
-                  <b>${esc(kv.name)}</b>
-                  <span class="voice-eq" aria-hidden="true"><i></i><i></i><i></i></span>
-                </div>
-                <div class="voice-card-sub">
-                  <span class="voice-gender">${esc(kv.gender)}</span>
-                  <span class="accent-badge acc-${kv.accent.toLowerCase()}">${esc(kv.accent)}</span>
-                </div>
-              </button>`;
-            }).join('')}
-          </div>
-        </div>
-
-        <div class="studio-controls">
-          <div class="hd">
-            <span class="lab" style="margin:0">2. Studio Controls</span>
-            <div class="row" style="gap:6px">
-              <button class="btn xs indigo" type="button" data-act="studio-preview">▶ Preview Current Settings</button>
-              <button class="btn xs" type="button" data-act="studio-reset">↺ Reset Studio</button>
-            </div>
-          </div>
-
-          <div class="studio-slider-row">
-            <div class="studio-slider-hd">
-              <label class="lab" for="studioSpeedSlider" style="margin:0">Speaking Speed</label>
-              <span class="studio-val" id="studioSpeedVal">${rate.toFixed(2)}x</span>
-            </div>
-            <input class="studio-range" id="studioSpeedSlider" type="range" min="0.5" max="2.0" step="0.05" value="${esc(rate)}" data-field="prof-float" data-k="auraVoiceRate">
-            <div class="studio-ticks"><span>0.5x Slower</span><span>1.0x Normal</span><span>2.0x Faster</span></div>
-          </div>
-
-          <div class="studio-slider-row">
-            <div class="studio-slider-hd">
-              <label class="lab" for="studioPitchSlider" style="margin:0">Pitch</label>
-              <span class="studio-val" id="studioPitchVal">${esc(voicePitchLabel(pitchSt))}</span>
-            </div>
-            <input class="studio-range" id="studioPitchSlider" type="range" min="-6" max="6" step="0.5" value="${esc(pitchSt)}" data-field="prof-float" data-k="auraVoicePitch">
-            <div class="studio-ticks"><span>-6 st Deeper</span><span>0 st Natural</span><span>+6 st Brighter</span></div>
-          </div>
-
-          <div class="studio-slider-row">
-            <div class="studio-slider-hd">
-              <label class="lab" for="studioEmotionSlider" style="margin:0">Stability / Emotion</label>
-              <span class="studio-val" id="studioEmotionVal">${emotion}% · ${esc(emMeta.label)}</span>
-            </div>
-            <input class="studio-range" id="studioEmotionSlider" type="range" min="0" max="100" step="5" value="${esc(emotion)}" data-field="prof-float" data-k="auraVoiceEmotion">
-            <div class="studio-ticks"><span>0% Stable</span><span>50% Balanced</span><span>100% Expressive</span></div>
-          </div>
-        </div>
-      </div>
-
-      <div>
-        <label class="lab" for="auraSpeechEngineSelect">Live Speech Engine (Tasks &amp; Aura Readouts · Previews Always Instant)</label>
-        <select id="auraSpeechEngineSelect" data-field="prof" data-k="auraSpeechEngine">
-          <option value="kokoro" ${p.auraSpeechEngine!=='browser'?'selected':''}>Kokoro-JS Neural (On-Device · 8 Curated Voices)</option>
-          <option value="browser" ${p.auraSpeechEngine==='browser'?'selected':''}>Instant Browser / Cloud Voices (Zero-Wait)</option>
-        </select>
-      </div>
-
-      <div class="grid-2 equal" style="gap:10px">
-        <div>
-          <label class="lab">Device Natural Voice Fallback (${voices.length} Natural Voices)</label>
-          <select data-field="prof" data-k="auraVoiceName">
-            <option value="">Auto-Match Selected Kokoro Voice</option>
-            ${voices.map(v=>`<option value="${esc(v.name)}" ${p.auraVoiceName===v.name?'selected':''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('')}
-          </select>
-        </div>
-        <div>
-          <label class="lab">Reminder / Idle Check Interval (Max 10 min)</label>
-          <select data-field="prof-float" data-k="auraReminderMins">
-            ${[2,5,8,10].map(m=>`<option value="${m}" ${Math.min(10,+p.auraReminderMins||10)===m?'selected':''}>Every ${m} minutes${m===10?' (Max)':''}</option>`).join('')}
-          </select>
-        </div>
-      </div>
-
-      <label class="row" style="cursor:pointer">
-        <input type="checkbox" data-field="prof-bool" data-k="auraReminders" ${p.auraReminders!==false?'checked':''} style="width:18px;height:18px;accent-color:var(--indigo-bright)">
-        <span><b>Periodic Attention Reminders</b> (Upcoming, overdue, or idle nudges while app is open)</span>
-      </label>
-    </div>`;
-}
-
 function viewPrefs(){
   const p=state.profile||{};
   const allRecs=RECIPES.concat(p.customDishes||[]);
@@ -1483,7 +1327,7 @@ function viewPrefs(){
     <header class="page-head">
       <div>
         <p class="eyebrow">Personalization &amp; Account Settings · ${esc(currentUser?currentUser.email:'')}</p>
-        <h1>Preferences, Voice Studio &amp; Avatar</h1>
+        <h1>Preferences &amp; Aura Avatar</h1>
       </div>
       <div class="row">
         <button class="btn indigo" data-act="open-wizard">Launch 6-Module Setup Wizard</button>
@@ -1494,7 +1338,7 @@ function viewPrefs(){
       <div class="stack">
         <section class="card indigo">
           <div class="hd">
-            <h3>Aura Avatar, Voice Studio &amp; Reminders</h3>
+            <h3>Aura Avatar, Voice &amp; Reminders</h3>
             <span class="tag indigo">Home Focal Point</span>
           </div>
           <div class="hd">
@@ -1521,7 +1365,38 @@ function viewPrefs(){
               </button>`;
             }).join('')}
           </div>
-          ${renderVoiceStudioPanel(p,voices)}
+          <div class="sec">
+            <label class="row" style="cursor:pointer;margin-bottom:8px">
+              <input type="checkbox" data-field="prof-bool" data-k="auraAudio" ${p.auraAudio?'checked':''} style="width:18px;height:18px;accent-color:var(--indigo-bright)">
+              <span><b>Enable Aura Speaker Audio</b> (Speak readouts &amp; chimes over device speakers)</span>
+            </label>
+            <div class="grid-2 equal" style="gap:10px">
+              <div>
+                <label class="lab">Aura Voice</label>
+                <select data-field="prof" data-k="auraVoiceName">
+                  <option value="">Auto (Default System Voice)</option>
+                  ${voices.map(v=>`<option value="${esc(v.name)}" ${p.auraVoiceName===v.name?'selected':''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="lab">Speech Speed (<span id="auraRateVal">${(+(p.auraVoiceRate)||1.0).toFixed(2)}</span>x)</label>
+                <div class="inline">
+                  <input id="auraRateSlider" type="range" min="0.8" max="1.35" step="0.05" value="${esc(p.auraVoiceRate||1.0)}" data-field="prof-float" data-k="auraVoiceRate">
+                  <button class="btn sm" type="button" data-act="test-aura-voice">Test Voice</button>
+                </div>
+              </div>
+            </div>
+            <label class="row" style="cursor:pointer;margin-top:10px">
+              <input type="checkbox" data-field="prof-bool" data-k="auraReminders" ${p.auraReminders!==false?'checked':''} style="width:18px;height:18px;accent-color:var(--indigo-bright)">
+              <span><b>Periodic Attention Reminders</b> (Upcoming, overdue, or idle nudges while app is open)</span>
+            </label>
+            <div style="margin-top:8px">
+              <label class="lab">Reminder / Idle Check Interval (Max 10 min)</label>
+              <select data-field="prof-float" data-k="auraReminderMins">
+                ${[2,5,8,10].map(m=>`<option value="${m}" ${Math.min(10,+p.auraReminderMins||10)===m?'selected':''}>Every ${m} minutes${m===10?' (Max)':''}</option>`).join('')}
+              </select>
+            </div>
+          </div>
         </section>
 
         <section class="card">
@@ -1639,25 +1514,11 @@ function bindPrefsListeners(){
       });
     };
   }
-  const spSl=$('#studioSpeedSlider'),spVal=$('#studioSpeedVal');
-  if(spSl&&spVal){
-    spSl.addEventListener('input',()=>{
-      const v=Math.min(2.0,Math.max(0.5,parseFloat(spSl.value)||1.0));
-      spVal.textContent=v.toFixed(2)+'x';
-    });
-  }
-  const piSl=$('#studioPitchSlider'),piVal=$('#studioPitchVal');
-  if(piSl&&piVal){
-    piSl.addEventListener('input',()=>{
-      const v=Math.min(6,Math.max(-6,parseFloat(piSl.value)||0));
-      piVal.textContent=voicePitchLabel(v);
-    });
-  }
-  const emSl=$('#studioEmotionSlider'),emVal=$('#studioEmotionVal');
-  if(emSl&&emVal){
-    emSl.addEventListener('input',()=>{
-      const v=Math.min(100,Math.max(0,Math.round(parseFloat(emSl.value)||0)));
-      emVal.textContent=v+'% · '+voiceEmotionMeta(v).label;
+  const rateSl=$('#auraRateSlider'),rateVal=$('#auraRateVal');
+  if(rateSl&&rateVal){
+    rateSl.addEventListener('input',()=>{
+      const v=Math.min(1.35,Math.max(0.8,parseFloat(rateSl.value)||1.0));
+      rateVal.textContent=v.toFixed(2);
     });
   }
 }
@@ -1786,13 +1647,7 @@ function render(){
   renderDrawerNav();
   if(VIEW==='today')bindHomeStage();
   else if(['schedule','body','meals','launch','markets','deals','diy','family'].indexOf(VIEW)>=0)bindTopicAuraStage(VIEW);
-  if(VIEW==='prefs'){
-    bindPrefsListeners();
-    prefetchKokoroPreviews();
-  }
-  if(state.profile&&state.profile.auraAudio&&state.profile.auraSpeechEngine!=='browser'){
-    warmKokoroWorker();
-  }
+  if(VIEW==='prefs')bindPrefsListeners();
   if(VIEW==='aura'||VIEW==='chief'){const t=$('#thread');if(t&&t.lastElementChild)t.lastElementChild.scrollIntoView({block:'nearest'});}
 }
 
@@ -1887,17 +1742,6 @@ function act(a,el){
       speakAura(ro.headline+'. '+ro.body,{force:true});
       break;
     }
-    case 'pref-kokoro-voice':{
-      const vid=saveSelectedKokoroVoiceId(d.voice);
-      if($('#voiceStudioPanel')){
-        syncVoiceSelectorUI(vid);
-      } else {
-        render();
-      }
-      const kv=previewStudioVoice(vid);
-      toast('Previewing '+kv.label+'…');
-      break;
-    }
     case 'pref-avatar-preset':{
       state.profile.avatarType='preset';
       state.profile.avatarPreset=d.preset;
@@ -1907,24 +1751,11 @@ function act(a,el){
       toast('Aura avatar updated!');
       break;
     }
-    case 'studio-preview':
     case 'test-aura-voice':{
-      const kv=previewStudioVoice(getSelectedKokoroVoiceId());
-      toast('Previewing '+kv.label+' with current Studio Controls…');
-      break;
-    }
-    case 'studio-stop':{
-      stopAuraSpeech();
-      toast('Voice preview stopped.');
-      break;
-    }
-    case 'studio-reset':{
-      state.profile.auraVoiceRate=1.0;
-      state.profile.auraVoicePitch=0;
-      state.profile.auraVoiceEmotion=50;
-      save();
-      render();
-      toast('Voice Studio controls reset.');
+      const ro=generateAuraReadout('tap',null);
+      playAuraChime('tap');
+      speakAura(ro.headline+'. '+ro.body,{force:true});
+      toast('Testing Aura speaker voice…');
       break;
     }
     case 'block-time':openBlockTimeModal();break;
@@ -2055,13 +1886,6 @@ function field(f,el){
     case 'big3':ensureBig3(k)[+d.i].t=el.value.trim();save();break;
     case 'big3d':ensureBig3(k)[+d.i].done=el.checked;save();render();break;
     case 'task':{const t=state.tasks.find(x=>x.id===d.id);if(t){t.done=el.checked;save();if(t.done)speakAura('Task complete: '+t.title);render();}break;}
-    case 'kokoro-voice':{
-      const vid=saveSelectedKokoroVoiceId(el.value);
-      syncVoiceSelectorUI(vid);
-      const kv=previewStudioVoice(vid);
-      toast('Selected '+kv.label+' — playing preview…');
-      break;
-    }
     case 'meal-day':state.mealPlan[d.day]=el.value;save();render();break;
     case 'groc-chk':state.groceryChecked[d.item]=el.checked;save();render();break;
     case 'tr-chk':state.tradeRules.checklist[+d.i]=el.checked;save();render();break;
@@ -2079,13 +1903,6 @@ function field(f,el){
         if(accs[currentUser.email]){accs[currentUser.email].name=state.profile.name;saveAccounts(accs);}
         updateUserChip();
       }
-      if(d.k==='auraSpeechEngine'){
-        save();
-        updateKokoroUI();
-        if(state.profile.auraSpeechEngine!=='browser'&&state.profile.auraAudio)warmKokoroWorker();
-        toast('Speech engine updated.');
-        break;
-      }
       save();
       toast('Preference saved.');
       break;
@@ -2099,10 +1916,7 @@ function field(f,el){
     case 'prof-bool':{
       state.profile[d.k]=el.checked;
       save();updateTopbarChrome();
-      if(d.k==='auraAudio'){
-        if(!el.checked)stopAuraSpeech();
-        else if(state.profile.auraSpeechEngine!=='browser')warmKokoroWorker();
-      }
+      if(d.k==='auraAudio'&&!el.checked)stopAuraSpeech();
       toast('Setting updated.');
       break;
     }
@@ -2110,9 +1924,7 @@ function field(f,el){
       const rawNum=parseFloat(el.value);
       let val=isNaN(rawNum)?0:rawNum;
       if(d.k==='auraReminderMins')val=Math.min(10,Math.max(1,val||10));
-      else if(d.k==='auraVoiceRate')val=Math.min(2.0,Math.max(0.5,val||1.0));
-      else if(d.k==='auraVoicePitch')val=Math.min(6,Math.max(-6,val));
-      else if(d.k==='auraVoiceEmotion')val=Math.min(100,Math.max(0,Math.round(val)));
+      else if(d.k==='auraVoiceRate')val=Math.min(1.35,Math.max(0.8,val||1.0));
       state.profile[d.k]=val;
       save();
       toast('Setting updated.');
