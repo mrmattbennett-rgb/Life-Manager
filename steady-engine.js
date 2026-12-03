@@ -485,174 +485,16 @@ function getBig3(k){const b=state.big3[k];return b&&b.length===3?b:[{t:'',done:f
 function ensureBig3(k){if(!state.big3[k]||state.big3[k].length!==3)state.big3[k]=[{t:'',done:false},{t:'',done:false},{t:'',done:false}];return state.big3[k];}
 function week(){const k=wkey();return state.week[k]||{convos:0,shipped:0,flipsListed:0};}
 
-/* ---------- Aura Audio (Kokoro-JS Neural TTS in Background Web Worker + Natural Voices), Water Ripples & Dynamic Dialogue ---------- */
-const KOKORO_MODEL_ID='onnx-community/Kokoro-82M-v1.0-ONNX';
-const KOKORO_CDN_URLS=[
-  'https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm',
-  'https://esm.sh/kokoro-js@1.2.1'
-];
-const KOKORO_WORKER_SRC=`
-const KOKORO_MODEL_ID='onnx-community/Kokoro-82M-v1.0-ONNX';
-const KOKORO_CDN_URLS=[
-  'https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm',
-  'https://esm.sh/kokoro-js@1.2.1'
-];
-
-self.postMessage({type:'boot'});
-
-let tts=null;
-let loadPromise=null;
-let pendingReq=null;
-let processing=false;
-let canceledSeq=0;
-
-async function ensureTTS(){
-  if(tts)return tts;
-  if(loadPromise)return loadPromise;
-  loadPromise=(async()=>{
-    let lastPct=-1;
-    self.postMessage({type:'status',status:'loading',progress:5,detail:'Loading Kokoro-JS…'});
-    try{
-      let KokoroCtor=null;
-      let lastErr=null;
-      for(const url of KOKORO_CDN_URLS){
-        try{
-          const mod=await import(url);
-          KokoroCtor=mod.KokoroTTS||(mod.default&&mod.default.KokoroTTS)||null;
-          if(KokoroCtor)break;
-        }catch(err){lastErr=err;}
-      }
-      if(!KokoroCtor)throw lastErr||new Error('Could not load Kokoro-JS');
-      const onProg=info=>{
-        if(!info)return;
-        let pct=lastPct>=0?lastPct:5;
-        if(typeof info.progress==='number')pct=Math.round(info.progress<=1?info.progress*100:info.progress);
-        else if(info.total)pct=Math.round((info.loaded||0)/info.total*100);
-        pct=Math.max(5,Math.min(99,pct||5));
-        if(pct!==lastPct){
-          lastPct=pct;
-          self.postMessage({type:'status',status:'loading',progress:pct,detail:'Loading Kokoro-JS ('+pct+'%)…'});
-        }
-      };
-      let loaded=null;
-      let hasHwWebGPU=false;
-      try{
-        const isMobile=typeof navigator!=='undefined'&&/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent||'');
-        if(!isMobile&&typeof navigator!=='undefined'&&navigator.gpu&&typeof navigator.gpu.requestAdapter==='function'){
-          const adapter=await Promise.race([
-            navigator.gpu.requestAdapter(),
-            new Promise(r=>setTimeout(()=>r(null),2000))
-          ]);
-          if(adapter&&!adapter.isFallbackAdapter)hasHwWebGPU=true;
-        }
-      }catch(e){}
-      if(hasHwWebGPU){
-        try{
-          loaded=await KokoroCtor.from_pretrained(KOKORO_MODEL_ID,{dtype:'fp32',device:'webgpu',progress_callback:onProg});
-        }catch(gpuErr){loaded=null;}
-      }
-      if(!loaded){
-        try{
-          loaded=await KokoroCtor.from_pretrained(KOKORO_MODEL_ID,{dtype:'q8',device:'wasm',progress_callback:onProg});
-        }catch(q8Err){
-          loaded=await KokoroCtor.from_pretrained(KOKORO_MODEL_ID,{dtype:'q4',device:'wasm',progress_callback:onProg});
-        }
-      }
-      tts=loaded;
-      return tts;
-    }catch(err){
-      loadPromise=null;
-      self.postMessage({type:'status',status:'fallback',progress:0,detail:'Device Natural Fallback'});
-      throw err;
-    }
-  })();
-  return loadPromise;
-}
-
-async function processQueue(){
-  if(processing)return;
-  processing=true;
-  try{
-    while(pendingReq){
-      const req=pendingReq;
-      pendingReq=null;
-      if(!req||req.seq<=canceledSeq)continue;
-      try{
-        const model=await ensureTTS();
-        if(req.seq<=canceledSeq||pendingReq)continue;
-        self.postMessage({type:'status',status:'generating',progress:100,detail:'Synthesizing '+req.voiceName+'…',seq:req.seq});
-        const genOpts=(req.speed!=null&&Math.abs(req.speed-1.0)>=0.02)?{voice:req.voice,speed:req.speed}:{voice:req.voice};
-        const raw=await model.generate(req.text,genOpts);
-        if(req.seq<=canceledSeq||pendingReq)continue;
-        const samples=(raw&&raw.audio&&raw.audio.length)?new Float32Array(raw.audio):null;
-        if(!samples)throw new Error('Empty audio output from Kokoro-JS');
-        const samplingRate=(raw&&raw.sampling_rate)||24000;
-        self.postMessage({type:'audio',seq:req.seq,audio:samples,samplingRate},[samples.buffer]);
-      }catch(err){
-        if(req.seq>canceledSeq){
-          self.postMessage({type:'error',seq:req.seq,message:(err&&err.message)||String(err)});
-        }
-      }
-    }
-  }finally{
-    processing=false;
-    if(pendingReq){
-      processQueue();
-    } else if(tts){
-      self.postMessage({type:'status',status:'ready',progress:100,detail:'Kokoro-JS · Ready'});
-    }
-  }
-}
-
-self.onmessage=event=>{
-  const msg=event&&event.data;
-  if(!msg)return;
-  if(msg.type==='warmup'){
-    ensureTTS().then(()=>{
-      if(!processing && !pendingReq && tts){
-        self.postMessage({type:'status',status:'ready',progress:100,detail:'Kokoro-JS · Ready'});
-      }
-    }).catch(()=>{});
-    return;
-  }
-  if(msg.type==='cancel'){
-    canceledSeq=Math.max(canceledSeq,+msg.seq||0);
-    if(pendingReq&&pendingReq.seq<=canceledSeq)pendingReq=null;
-    return;
-  }
-  if(msg.type==='generate'){
-    pendingReq={seq:+msg.seq||0,text:String(msg.text||''),voice:String(msg.voice||'af_heart'),voiceName:String(msg.voiceName||'voice'),speed:msg.speed==null?1.0:+msg.speed};
-    processQueue();
-  }
-};
-`;
-
+/* ---------- Aura Audio, Chime, Water Ripples & Dynamic Dialogue ---------- */
 let auraCtxAudio=null;
 let auraWatcherTimer=null;
 let lastUserActivityTs=Date.now();
-let activeAuraAudioSource=null;
-let activeAuraHtmlAudio=null;
-let activeAuraBlobUrl=null;
-let kokoroTtsInstance=null;
-let kokoroWorker=null;
-let kokoroWorkerMode='';
-let kokoroWorkerBooted=false;
-let kokoroWorkerFailed=false;
-let kokoroWorkerBlobUrl=null;
-let kokoroSpeakSeq=0;
-const kokoroPendingJobs=new Map();
-const kokoroAudioCache=new Map();
-const kokoroPreviewDataCache=(typeof window!=='undefined'&&window.KOKORO_PREVIEW_CLIPS&&typeof window.KOKORO_PREVIEW_CLIPS==='object')?Object.assign({},window.KOKORO_PREVIEW_CLIPS):{};
-const kokoroPreviewFetchPromises={};
-const kokoroPreviewBufCache=new Map();
-const kokoroState={status:'idle',progress:0,detail:'Instant Previews · Kokoro Ready on Demand'};
 const auraPingLog={upcoming:{},overdueAt:0,idleAt:0};
 const auraState={
   lastReadout:null,
   lastTrigger:'init',
   topicReadouts:{},
-  speaking:false,
-  previewingVoiceId:null
+  speaking:false
 };
 
 ['pointerdown','keydown','touchstart'].forEach(ev=>{
@@ -688,576 +530,49 @@ function playAuraChime(kind){
   }catch(e){}
 }
 
-const ROBOTIC_VOICE_RE=/albert|bad news|bahh|bells|boing|bubbles|cellos|eddy|flo|good news|grandma|grandpa|jester|organ|ralph|reed|rocko|sandy|shelley|superstar|trinoids|whisper|wobble|zarvox|fred|junior|kathy|compact|espeak/i;
-const FEMALE_NATURAL_RE=/ava|zoe|allison|samantha|serena|victoria|karen|moira|tessa|aria|jenny|sonia|libby|female|natural/i;
-const MALE_NATURAL_RE=/evan|daniel|oliver|alex|nathan|tom|lee|ryan|guy|christopher|male|google uk english male/i;
-
-function scoreNaturalVoice(v){
-  const n=String(v.name||'');
-  let sc=0;
-  if(/natural|neural/i.test(n))sc+=50;
-  if(/siri|enhanced|premium/i.test(n))sc+=35;
-  if(/google us english|google uk english/i.test(n))sc+=25;
-  if(FEMALE_NATURAL_RE.test(n)||MALE_NATURAL_RE.test(n))sc+=15;
-  if(!v.localService)sc+=4;
-  return sc;
-}
-
-function getNaturalBrowserVoices(){
+function getAuraVoices(){
   if(!('speechSynthesis' in window))return [];
   const all=window.speechSynthesis.getVoices()||[];
   const eng=all.filter(v=>/^en/i.test(v.lang));
-  const pool=eng.length?eng:all;
-  const clean=pool.filter(v=>!ROBOTIC_VOICE_RE.test(v.name||''));
-  const list=clean.length?clean:pool;
-  return list.slice().sort((a,b)=>scoreNaturalVoice(b)-scoreNaturalVoice(a));
-}
-function getAuraVoices(){return getNaturalBrowserVoices();}
-
-function voicePitchLabel(st){
-  const v=parseFloat(st)||0;
-  if(Math.abs(v)<0.05)return '0.0 st · Natural';
-  return (v>0?'+':'')+v.toFixed(1)+' st · '+(v>0?'Brighter':'Deeper');
-}
-
-function voiceEmotionMeta(val){
-  const v=(val===undefined||val===null||val===''||isNaN(parseFloat(val)))?50:Math.min(100,Math.max(0,Math.round(parseFloat(val))));
-  if(v<=20)return {bucket:0,label:'Ultra Stable'};
-  if(v<=40)return {bucket:1,label:'Calm & Steady'};
-  if(v<=65)return {bucket:2,label:'Balanced Natural'};
-  if(v<=85)return {bucket:3,label:'Warm & Expressive'};
-  return {bucket:4,label:'High Emotion'};
-}
-
-function getKokoroVoiceMeta(voiceId){
-  return KOKORO_VOICES.find(v=>v.id===voiceId)||KOKORO_VOICES[0];
-}
-
-function getSelectedKokoroVoiceId(){
-  const profId=state&&state.profile&&state.profile.kokoroVoiceId;
-  if(isValidKokoroVoice(profId))return profId;
-  try{
-    const stored=localStorage.getItem(KOKORO_VOICE_STORAGE_KEY);
-    if(isValidKokoroVoice(stored))return stored;
-  }catch(e){}
-  return 'af_heart';
-}
-
-function saveSelectedKokoroVoiceId(voiceId){
-  const id=getKokoroVoiceMeta(voiceId).id;
-  try{localStorage.setItem(KOKORO_VOICE_STORAGE_KEY,id);}catch(e){}
-  if(state&&state.profile){
-    state.profile.kokoroVoiceId=id;
-    save();
-  }
-  return id;
-}
-
-function updateKokoroUI(){
-  const badge=$('#kokoroStatusBadge');
-  const isBrowserEngine=!!(state&&state.profile&&state.profile.auraSpeechEngine==='browser');
-  if(badge){
-    if(isBrowserEngine){
-      badge.textContent='Instant Browser Voice';
-      badge.className='tag good';
-    } else {
-      badge.textContent=kokoroState.detail;
-      badge.className='tag '+(kokoroState.status==='ready'?'good':kokoroState.status==='fallback'?'warn':'indigo');
-    }
-  }
-  const wrap=$('#kokoroProgressWrap');
-  if(wrap)wrap.hidden=(isBrowserEngine || kokoroState.status!=='loading');
-  const bar=$('#kokoroProgressBar');
-  if(bar)bar.style.width=Math.max(0,Math.min(100,+kokoroState.progress||0))+'%';
-  const txt=$('#kokoroProgressText');
-  if(txt)txt.textContent=kokoroState.detail;
-}
-
-function spawnKokoroWorker(preferBlob){
-  if(kokoroWorkerFailed || typeof Worker==='undefined')return null;
-  if(kokoroWorker && (!preferBlob || kokoroWorkerMode==='blob'))return kokoroWorker;
-  const canFileWorker=!preferBlob && typeof location!=='undefined' && /^https?:$/i.test(location.protocol) && !(typeof window!=='undefined' && window.__STEADY_SINGLE_FILE__);
-  let worker=null;
-  const mode=canFileWorker?'file':'blob';
-  try{
-    if(canFileWorker){
-      worker=new Worker('./kokoro-worker.js',{type:'module'});
-    } else {
-      if(typeof Blob==='undefined'||typeof URL==='undefined'||typeof URL.createObjectURL!=='function')return null;
-      if(kokoroWorkerBlobUrl){try{URL.revokeObjectURL(kokoroWorkerBlobUrl);}catch(e){}}
-      const blob=new Blob([KOKORO_WORKER_SRC],{type:'text/javascript'});
-      kokoroWorkerBlobUrl=URL.createObjectURL(blob);
-      worker=new Worker(kokoroWorkerBlobUrl,{type:'module'});
-    }
-  }catch(err){
-    if(mode==='file')return spawnKokoroWorker(true);
-    kokoroWorkerFailed=true;
-    return null;
-  }
-
-  kokoroWorker=worker;
-  kokoroWorkerMode=mode;
-  kokoroWorkerBooted=false;
-
-  const failWorker=errMsg=>{
-    if(kokoroWorker!==worker)return;
-    try{worker.terminate();}catch(e){}
-    kokoroWorker=null;
-    if(kokoroWorkerBlobUrl && mode==='blob'){
-      try{URL.revokeObjectURL(kokoroWorkerBlobUrl);}catch(e){}
-      kokoroWorkerBlobUrl=null;
-    }
-    if(!kokoroWorkerBooted && mode==='file'){
-      const next=spawnKokoroWorker(true);
-      if(next){
-        kokoroPendingJobs.forEach(job=>{
-          try{next.postMessage(job.payload);}catch(e){}
-        });
-        return;
-      }
-    }
-    kokoroWorkerFailed=true;
-    kokoroState.status='fallback';
-    kokoroState.progress=0;
-    kokoroState.detail='Device Natural Fallback';
-    updateKokoroUI();
-    const jobs=Array.from(kokoroPendingJobs.values());
-    kokoroPendingJobs.clear();
-    jobs.forEach(job=>job.reject(new Error(errMsg||'Kokoro worker failed')));
-  };
-
-  worker.onmessage=event=>{
-    const msg=event&&event.data;
-    if(!msg)return;
-    if(msg.type==='boot'){
-      kokoroWorkerBooted=true;
-      return;
-    }
-    if(msg.type==='status'){
-      if(msg.status==='ready' && kokoroPendingJobs.size>0)return;
-      if(msg.status==='generating' && msg.seq && msg.seq!==kokoroSpeakSeq)return;
-      kokoroState.status=msg.status||'loading';
-      if(typeof msg.progress==='number')kokoroState.progress=msg.progress;
-      if(msg.detail)kokoroState.detail=msg.detail;
-      updateKokoroUI();
-      return;
-    }
-    if(msg.type==='audio'){
-      const job=kokoroPendingJobs.get(msg.seq);
-      const result={audio:msg.audio,sampling_rate:msg.samplingRate||24000};
-      if(job && job.cacheKey && result.audio && result.audio.length){
-        if(kokoroAudioCache.size>=16){
-          const oldest=kokoroAudioCache.keys().next().value;
-          kokoroAudioCache.delete(oldest);
-        }
-        kokoroAudioCache.set(job.cacheKey,result);
-      }
-      if(job){
-        kokoroPendingJobs.delete(msg.seq);
-        job.resolve(result);
-      }
-      return;
-    }
-    if(msg.type==='error'){
-      const job=kokoroPendingJobs.get(msg.seq);
-      if(job){
-        kokoroPendingJobs.delete(msg.seq);
-        job.reject(new Error(msg.message||'Kokoro worker error'));
-      }
-    }
-  };
-
-  worker.onerror=err=>{
-    failWorker((err&&err.message)||'Kokoro worker error');
-  };
-  worker.onmessageerror=()=>{
-    failWorker('Kokoro worker message error');
-  };
-
-  return worker;
-}
-
-function generateWithKokoroWorker(text,voice,speed,seq,cacheKey){
-  const worker=spawnKokoroWorker(false);
-  if(!worker)return Promise.reject(new Error('Web Worker unavailable'));
-  const voiceName=getKokoroVoiceMeta(voice).name;
-  if(kokoroState.status==='idle'){
-    kokoroState.status='loading';
-    kokoroState.progress=5;
-    kokoroState.detail='Loading Kokoro-JS…';
-    updateKokoroUI();
-  } else if(kokoroState.status==='ready'||kokoroState.status==='generating'){
-    kokoroState.status='generating';
-    kokoroState.detail='Synthesizing '+voiceName+'…';
-    updateKokoroUI();
-  }
-  const payload={type:'generate',seq,text,voice,voiceName,speed};
-  return new Promise((resolve,reject)=>{
-    kokoroPendingJobs.set(seq,{resolve,reject,payload,cacheKey});
-    try{
-      worker.postMessage(payload);
-    }catch(err){
-      kokoroPendingJobs.delete(seq);
-      reject(err);
-    }
-  });
-}
-
-function fetchKokoroPreviewUri(voiceId){
-  const id=getKokoroVoiceMeta(voiceId).id;
-  if(kokoroPreviewDataCache[id])return Promise.resolve(kokoroPreviewDataCache[id]);
-  if(typeof fetch!=='function'||(typeof window!=='undefined'&&window.__STEADY_SINGLE_FILE__))return Promise.resolve('');
-  if(kokoroPreviewFetchPromises[id])return kokoroPreviewFetchPromises[id];
-  kokoroPreviewFetchPromises[id]=fetch('./previews/'+id+'.txt')
-    .then(r=>r.ok?r.text():'')
-    .then(txt=>{
-      const clean=String(txt||'').replace(/#\d+:/g,'').replace(/\s+/g,'');
-      if(clean.indexOf('data:audio/')===0){
-        kokoroPreviewDataCache[id]=clean;
-        return clean;
-      }
-      return '';
-    })
-    .catch(()=>'')
-    .finally(()=>{delete kokoroPreviewFetchPromises[id];});
-  return kokoroPreviewFetchPromises[id];
-}
-
-function prefetchKokoroPreviews(){
-  if(typeof KOKORO_VOICES==='undefined')return;
-  KOKORO_VOICES.forEach(kv=>{fetchKokoroPreviewUri(kv.id).catch(()=>{});});
-}
-
-function warmKokoroWorker(){
-  if(kokoroTtsInstance || kokoroState.status!=='idle')return;
-  if(!state||!state.profile||!state.profile.auraAudio||state.profile.auraSpeechEngine==='browser')return;
-  const worker=spawnKokoroWorker(false);
-  if(!worker)return;
-  try{worker.postMessage({type:'warmup'});}catch(e){}
-}
-
-async function playInstantPreviewClip(voiceId,rate,pitchSt,seq){
-  const uri=await fetchKokoroPreviewUri(voiceId);
-  if(seq!==kokoroSpeakSeq)return true;
-  if(!uri)return false;
-  const safeRate=Math.max(0.5,Math.min(2.0,+rate||1.0));
-  const safePitch=Math.max(-6,Math.min(6,parseFloat(pitchSt)||0));
-
-  if(Math.abs(safePitch)<0.05 && typeof Audio!=='undefined'){
-    const htmlOk=await new Promise(resolve=>{
-      try{
-        const audio=new Audio(uri);
-        try{audio.playbackRate=safeRate;}catch(e){}
-        try{audio.preservesPitch=true;audio.mozPreservesPitch=true;audio.webkitPreservesPitch=true;}catch(e){}
-        activeAuraHtmlAudio=audio;
-        setSpeakingUI(true);
-        let settled=false;
-        const finish=ok=>{
-          if(settled)return;
-          settled=true;
-          if(activeAuraHtmlAudio===audio){
-            activeAuraHtmlAudio=null;
-            if(seq===kokoroSpeakSeq)setSpeakingUI(false);
-          }
-          resolve(ok);
-        };
-        audio.onended=()=>finish(true);
-        audio.onerror=()=>finish(false);
-        const p=audio.play();
-        if(p && typeof p.catch==='function')p.catch(()=>finish(false));
-      }catch(e){resolve(false);}
-    });
-    if(htmlOk || seq!==kokoroSpeakSeq)return true;
-  }
-
-  try{
-    let audioBuf=kokoroPreviewBufCache.get(voiceId);
-    const ctx=ensureAudioCtx();
-    if(!ctx)return false;
-    if(!audioBuf){
-      const comma=uri.indexOf(',');
-      const b64=comma>=0?uri.slice(comma+1):uri;
-      const bin=atob(b64);
-      const bytes=new Uint8Array(bin.length);
-      for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
-      audioBuf=await ctx.decodeAudioData(bytes.buffer);
-      if(kokoroPreviewBufCache.size>=8){
-        const oldest=kokoroPreviewBufCache.keys().next().value;
-        kokoroPreviewBufCache.delete(oldest);
-      }
-      kokoroPreviewBufCache.set(voiceId,audioBuf);
-    }
-    if(seq!==kokoroSpeakSeq)return true;
-    if(ctx.state==='suspended')await ctx.resume().catch(()=>{});
-    if(seq!==kokoroSpeakSeq)return true;
-    return await new Promise(resolve=>{
-      try{if(activeAuraAudioSource){activeAuraAudioSource.stop();activeAuraAudioSource.disconnect();}}catch(e){}
-      const src=ctx.createBufferSource();
-      src.buffer=audioBuf;
-      if(src.playbackRate)src.playbackRate.value=safeRate;
-      if(src.detune)src.detune.value=safePitch*100;
-      src.connect(ctx.destination);
-      activeAuraAudioSource=src;
-      setSpeakingUI(true);
-      src.onended=()=>{
-        if(activeAuraAudioSource===src){
-          activeAuraAudioSource=null;
-          if(seq===kokoroSpeakSeq)setSpeakingUI(false);
-        }
-        resolve(true);
-      };
-      src.start(0);
-    });
-  }catch(e){
-    return false;
-  }
-}
-
-function setSpeakingUI(on){
-  auraState.speaking=!!on;
-  if(!on)auraState.previewingVoiceId=null;
-  document.querySelectorAll('.aura-avatar-btn').forEach(el=>el.classList.toggle('is-speaking',!!on));
-  document.querySelectorAll('.voice-card[data-voice]').forEach(el=>{
-    el.classList.toggle('is-playing',!!on && el.dataset.voice===auraState.previewingVoiceId);
-  });
-  const stopBtn=$('#studioStopBtn');
-  if(stopBtn)stopBtn.disabled=!on;
+  return eng.length?eng:all;
 }
 
 function stopAuraSpeech(){
-  const canceled=kokoroSpeakSeq;
-  kokoroSpeakSeq++;
-  const hadPending=kokoroPendingJobs.size>0;
-  if(hadPending){
-    const jobs=Array.from(kokoroPendingJobs.values());
-    kokoroPendingJobs.clear();
-    jobs.forEach(job=>{try{job.resolve(null);}catch(e){}});
-  }
-  if(kokoroWorker && hadPending){
-    try{kokoroWorker.postMessage({type:'cancel',seq:canceled});}catch(e){}
-  }
-  if(kokoroState.status==='generating'){
-    kokoroState.status='ready';
-    kokoroState.detail='Kokoro-JS · Ready';
-    updateKokoroUI();
-  }
-  try{if(activeAuraAudioSource){activeAuraAudioSource.stop();activeAuraAudioSource.disconnect();}}catch(e){}
-  activeAuraAudioSource=null;
-  try{
-    if(activeAuraHtmlAudio){
-      activeAuraHtmlAudio.pause();
-      activeAuraHtmlAudio.removeAttribute('src');
-    }
-  }catch(e){}
-  activeAuraHtmlAudio=null;
-  if(activeAuraBlobUrl){
-    try{URL.revokeObjectURL(activeAuraBlobUrl);}catch(e){}
-    activeAuraBlobUrl=null;
-  }
   try{if('speechSynthesis' in window)window.speechSynthesis.cancel();}catch(e){}
-  setSpeakingUI(false);
-}
-
-async function playKokoroRawAudio(rawAudio,pitchSt,seq){
-  if(seq!==kokoroSpeakSeq || !rawAudio)return;
-  const safePitch=Math.max(-6,Math.min(6,parseFloat(pitchSt)||0));
-
-  async function playViaWebAudio(){
-    if(seq!==kokoroSpeakSeq)return;
-    const ctx=ensureAudioCtx();
-    if(!ctx)throw new Error('No AudioContext');
-    let audioBuf=null;
-    if(rawAudio.audio && rawAudio.audio.length){
-      const sr=rawAudio.sampling_rate||24000;
-      const samples=Float32Array.from(rawAudio.audio);
-      audioBuf=ctx.createBuffer(1,samples.length,sr);
-      audioBuf.copyToChannel(samples,0);
-    } else if(typeof rawAudio.toBlob==='function'){
-      const ab=await rawAudio.toBlob().arrayBuffer();
-      if(seq!==kokoroSpeakSeq)return;
-      audioBuf=await ctx.decodeAudioData(ab);
-    } else {
-      throw new Error('Unsupported Kokoro audio payload');
-    }
-    if(seq!==kokoroSpeakSeq)return;
-    if(ctx.state==='suspended')await ctx.resume().catch(()=>{});
-    if(seq!==kokoroSpeakSeq)return;
-    return new Promise(resolve=>{
-      try{if(activeAuraAudioSource){activeAuraAudioSource.stop();activeAuraAudioSource.disconnect();}}catch(e){}
-      const src=ctx.createBufferSource();
-      src.buffer=audioBuf;
-      if(src.detune)src.detune.value=safePitch*100;
-      src.connect(ctx.destination);
-      activeAuraAudioSource=src;
-      setSpeakingUI(true);
-      src.onended=()=>{
-        if(activeAuraAudioSource===src){
-          activeAuraAudioSource=null;
-          if(seq===kokoroSpeakSeq)setSpeakingUI(false);
-        }
-        resolve();
-      };
-      src.start(0);
-    });
-  }
-
-  if(Math.abs(safePitch)<0.05 && typeof rawAudio.toBlob==='function' && typeof HTMLAudioElement!=='undefined'){
-    const blob=rawAudio.toBlob();
-    const url=URL.createObjectURL(blob);
-    if(activeAuraBlobUrl){try{URL.revokeObjectURL(activeAuraBlobUrl);}catch(e){}}
-    activeAuraBlobUrl=url;
-    const audio=new Audio(url);
-    activeAuraHtmlAudio=audio;
-    setSpeakingUI(true);
-    return new Promise(resolve=>{
-      let settled=false;
-      const cleanup=()=>{
-        if(settled)return;
-        settled=true;
-        if(activeAuraHtmlAudio===audio){
-          activeAuraHtmlAudio=null;
-          if(seq===kokoroSpeakSeq)setSpeakingUI(false);
-        }
-        if(activeAuraBlobUrl===url){
-          try{URL.revokeObjectURL(url);}catch(e){}
-          activeAuraBlobUrl=null;
-        }
-        resolve();
-      };
-      audio.onended=cleanup;
-      audio.onerror=()=>{
-        cleanup();
-        playViaWebAudio().catch(()=>{setSpeakingUI(false);resolve();});
-      };
-      const p=audio.play();
-      if(p && typeof p.catch==='function'){
-        p.catch(()=>{
-          if(activeAuraHtmlAudio===audio)activeAuraHtmlAudio=null;
-          if(activeAuraBlobUrl===url){
-            try{URL.revokeObjectURL(url);}catch(e){}
-            activeAuraBlobUrl=null;
-          }
-          playViaWebAudio().then(resolve).catch(()=>{setSpeakingUI(false);resolve();});
-        });
-      }
-    });
-  }
-
-  return playViaWebAudio();
-}
-
-function speakBrowserNatural(clean,voiceId,rate,pitchSt,emotion){
-  if(!('speechSynthesis' in window))return;
-  try{
-    window.speechSynthesis.cancel();
-    const utt=new SpeechSynthesisUtterance(clean);
-    const voices=getNaturalBrowserVoices();
-    const prefName=state.profile&&state.profile.auraVoiceName;
-    let chosen=voices.find(v=>v.name===prefName);
-    if(!chosen){
-      const kv=getKokoroVoiceMeta(voiceId);
-      const wantMale=kv.gender==='Male';
-      const wantAccent=kv.accent==='UK'?/en-gb/i:/en-us/i;
-      const genderRe=wantMale?MALE_NATURAL_RE:FEMALE_NATURAL_RE;
-      chosen=voices.find(v=>wantAccent.test(v.lang||'')&&genderRe.test(v.name||''))
-        || voices.find(v=>genderRe.test(v.name||''))
-        || voices.find(v=>wantAccent.test(v.lang||''))
-        || voices[0];
-    }
-    if(chosen)utt.voice=chosen;
-    const isMaleVoice=chosen&&MALE_NATURAL_RE.test(chosen.name||'');
-    const emVal=(emotion===undefined||emotion===null)?50:+emotion;
-    const emOffset=(emVal-50)*0.002;
-    const basePitch=isMaleVoice?0.94:1.02;
-    utt.rate=Math.max(0.5,Math.min(2.0,+rate||1.0));
-    utt.pitch=Math.max(0.5,Math.min(1.8,basePitch+((parseFloat(pitchSt)||0)*0.08)+emOffset));
-    utt.onstart=()=>setSpeakingUI(true);
-    utt.onend=utt.onerror=()=>setSpeakingUI(false);
-    window.speechSynthesis.speak(utt);
-  }catch(e){setSpeakingUI(false);}
-}
-
-async function speakWithKokoroTTS(clean,selectedVoiceId,rate,pitchSt,emotion,seq){
-  const safeRate=Math.max(0.5,Math.min(2.0,+rate||1.0));
-  const cacheKey=selectedVoiceId+'|'+safeRate.toFixed(2)+'|'+clean;
-  try{
-    if(kokoroAudioCache.has(cacheKey)){
-      await playKokoroRawAudio(kokoroAudioCache.get(cacheKey),pitchSt,seq);
-      return;
-    }
-    setSpeakingUI(true);
-    let audio=null;
-    if(kokoroTtsInstance){
-      const genOpts=Math.abs(safeRate-1.0)<0.02?{voice:selectedVoiceId}:{voice:selectedVoiceId,speed:safeRate};
-      audio=await kokoroTtsInstance.generate(clean,genOpts);
-    } else {
-      audio=await generateWithKokoroWorker(clean,selectedVoiceId,safeRate,seq,cacheKey);
-    }
-    if(!audio || seq!==kokoroSpeakSeq)return;
-    const cached=(audio.audio && audio.audio.length)
-      ? {audio:audio.audio,sampling_rate:audio.sampling_rate||24000}
-      : audio;
-    if(!kokoroAudioCache.has(cacheKey)){
-      if(kokoroAudioCache.size>=16){
-        const oldest=kokoroAudioCache.keys().next().value;
-        kokoroAudioCache.delete(oldest);
-      }
-      kokoroAudioCache.set(cacheKey,cached);
-    }
-    await playKokoroRawAudio(cached,pitchSt,seq);
-  }catch(e){
-    if(seq!==kokoroSpeakSeq)return;
-    setSpeakingUI(false);
-    speakBrowserNatural(clean,selectedVoiceId,safeRate,pitchSt,emotion);
-  }
+  auraState.speaking=false;
+  document.querySelectorAll('.aura-avatar-btn').forEach(av=>av.classList.remove('is-speaking'));
+  const btn=$('#audioAvatarSpeakBtn');
+  if(btn)btn.textContent='🔊 Listen';
 }
 
 function speakAura(text,opts){
   opts=opts||{};
+  if(!('speechSynthesis' in window))return;
   if(!opts.force && (!state.profile||!state.profile.auraAudio))return;
   const clean=String(text||'').replace(/\*\*/g,'').replace(/[•✓▶]/g,'').trim();
   if(!clean)return;
-  stopAuraSpeech();
-  ensureAudioCtx();
-  const seq=kokoroSpeakSeq;
-  if(opts.previewVoiceId)auraState.previewingVoiceId=opts.previewVoiceId;
-  const prof=state.profile||{};
-  const selectedVoiceId=getKokoroVoiceMeta(opts.voiceId||getSelectedKokoroVoiceId()).id;
-  const rate=opts.rate!=null?+opts.rate:(+prof.auraVoiceRate||1.0);
-  const pitchSt=opts.pitch!=null?+opts.pitch:(prof.auraVoicePitch!=null?+prof.auraVoicePitch:0);
-  const emotion=opts.emotion!=null?+opts.emotion:(prof.auraVoiceEmotion!=null?+prof.auraVoiceEmotion:50);
-  const engine=opts.engine||(prof.auraSpeechEngine==='browser'?'browser':'kokoro');
-  if(engine==='browser'){
-    speakBrowserNatural(clean,selectedVoiceId,rate,pitchSt,emotion);
-    return;
-  }
-  speakWithKokoroTTS(clean,selectedVoiceId,rate,pitchSt,emotion,seq);
-}
-
-function previewStudioVoice(voiceId,customText){
-  const kv=getKokoroVoiceMeta(voiceId||getSelectedKokoroVoiceId());
-  if(customText){
-    speakAura(customText,{force:true,voiceId:kv.id,previewVoiceId:kv.id});
-    return kv;
-  }
-  stopAuraSpeech();
-  ensureAudioCtx();
-  const seq=kokoroSpeakSeq;
-  auraState.previewingVoiceId=kv.id;
-  setSpeakingUI(true);
-  const prof=state.profile||{};
-  const rate=+prof.auraVoiceRate||1.0;
-  const pitchSt=prof.auraVoicePitch!=null?+prof.auraVoicePitch:0;
-  playInstantPreviewClip(kv.id,rate,pitchSt,seq).then(ok=>{
-    if(!ok && seq===kokoroSpeakSeq){
-      speakAura(kv.sample,{force:true,voiceId:kv.id,previewVoiceId:kv.id});
+  try{
+    window.speechSynthesis.cancel();
+    const utt=new SpeechSynthesisUtterance(clean);
+    const voices=getAuraVoices();
+    const prefName=state.profile&&state.profile.auraVoiceName;
+    let chosen=voices.find(v=>v.name===prefName);
+    if(!chosen){
+      chosen=voices.find(v=>/samantha|ava|allison|google|natural|serena|daniel/i.test(v.name))||voices[0];
     }
-  }).catch(()=>{
-    if(seq===kokoroSpeakSeq){
-      speakAura(kv.sample,{force:true,voiceId:kv.id,previewVoiceId:kv.id});
-    }
-  });
-  return kv;
+    if(chosen)utt.voice=chosen;
+    utt.rate=Math.max(0.8,Math.min(1.35,+(state.profile&&state.profile.auraVoiceRate)||1.0));
+    utt.pitch=1.02;
+    utt.onstart=()=>{
+      auraState.speaking=true;
+      document.querySelectorAll('.aura-avatar-btn').forEach(av=>av.classList.add('is-speaking'));
+    };
+    utt.onend=utt.onerror=()=>{
+      auraState.speaking=false;
+      document.querySelectorAll('.aura-avatar-btn').forEach(av=>av.classList.remove('is-speaking'));
+    };
+    window.speechSynthesis.speak(utt);
+  }catch(e){}
 }
 
 function spawnWaterRipples(){
@@ -2502,7 +1817,7 @@ function executeAgentAction(svcId,agentId,op,actionKey){
       break;
     }
     case 'whatsapp_family':{
-      const phone=(c.account||'').replace(/[^\d]/g,'');
+      const phone=(c.account||'').replace(/[^\d+]/g,'');
       const txt=`Family update${prof.city?' from '+prof.city:''}! Cooking a high-protein dinner together tonight and getting outdoors at 4pm!`;
       logSync('circle','whatsapp','WRITE',`Circle launched WhatsApp message for family thread.`);
       window.open(`https://wa.me/${phone}?text=${encodeURIComponent(txt)}`,'_blank','noopener');
@@ -2510,7 +1825,7 @@ function executeAgentAction(svcId,agentId,op,actionKey){
       break;
     }
     case 'whatsapp_bd':{
-      const phone=(c.account||'').replace(/[^\d]/g,'');
+      const phone=(c.account||'').replace(/[^\d+]/g,'');
       const txt=`Hey! Following up on our partnership chat — moving ${actV?actV.name:'our project'} forward today. Free for a quick 10-min call?`;
       logSync('launch','whatsapp','WRITE',`Launch opened WhatsApp partner follow-up thread.`);
       window.open(`https://wa.me/${phone}?text=${encodeURIComponent(txt)}`,'_blank','noopener');
@@ -2796,7 +2111,6 @@ function openOnboardingModal(startAt){
     avatarData:p.avatarData||'',
     avatarPreviewSrc:getAvatarSrc(p),
     auraAudio:!!p.auraAudio,
-    kokoroVoiceId:getSelectedKokoroVoiceId(),
     weightLbs:p.weightLbs||'',
     goalWeightLbs:p.goalWeightLbs||'',
     proteinTarget:p.proteinTarget||160,
@@ -2872,20 +2186,6 @@ function paintOnboardingModal(){
           <input type="checkbox" data-wiz="auraAudio" ${d.auraAudio?'checked':''} style="width:18px;height:18px;accent-color:var(--indigo-bright)">
           <span><b>Enable Aura Speaker Voice</b> — read check-ins &amp; periodic reminders aloud</span>
         </label>
-        <div style="margin-top:8px">
-          <span class="lab">Choose Aura’s Kokoro Voice</span>
-          <div class="voice-grid compact">
-            ${['af_heart','am_michael','bf_emma','bm_george'].map(getKokoroVoiceMeta).map(kv=>`
-              <button type="button" class="voice-card compact ${d.kokoroVoiceId===kv.id?'sel':''}" data-wiz-voice="${kv.id}">
-                <div class="voice-card-top"><b>${esc(kv.name)}</b></div>
-                <div class="voice-card-sub">
-                  <span class="voice-gender">${esc(kv.gender)}</span>
-                  <span class="accent-badge acc-${kv.accent.toLowerCase()}">${esc(kv.accent)}</span>
-                </div>
-              </button>
-            `).join('')}
-          </div>
-        </div>
       </div>
 
       <div class="grid-2 equal" style="gap:10px">
@@ -3076,14 +2376,6 @@ function paintOnboardingModal(){
       paintOnboardingModal();
     };
   });
-  root.querySelectorAll('[data-wiz-voice]').forEach(btn=>{
-    btn.onclick=()=>{
-      captureWizInputs();
-      wizDraft.kokoroVoiceId=saveSelectedKokoroVoiceId(btn.dataset.wizVoice);
-      paintOnboardingModal();
-      previewStudioVoice(wizDraft.kokoroVoiceId);
-    };
-  });
 
   const prev=$('#wizPrevBtn');
   if(prev)prev.onclick=()=>{captureWizInputs();wizStep--;paintOnboardingModal();};
@@ -3156,8 +2448,6 @@ function applyOnboardingWizard(){
     if(currentUser&&d.avatarPreviewSrc)avatarCache[currentUser.email]=d.avatarPreviewSrc;
   }
   p.auraAudio=!!d.auraAudio;
-  p.kokoroVoiceId=getKokoroVoiceMeta(d.kokoroVoiceId).id;
-  try{localStorage.setItem(KOKORO_VOICE_STORAGE_KEY,p.kokoroVoiceId);}catch(e){}
   p.auraReminderMins=Math.min(10,Math.max(1,+p.auraReminderMins||10));
   p.weightLbs=d.weightLbs;
   p.goalWeightLbs=d.goalWeightLbs;
