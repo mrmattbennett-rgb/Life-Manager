@@ -98,19 +98,6 @@ const AVATAR_PRESETS=[
   }
 ];
 
-const KOKORO_VOICE_STORAGE_KEY='lifelockin.kokoroVoiceId';
-const KOKORO_VOICES=[
-  {id:'af_heart',name:'Heart',gender:'Female',accent:'US',label:'Heart — US Female',sample:"Hi, I'm Heart. Ready to lock in."},
-  {id:'af_bella',name:'Bella',gender:'Female',accent:'US',label:'Bella — US Female',sample:"I'm Bella. Calm, steady, one block ahead."},
-  {id:'af_nicole',name:'Nicole',gender:'Female',accent:'US',label:'Nicole — US Female',sample:"Hello, I'm Nicole. Clear focus, zero pressure."},
-  {id:'af_sarah',name:'Sarah',gender:'Female',accent:'US',label:'Sarah — US Female',sample:"Hi, I'm Sarah. Let's tackle priority one."},
-  {id:'am_michael',name:'Michael',gender:'Male',accent:'US',label:'Michael — US Male',sample:"This is Michael. Clear signal, let's focus."},
-  {id:'am_fenrir',name:'Fenrir',gender:'Male',accent:'US',label:'Fenrir — US Male',sample:"I'm Fenrir. Start the clock and execute."},
-  {id:'bf_emma',name:'Emma',gender:'Female',accent:'UK',label:'Emma — UK Female',sample:"Hello, I'm Emma. Steady focus, clean structure."},
-  {id:'bm_george',name:'George',gender:'Male',accent:'UK',label:'George — UK Male',sample:"Good day, I'm George. Calm and deliberate."}
-];
-const isValidKokoroVoice=id=>KOKORO_VOICES.some(v=>v.id===id);
-
 const ORBS=[
   {
     id:'schedule',label:'Schedule',short:'Schedule',
@@ -550,7 +537,7 @@ const VIEWS=[
   {id:'diy',group:'topics',orbId:'diy',label:'Home & Auto',icon:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>'},
   {id:'family',group:'topics',orbId:'family',label:'Family & Sports',icon:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'},
   {id:'connect',group:'system',label:'Integrations',icon:'<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>'},
-  {id:'prefs',group:'system',label:'Voice Studio & Settings',icon:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'},
+  {id:'prefs',group:'system',label:'Preferences & Avatar',icon:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'},
   {id:'team',group:'system',label:'Agents & Brand',icon:'<circle cx="12" cy="6.5" r="3"/><circle cx="5.5" cy="17" r="3"/><circle cx="18.5" cy="17" r="3"/>'}
 ];
 
@@ -597,12 +584,8 @@ function founderPreset(email,name){
       avatarPreset:'aura_nebula',
       avatarData:'',
       auraAudio:false,
-      auraSpeechEngine:'kokoro',
-      kokoroVoiceId:'af_heart',
       auraVoiceName:'',
       auraVoiceRate:1.0,
-      auraVoicePitch:0,
-      auraVoiceEmotion:50,
       auraReminders:true,
       auraReminderMins:10,
       onboarded:true,
@@ -728,12 +711,8 @@ function freshUserDefaults(email,name){
       avatarPreset:'aura_nebula',
       avatarData:'',
       auraAudio:false,
-      auraSpeechEngine:'kokoro',
-      kokoroVoiceId:'af_heart',
       auraVoiceName:'',
       auraVoiceRate:1.0,
-      auraVoicePitch:0,
-      auraVoiceEmotion:50,
       auraReminders:true,
       auraReminderMins:10,
       onboarded:false,
@@ -788,17 +767,9 @@ function normalize(s,isFresh,email,name){
   if(!o.profile.avatarPreset)o.profile.avatarPreset='aura_nebula';
   if(!o.profile.avatarType)o.profile.avatarType='preset';
   if(typeof o.profile.auraAudio!=='boolean')o.profile.auraAudio=false;
-  o.profile.auraSpeechEngine=(o.profile.auraSpeechEngine==='browser')?'browser':'kokoro';
-  if(!isValidKokoroVoice(o.profile.kokoroVoiceId)){
-    let savedVoice='';
-    try{savedVoice=localStorage.getItem(KOKORO_VOICE_STORAGE_KEY)||'';}catch(e){}
-    o.profile.kokoroVoiceId=isValidKokoroVoice(savedVoice)?savedVoice:'af_heart';
-  }
   if(typeof o.profile.auraReminders!=='boolean')o.profile.auraReminders=true;
   o.profile.auraReminderMins=Math.min(10,Math.max(1,+o.profile.auraReminderMins||10));
-  o.profile.auraVoiceRate=Math.min(2.0,Math.max(0.5,parseFloat(o.profile.auraVoiceRate)||1.0));
-  o.profile.auraVoicePitch=(o.profile.auraVoicePitch===undefined||o.profile.auraVoicePitch===''||isNaN(parseFloat(o.profile.auraVoicePitch)))?0:Math.min(6,Math.max(-6,parseFloat(o.profile.auraVoicePitch)));
-  o.profile.auraVoiceEmotion=(o.profile.auraVoiceEmotion===undefined||o.profile.auraVoiceEmotion===''||isNaN(parseFloat(o.profile.auraVoiceEmotion)))?50:Math.min(100,Math.max(0,Math.round(parseFloat(o.profile.auraVoiceEmotion))));
+  o.profile.auraVoiceRate=Math.min(1.35,Math.max(0.8,parseFloat(o.profile.auraVoiceRate)||1.0));
 
   ['morningDone','big3','checks','inProgress','postponed','missed','social','focus','week','nudges','water','protein','workoutDone','mealPlan','groceryChecked','tradeRules','targets','bridge','connections'].forEach(k=>{
     if(!o[k]||typeof o[k]!=='object'||Array.isArray(o[k]))o[k]=d[k];
@@ -889,11 +860,6 @@ function loadUserData(user){
   }catch(e){
     state=normalize(null,!user.isFounder,user.email,user.name);
   }
-  try{
-    if(state&&state.profile&&isValidKokoroVoice(state.profile.kokoroVoiceId)){
-      localStorage.setItem(KOKORO_VOICE_STORAGE_KEY,state.profile.kokoroVoiceId);
-    }
-  }catch(e){}
 }
 
 function saveLocal(){
