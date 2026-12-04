@@ -1,46 +1,46 @@
 :root{
-  /* LIFE LOCK IN — The Adaptive Path + Indigo Aura & RYG Status System */
-  --bg:#2B2B2B;           /* Canvas Backdrop: Deep Charcoal */
-  --surface:#33363A;      /* Elevated Card Surface */
-  --surface-2:#3C4047;    /* Secondary Surface */
-  --surface-3:#464B54;    /* Tertiary Surface */
-  --ink:#EDF2EB;          /* Wordmark & Primary Ink: Soft Off-White */
-  --ink-2:#B8C2BC;        /* Muted Off-White / Slate Tint */
-  --ink-3:#8A9694;        /* Subtle Meta Ink */
-  --line:#474D56;         /* Hairline Border */
-  --accent:#E87A5D;       /* Brand Accent: Warm Coral */
-  --accent-ink:#1C120F;
-  --accent-soft:#48322D;
-  --slate:#4A607A;        /* Brand Secondary: Calming Slate Blue */
-  --slate-ink:#EDF2EB;
-  --slate-soft:#2E3A47;
-  --sun:#E87A5D;
-  --sun-ink:#1C120F;
-  --sun-soft:#3F2E2B;
-  --good:#22C55E; --good-soft:rgba(34,197,94,0.16);
-  --warn:#F59E0B; --crit:#EF4444; --crit-soft:rgba(239,68,68,0.16);
+  /* LifeLockIn Design System — Matte Obsidian & High-Voltage Chartreuse */
+  --bg:#121417;           /* Matte Obsidian Canvas */
+  --surface:#1A1D22;      /* Elevated Card Surface */
+  --surface-2:#20242B;    /* Secondary Surface */
+  --surface-3:#262B33;    /* Tertiary Surface */
+  --ink:#FFFFFF;          /* Primary Ink */
+  --ink-2:#A1A9B5;        /* Muted Slate Ink */
+  --ink-3:#707885;        /* Subtle Meta Ink */
+  --line:#2A2F37;         /* 1px Architectural Border */
+  --accent:#CCFF00;       /* High-Voltage Chartreuse */
+  --accent-ink:#121417;   /* Dark Text on Chartreuse */
+  --accent-soft:rgba(204,255,0,0.12);
+  --slate:#2A2F37;
+  --slate-ink:#FFFFFF;
+  --slate-soft:#1A1D22;
+  --sun:#CCFF00;
+  --sun-ink:#121417;
+  --sun-soft:rgba(204,255,0,0.12);
+  --good:#22C55E; --good-soft:rgba(34,197,94,0.14);
+  --warn:#F59E0B; --crit:#EF4444; --crit-soft:rgba(239,68,68,0.14);
 
-  /* Glowing Indigo Blue (Aura & Current/Immediate Task) */
-  --indigo:#6366F1;
-  --indigo-bright:#818CF8;
-  --indigo-deep:#4F46E5;
-  --indigo-soft:rgba(99,102,241,0.18);
-  --indigo-glow:0 0 24px rgba(99,102,241,0.72), 0 0 54px rgba(79,70,229,0.44);
+  /* Chartreuse Primary Focus Tokens */
+  --indigo:#CCFF00;
+  --indigo-bright:#CCFF00;
+  --indigo-deep:#B8E600;
+  --indigo-soft:rgba(204,255,0,0.12);
+  --indigo-glow:none;
 
-  /* RYG Topic & Progress Theme */
+  /* RYG Topic & Progress Theme (Flat, Zero Glow) */
   --ryg-green:#22C55E;
-  --ryg-green-soft:rgba(34,197,94,0.17);
-  --ryg-green-glow:0 0 18px rgba(34,197,94,0.58);
+  --ryg-green-soft:rgba(34,197,94,0.14);
+  --ryg-green-glow:none;
   --ryg-yellow:#F59E0B;
-  --ryg-yellow-soft:rgba(245,158,11,0.17);
-  --ryg-yellow-glow:0 0 18px rgba(245,158,11,0.55);
+  --ryg-yellow-soft:rgba(245,158,11,0.14);
+  --ryg-yellow-glow:none;
   --ryg-red:#EF4444;
-  --ryg-red-soft:rgba(239,68,68,0.17);
-  --ryg-red-glow:0 0 18px rgba(239,68,68,0.58);
+  --ryg-red-soft:rgba(239,68,68,0.14);
+  --ryg-red-glow:none;
 
-  --font-display:'Bricolage Grotesque',system-ui,-apple-system,sans-serif;
+  --font-display:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;
   --font-body:'Inter',system-ui,-apple-system,BlinkMacSystemFont,sans-serif;
-  --font-mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
+  --font-mono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
   color-scheme:dark;
   padding-top:env(safe-area-inset-top,0px);
   padding-bottom:env(safe-area-inset-bottom,0px);
@@ -55,7 +55,7 @@
   color-scheme:light;
 }
 *{box-sizing:border-box}
-html,body{margin:0;padding:0;background:radial-gradient(circle at 50% 18%,rgba(99,102,241,0.10),transparent 55%),var(--bg);color:var(--ink);font:14.5px/1.5 var(--font-body);-webkit-font-smoothing:antialiased;min-height:100%}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font:14.5px/1.5 var(--font-body);-webkit-font-smoothing:antialiased;min-height:100%}
 button,input,textarea,select{font:inherit;color:inherit}
 a{color:var(--indigo-bright)}
 [hidden]{display:none!important}
@@ -67,10 +67,10 @@ ul,ol{padding:0;list-style:none}
 /* App Shell, Minimal Topbar & Hamburger Drawer */
 .app{min-height:100vh;display:flex;flex-direction:column}
 .topbar{
-  position:sticky;top:0;z-index:40;height:58px;
-  display:flex;align-items:center;justify-content:space-between;gap:12px;
-  padding:8px max(16px,env(safe-area-inset-right,0px)) 8px max(14px,env(safe-area-inset-left,0px));
-  background:rgba(43,43,43,0.82);backdrop-filter:blur(12px);border-bottom:1px solid rgba(255,255,255,0.07);
+  position:sticky;top:0;z-index:40;height:56px;
+  display:flex;align-items:center;justify-content:space-between;gap:16px;
+  padding:8px max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px));
+  background:var(--bg);border-bottom:1px solid var(--line);
 }
 .topbar-left,.topbar-right{display:flex;align-items:center;gap:10px}
 .icon-btn{
@@ -581,3 +581,140 @@ textarea{resize:vertical;min-height:64px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;background:var(--indigo);color:#FFFFFF;padding:10px 16px;border-radius:12px;font-size:13.5px;font-weight:600;max-width:min(92vw,440px);opacity:0;pointer-events:none;transition:opacity .2s;z-index:85;box-shadow:0 10px 28px rgba(0,0,0,.4),0 0 18px rgba(99,102,241,0.5)}
 .toast.on{opacity:1}
 .foot{margin-top:36px;padding-top:16px;border-top:1px solid var(--line);color:var(--ink-2);font-size:12px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
+
+/* ---------- LifeLockIn Neo-Brutalist Swiss Grid & ADHD Focus Overrides ---------- */
+*,*::before,*::after{box-shadow:none!important}
+body,.app,.topbar,.drawer,.modal,.card,.btn,.home-pill,.voice-pill,.aura-dialogue,.topic-aura-hero,.aura-avatar-btn,.orb-sphere,.orb-spotlight-card,.now-strip,.auth-card,.topic-drawer-card{
+  background-image:none!important;
+}
+h1,h2,h3,h4,.wordmark,.aura-headline,.lockin-title,.now-strip-title{
+  font-family:var(--font-display);
+  font-weight:700;
+  letter-spacing:-0.03em;
+}
+.wordmark span{color:#CCFF00}
+.clock,#fpill,.t,.mono,.ryg-chip,.streak-counter,.lockin-timer{
+  font-family:var(--font-mono)!important;
+  font-variant-numeric:tabular-nums!important;
+}
+.card,.modal,.auth-card,.aura-dialogue,.topic-aura-hero,.topic-drawer-card,.orb-spotlight-card,.drawer{
+  background:var(--surface)!important;
+  border:1px solid var(--line)!important;
+  border-radius:8px!important;
+}
+.card.soft,.now-strip{
+  background:var(--surface-2)!important;
+  border:1px solid var(--line)!important;
+  border-radius:6px!important;
+}
+.btn,.icon-btn,.home-pill,.voice-pill,.chip,.tag,.ryg-pill,.ryg-chip,.plus-btn,.dots-btn,input,textarea,select{
+  border-radius:6px!important;
+}
+.btn.indigo,.btn.solid,.btn.sun,.home-pill.on,.voice-pill.on,#fpill.on{
+  background:#CCFF00!important;
+  color:#121417!important;
+  border-color:#CCFF00!important;
+  font-weight:700!important;
+}
+.btn.indigo:hover,.btn.solid:hover,.btn.sun:hover{
+  background:#B8E600!important;
+  border-color:#B8E600!important;
+}
+.ryg-pill.st-indigo{
+  background:#CCFF00!important;
+  color:#121417!important;
+  border-color:#CCFF00!important;
+  font-weight:700!important;
+}
+.aura-avatar-btn,.aura-img-wrap,.aura-img-wrap img,.orb-sphere,.orb-sphere img,.msg-av{
+  border-radius:8px!important;
+}
+.aura-avatar-btn{
+  border:2px solid #CCFF00!important;
+  background:var(--surface)!important;
+}
+.orb-sphere.st-indigo{
+  border-color:#CCFF00!important;
+}
+
+/* ADHD UX Architecture: Current Lock-In Single-Task Focus Card + Collapsed Up Next */
+.lockin-hero{
+  background:var(--surface);
+  border:2px solid #CCFF00;
+  border-radius:8px;
+  padding:24px;
+  display:grid;
+  gap:16px;
+}
+.lockin-top{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  flex-wrap:wrap;
+}
+.lockin-badge-row{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.lockin-eyebrow{
+  font-family:var(--font-mono);
+  font-size:11px;
+  font-weight:700;
+  text-transform:uppercase;
+  letter-spacing:0.08em;
+  color:#CCFF00;
+}
+.lockin-title{
+  font-size:24px;
+  line-height:1.2;
+  color:#FFFFFF;
+  margin:0;
+}
+.lockin-detail{
+  color:var(--ink-2);
+  font-size:14px;
+  margin:0;
+}
+.lockin-actions{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.upnext-drawer{
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:8px;
+  overflow:hidden;
+}
+.upnext-drawer summary{
+  list-style:none;
+  cursor:pointer;
+  padding:16px 24px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  font-family:var(--font-display);
+  font-weight:700;
+  letter-spacing:-0.02em;
+}
+.upnext-drawer summary::-webkit-details-marker{display:none}
+.upnext-body{
+  padding:0 24px 16px;
+  border-top:1px solid var(--line);
+  display:grid;
+  gap:8px;
+}
+.upnext-item{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  padding:12px 0;
+  border-bottom:1px solid var(--line);
+}
+.upnext-item:last-child{border-bottom:none}
