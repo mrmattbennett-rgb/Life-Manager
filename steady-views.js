@@ -201,34 +201,18 @@ function renderAuthScreen(){
       <div class="auth-card">
         <div class="auth-lockup">
           <svg viewBox="0 0 200 200" aria-hidden="true">
-            <defs>
-              <linearGradient id="authCoralSlate" x1="20%" y1="10%" x2="85%" y2="85%">
-                <stop offset="0%" stop-color="#F08B6D"/>
-                <stop offset="55%" stop-color="#E87A5D"/>
-                <stop offset="100%" stop-color="#5B677A"/>
-              </linearGradient>
-              <linearGradient id="authWarmCoral" x1="15%" y1="0%" x2="80%" y2="95%">
-                <stop offset="0%" stop-color="#F28E71"/>
-                <stop offset="65%" stop-color="#E87A5D"/>
-                <stop offset="100%" stop-color="#B56A63"/>
-              </linearGradient>
-              <linearGradient id="authSlateBlue" x1="25%" y1="15%" x2="85%" y2="95%">
-                <stop offset="0%" stop-color="#8C6D68"/>
-                <stop offset="45%" stop-color="#58677B"/>
-                <stop offset="100%" stop-color="#4A607A"/>
-              </linearGradient>
-            </defs>
-            <path d="M126 39 C139 43 151 48 161 53 C162 72 160 91 154 108" fill="none" stroke="url(#authSlateBlue)" stroke-width="11.5" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M62 46 C53 49 45 51 39 54 C38 86 45 117 65 137 C83 153 113 149 126 128 C135 114 132 94 118 83" fill="none" stroke="url(#authCoralSlate)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M124 72 C124 47 121 25 100 25 C79 25 75 48 75 72 C75 96 61 112 76 129" fill="none" stroke="url(#authWarmCoral)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M68 96 C73 74 97 64 119 72 C141 80 151 106 141 131 C134 147 121 159 106 167" fill="none" stroke="url(#authSlateBlue)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M63 151 C72 162 82 171 93 178" fill="none" stroke="#4A607A" stroke-width="11" stroke-linecap="round"/>
-            <path d="M104 159 L104 185 M104 175 L116 175 M118 175 C127 169 136 160 143 150" fill="none" stroke="#4A607A" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="100" cy="98" r="8.5" fill="#E87A5D"/>
-            <path d="M95.5 103 L92.5 121 C92.2 122.8 93.6 124.5 95.5 124.5 L104.5 124.5 C106.4 124.5 107.8 122.8 107.5 121 L104.5 103 Z" fill="#E87A5D"/>
+            <path d="M100 24 L40 48 L40 104 C40 140 65 166 100 178" fill="none" stroke="#CCFF00" stroke-width="12" stroke-linecap="square"/>
+            <path d="M100 24 L160 48 L160 104 C160 140 135 166 100 178" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="square"/>
+            <g transform="rotate(-45 100 102)">
+              <rect x="42" y="83" width="62" height="38" rx="19" fill="none" stroke="#121417" stroke-width="18"/>
+              <rect x="42" y="83" width="62" height="38" rx="19" fill="none" stroke="#CCFF00" stroke-width="11"/>
+              <rect x="96" y="83" width="62" height="38" rx="19" fill="none" stroke="#121417" stroke-width="18"/>
+              <rect x="96" y="83" width="62" height="38" rx="19" fill="none" stroke="#CCFF00" stroke-width="11"/>
+              <path d="M88 83 L104 83" stroke="#CCFF00" stroke-width="11" stroke-linecap="round"/>
+            </g>
           </svg>
           <div>
-            <b class="wordmark">LIFE LOCK IN</b>
+            <b class="wordmark">Life<span>LockIn</span></b>
             <small>Aura · The Adaptive Path</small>
           </div>
         </div>
@@ -359,12 +343,14 @@ function viewToday(){
   const curInProg=!!cur.isInProgress;
   const curAg=(AG[cur.agent]&&AG[cur.agent].name)||'Aura';
   const shortName=(prof.name||'').split(' (')[0];
+  const upcomingQueue=(n.list||[]).filter(s=>s.id!==cur.id&&!ck[s.id]&&!s.isMissed&&slotMin(s)>=slotMin(cur)).slice(0,5);
 
   return `
     <div class="home-aura-shell">
       <div class="home-ryg-bar" aria-label="Daily progress status summary">
         <span class="eyebrow">${esc(ds)}${shortName?' · '+esc(shortName):''}</span>
         <div class="ryg-counts">
+          <span class="ryg-chip streak-counter">${n.doneCount}/${n.totalCount} LOCKED</span>
           ${inProgN?`<span class="ryg-chip c-inprog"><i></i>${inProgN} In Progress</span>`:''}
           ${indigoOrb?`<span class="ryg-chip c-indigo"><i></i>Now: ${esc(indigoOrb.short)}</span>`:''}
           <span class="ryg-chip c-green"><i></i>${greenN} Ready/Done</span>
@@ -372,6 +358,44 @@ function viewToday(){
           ${redN?`<span class="ryg-chip c-red"><i></i>${redN} Attention</span>`:''}
         </div>
       </div>
+
+      <section class="lockin-hero" aria-label="Current Lock-In Single-Task Focus">
+        <div class="lockin-top">
+          <div class="lockin-badge-row">
+            <span class="lockin-eyebrow">Current Lock-In</span>
+            <span class="ryg-pill st-${curInProg?'yellow':cur.isOverdue?'red':'indigo'}">${curInProg?'▶ IN PROGRESS':cur.isOverdue?'OVERDUE':n.before?'NEXT UP':'NOW'}</span>
+            <span class="tag">${esc(curAg)}</span>
+          </div>
+          <span class="lockin-timer mono">${fmtMin(slotMin(cur))} · ${cur.dur||45}m</span>
+        </div>
+        <h2 class="lockin-title">${esc(cur.title)}</h2>
+        ${cur.detail?`<p class="lockin-detail">${esc(cur.detail)}</p>`:''}
+        <div class="lockin-actions">
+          <button class="btn sm ${curInProg?'in-prog-on':'indigo'}" type="button" data-act="slot-progress" data-id="${cur.id}">${curInProg?'▶ Active':'▶ Lock In'}</button>
+          <button class="btn sm" type="button" data-act="slot-complete" data-id="${cur.id}">${curIsDone?'✓ Undo':'✓ Complete'}</button>
+          <button class="btn sm" type="button" data-act="slot-postpone" data-id="${cur.id}">+30m</button>
+          <button class="btn sm" type="button" data-act="slot-miss" data-id="${cur.id}">Skip</button>
+          <button class="dots-btn" type="button" data-act="slot-menu" data-id="${cur.id}" aria-label="Block options">⋯</button>
+        </div>
+      </section>
+
+      <details class="upnext-drawer">
+        <summary>
+          <span>Up Next (${upcomingQueue.length})</span>
+          <span class="hint small mono">${upcomingQueue.length?fmtMin(slotMin(upcomingQueue[0]))+' · '+esc(clip(upcomingQueue[0].title,32)):'Queue clear'}</span>
+        </summary>
+        <div class="upnext-body">
+          ${upcomingQueue.length?upcomingQueue.map(s=>`
+            <div class="upnext-item">
+              <div>
+                <span class="mono small" style="color:#CCFF00">${fmtMin(slotMin(s))}</span>
+                <b style="margin-left:8px">${esc(s.title)}</b>
+              </div>
+              <span class="tag">${esc((AG[s.agent]&&AG[s.agent].name)||'Aura')}</span>
+            </div>
+          `).join(''):'<p class="hint small" style="padding:12px 0">No remaining blocks queued for today.</p>'}
+        </div>
+      </details>
 
       <section class="solar-stage" id="solarStage" aria-label="Aura Personal Guide and Orbiting Life Topics">
         <div class="orbit-ring outer"></div>
