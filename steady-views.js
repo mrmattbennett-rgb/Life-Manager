@@ -28,11 +28,20 @@ function updateTopbarChrome(){
     vBtn.classList.toggle('on',!!p.auraAudio);
     vBtn.innerHTML=(p.auraAudio?'🔊':'🔇')+' <span class="vp-prefix">Aura </span>Voice';
   }
+  const bBtn=$('#backNavBtn');
+  if(bBtn)bBtn.hidden=(VIEW==='today');
   const hBtn=$('#homeNavBtn');
   if(hBtn){
+    hBtn.hidden=(VIEW==='today');
     hBtn.classList.toggle('on',VIEW==='today');
     if(VIEW==='today')hBtn.setAttribute('aria-current','page');
     else hBtn.removeAttribute('aria-current');
+  }
+  const metaEl=$('#topbarMeta');
+  if(metaEl){
+    const ds=new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+    const shortName=(p.name||'').split(' (')[0];
+    metaEl.textContent=ds+(shortName?' · '+shortName:'');
   }
   refreshAllAvatarImgs();
 }
@@ -315,6 +324,7 @@ function renderAuthScreen(){
 
 /* ---------- Views ---------- */
 let VIEW='today';
+let auraDialogueOpen=false;
 
 function viewToday(){
   const k=dkey(),n=slotNow(),cur=n.cur;
@@ -339,63 +349,69 @@ function viewToday(){
   const yellowN=orbStates.filter(o=>o.st.ryg==='yellow').length;
   const redN=orbStates.filter(o=>o.st.ryg==='red').length;
   const indigoOrb=orbStates.find(o=>o.st.status==='indigo');
+  const greenOrb=orbStates.find(o=>o.st.ryg==='green');
+  const yellowOrb=orbStates.find(o=>o.st.ryg==='yellow');
+  const redOrb=orbStates.find(o=>o.st.ryg==='red');
   const curIsDone=!!ck[cur.id];
   const curInProg=!!cur.isInProgress;
   const curAg=(AG[cur.agent]&&AG[cur.agent].name)||'Aura';
-  const shortName=(prof.name||'').split(' (')[0];
+
   const upcomingQueue=(n.list||[]).filter(s=>s.id!==cur.id&&!ck[s.id]&&!s.isMissed&&slotMin(s)>=slotMin(cur)).slice(0,5);
 
   return `
     <div class="home-aura-shell">
-      <div class="home-ryg-bar" aria-label="Daily progress status summary">
-        <span class="eyebrow">${esc(ds)}${shortName?' · '+esc(shortName):''}</span>
-        <div class="ryg-counts">
-          <span class="ryg-chip streak-counter">${n.doneCount}/${n.totalCount} LOCKED</span>
-          ${inProgN?`<span class="ryg-chip c-inprog"><i></i>${inProgN} In Progress</span>`:''}
-          ${indigoOrb?`<span class="ryg-chip c-indigo"><i></i>Now: ${esc(indigoOrb.short)}</span>`:''}
-          <span class="ryg-chip c-green"><i></i>${greenN} Ready/Done</span>
-          <span class="ryg-chip c-yellow"><i></i>${yellowN} Active</span>
-          ${redN?`<span class="ryg-chip c-red"><i></i>${redN} Attention</span>`:''}
-        </div>
-      </div>
-
-      <section class="lockin-hero" aria-label="Current Lock-In Single-Task Focus">
+      <section class="lockin-hero" aria-label="Current Lock-In and Status Navigation">
         <div class="lockin-top">
           <div class="lockin-badge-row">
             <span class="lockin-eyebrow">Current Lock-In</span>
             <span class="ryg-pill st-${curInProg?'yellow':cur.isOverdue?'red':'indigo'}">${curInProg?'▶ IN PROGRESS':cur.isOverdue?'OVERDUE':n.before?'NEXT UP':'NOW'}</span>
-            <span class="tag">${esc(curAg)}</span>
+            <span class="lockin-timer mono">${fmtMin(slotMin(cur))} · ${cur.dur||45}m</span>
           </div>
-          <span class="lockin-timer mono">${fmtMin(slotMin(cur))} · ${cur.dur||45}m</span>
+          <nav class="ryg-counts" aria-label="Status navigation">
+            ${inProgN?`<a class="ryg-chip c-inprog" href="#schedule"><i></i>${inProgN} In Progress</a>`:''}
+            ${indigoOrb?`<a class="ryg-chip c-indigo" href="#${indigoOrb.id}"><i></i>Now: ${esc(indigoOrb.short)}</a>`:''}
+            <a class="ryg-chip c-green" href="#${greenOrb?greenOrb.id:'schedule'}"><i></i>${greenN} Ready</a>
+            <a class="ryg-chip c-yellow" href="#${yellowOrb?yellowOrb.id:'schedule'}"><i></i>${yellowN} Active</a>
+            ${redN?`<a class="ryg-chip c-red" href="#${redOrb?redOrb.id:'schedule'}"><i></i>${redN} Attention</a>`:''}
+          </nav>
         </div>
-        <h2 class="lockin-title">${esc(cur.title)}</h2>
-        ${cur.detail?`<p class="lockin-detail">${esc(cur.detail)}</p>`:''}
-        <div class="lockin-actions">
-          <button class="btn sm ${curInProg?'in-prog-on':'indigo'}" type="button" data-act="slot-progress" data-id="${cur.id}">${curInProg?'▶ Active':'▶ Lock In'}</button>
-          <button class="btn sm" type="button" data-act="slot-complete" data-id="${cur.id}">${curIsDone?'✓ Undo':'✓ Complete'}</button>
-          <button class="btn sm" type="button" data-act="slot-postpone" data-id="${cur.id}">+30m</button>
-          <button class="btn sm" type="button" data-act="slot-miss" data-id="${cur.id}">Skip</button>
-          <button class="dots-btn" type="button" data-act="slot-menu" data-id="${cur.id}" aria-label="Block options">⋯</button>
+        <div class="lockin-main-row">
+          <button class="sound-circle-btn" type="button" data-act="lockin-speak" title="Have Aura read this task" aria-label="Have Aura read this task">🔊</button>
+          <details class="lockin-task-details">
+            <summary class="lockin-title">${esc(cur.title.replace(/^Deep Block \d+:\s*/i,''))}</summary>
+            ${cur.detail?`<p class="lockin-detail">${esc(cur.detail)}</p>`:''}
+          </details>
+          <div class="lockin-actions">
+            <button class="btn xs ${curInProg?'in-prog-on':'indigo'}" type="button" data-act="slot-progress" data-id="${cur.id}" title="${curInProg?'Active':'Lock In'}" aria-label="${curInProg?'Active':'Lock In'}">GO!</button>
+            <button class="btn xs" type="button" data-act="slot-complete" data-id="${cur.id}" title="${curIsDone?'Undo':'Complete'}" aria-label="${curIsDone?'Undo':'Complete'}">✓</button>
+            <button class="btn xs" type="button" data-act="slot-postpone" data-id="${cur.id}">+30m</button>
+            <button class="btn xs" type="button" data-act="slot-miss" data-id="${cur.id}">Skip</button>
+            <button class="btn xs" type="button" data-act="slot-menu" data-id="${cur.id}">Update</button>
+            <button class="btn xs" type="button" data-act="slot-del" data-id="${cur.id}" style="color:var(--crit)">Delete</button>
+          </div>
         </div>
-      </section>
-
-      <details class="upnext-drawer">
-        <summary>
-          <span>Up Next (${upcomingQueue.length})</span>
-          <span class="hint small mono">${upcomingQueue.length?fmtMin(slotMin(upcomingQueue[0]))+' · '+esc(clip(upcomingQueue[0].title,32)):'Queue clear'}</span>
-        </summary>
-        <div class="upnext-body">
-          ${upcomingQueue.length?upcomingQueue.map(s=>`
-            <div class="upnext-item">
-              <div>
-                <span class="mono small" style="color:#CCFF00">${fmtMin(slotMin(s))}</span>
-                <b style="margin-left:8px">${esc(s.title)}</b>
+        <details class="upnext-drawer">
+          <summary>
+            <span>Up Next (${upcomingQueue.length})</span>
+            <span class="hint small mono">${upcomingQueue.length?fmtMin(slotMin(upcomingQueue[0]))+' · '+esc(clip(upcomingQueue[0].title,32)):'Queue clear'}</span>
+          </summary>
+          <div class="upnext-body">
+            ${upcomingQueue.length?upcomingQueue.map(s=>`
+              <div class="upnext-item">
+                <div>
+                  <span class="mono small" style="color:#CCFF00">${fmtMin(slotMin(s))}</span>
+                  <b style="margin-left:8px">${esc(s.title)}</b>
+                </div>
+                <div class="row" style="gap:4px">
+                  <span class="tag">${esc((AG[s.agent]&&AG[s.agent].name)||'Aura')}</span>
+                  <button class="btn xs" type="button" data-act="slot-menu" data-id="${s.id}">Update</button>
+                  <button class="btn xs" type="button" data-act="slot-del" data-id="${s.id}" style="color:var(--crit)">Delete</button>
+                </div>
               </div>
-              <span class="tag">${esc((AG[s.agent]&&AG[s.agent].name)||'Aura')}</span>
-            </div>
-          `).join(''):'<p class="hint small" style="padding:12px 0">No remaining blocks queued for today.</p>'}
-        </div>
-      </details>
+            `).join(''):'<p class="hint small" style="padding:12px 0">No remaining blocks queued for today.</p>'}
+          </div>
+        </details>
+      </section>
 
       <section class="solar-stage" id="solarStage" aria-label="Aura Personal Guide and Orbiting Life Topics">
         <div class="orbit-ring outer"></div>
@@ -427,7 +443,7 @@ function viewToday(){
         <div class="orb-spotlight-card" id="orbSpotlight" hidden role="region" aria-live="polite"></div>
       </section>
 
-      <section class="aura-dialogue" id="auraDialogueCard" data-mood="${esc(ro.mood)}" aria-live="polite">
+      <section class="aura-dialogue" id="auraDialogueCard" data-mood="${esc(ro.mood)}" aria-live="polite" ${auraDialogueOpen?'':'hidden'}>
         <div class="aura-speech-hd">
           <span class="ryg-pill st-${esc(ro.mood==='green'?'green':ro.mood==='red'?'red':ro.mood==='yellow'?'yellow':'indigo')}">Aura · Daily Voice</span>
           <div class="row" style="gap:6px">
@@ -481,9 +497,12 @@ function bindHomeStage(){
 
   if(avBtn){
     avBtn.onclick=()=>{
+      auraDialogueOpen=!auraDialogueOpen;
+      const card=$('#auraDialogueCard');
+      if(card)card.hidden=!auraDialogueOpen;
       triggerAuraReadout('tap',null,{
-        speak:true,
-        forceSpeak:true,
+        speak:auraDialogueOpen,
+        forceSpeak:auraDialogueOpen,
         ripple:true,
         chime:true
       });
@@ -584,9 +603,9 @@ function bindHomeStage(){
   }
 }
 
-/* ---------- Guided Topic Shared Aura Focal Stage & Quick '+' Scheduler ---------- */
-function renderPlusBtn(title,agent,detail,dur){
-  return `<button class="plus-btn" type="button" data-act="quick-schedule" data-title="${esc(title)}" data-agent="${esc(agent||'anchor')}" data-detail="${esc(detail||'')}" data-dur="${+dur||45}" title="Add &quot;${esc(title)}&quot; to Today’s Agenda or a Future Day" aria-label="Schedule ${esc(title)}">+</button>`;
+/* ---------- Guided Topic Shared Aura Focal Stage & '-' Delete / Click-to-Schedule ---------- */
+function renderMinusBtn(delAct,delId,label){
+  return `<button class="minus-btn" type="button" data-act="${esc(delAct)}" data-id="${esc(delId)}" data-label="${esc(label||'this item')}" title="Delete ${esc(label||'item')}" aria-label="Delete ${esc(label||'item')}">−</button>`;
 }
 
 function renderTopicAuraStage(topicId,customPlaceholder){
@@ -594,8 +613,7 @@ function renderTopicAuraStage(topicId,customPlaceholder){
   const st=getTopicStatus(topicId);
   const ro=generateTopicAuraReadout(topicId);
   const avSrc=getAvatarSrc();
-  const agKey=topicId==='meals'?'meals':topicId==='markets'?'ticker':topicId==='deals'?'scout':topicId==='diy'?'wrench':topicId==='launch'?'launch':topicId==='family'?'circle':topicId==='body'?'body':'anchor';
-  const agName=(AG[agKey]&&AG[agKey].name)||'Aura';
+  const isMeals=(topicId==='meals');
   return `
     <section class="topic-aura-hero" id="topicAuraHero" data-topic="${esc(topicId)}" data-mood="${esc(ro.mood)}">
       <div class="topic-aura-top">
@@ -608,21 +626,31 @@ function renderTopicAuraStage(topicId,customPlaceholder){
         <div class="topic-aura-meta">
           <div class="topic-aura-title-row">
             <div>
-              <p class="eyebrow">${esc(agName)} Topic · Guided by Aura</p>
               <h1>${esc(orb.label)}</h1>
             </div>
             <div class="row" style="gap:6px">
               <span class="ryg-pill st-${esc(st.status)}">${esc(st.badge)}</span>
-              <button class="btn xs" type="button" data-act="topic-aura-speak" data-topic="${esc(topicId)}">🔊 Listen</button>
             </div>
           </div>
           <div class="aura-headline" id="auraHeadline" style="font-size:15.5px">${esc(ro.headline)}</div>
           <p class="aura-message" id="auraMessage" style="font-size:13px">${esc(ro.body)}</p>
         </div>
       </div>
+      ${isMeals?`
+        <div class="row" style="gap:8px;align-items:center">
+          <select id="nurishMealCat" style="width:auto;min-height:34px;padding:4px 10px" aria-label="Recipe category">
+            <option value="Breakfast">Breakfast</option>
+            <option value="Lunch">Lunch</option>
+            <option value="Dinner" selected>Dinner</option>
+            <option value="Snack">Snack</option>
+            <option value="Dessert">Dessert</option>
+          </select>
+          <button class="btn sm indigo" type="button" data-act="surprise-recipe">Surprise me</button>
+        </div>
+      `:''}
       <form class="inline" data-form="topic-aura" data-topic="${esc(topicId)}">
         <input type="text" placeholder="${esc(customPlaceholder||'Tell Aura about '+orb.label+' to propagate into your profile & tasks…')}" autocomplete="off">
-        <button class="btn sm indigo" type="submit">Update via Aura</button>
+        <button class="btn sm indigo" type="submit">${isMeals?'Add recipe':'Update via Aura'}</button>
       </form>
     </section>`;
 }
@@ -743,7 +771,8 @@ function viewSchedule(){
               <div class="tl-ctrl">
                 ${isToday&&!ck[s.id]?`<button class="btn xs ${isInProg?'in-prog-on':''}" type="button" data-act="slot-progress" data-id="${s.id}" title="${isInProg?'Executing (Yellow) — click to pause':'Mark In Progress (Yellow)'}">▶</button>`:''}
                 ${isToday?`<label class="chk"><input type="checkbox" data-field="slot" data-id="${s.id}" ${ck[s.id]?'checked':''}></label>`:''}
-                <button class="dots-btn" type="button" data-act="slot-menu" data-id="${s.id}" title="Edit, frequency &amp; share" aria-label="Options for ${esc(s.title)}">⋯</button>
+                <button class="btn xs" type="button" data-act="slot-menu" data-id="${s.id}">Update</button>
+                <button class="btn xs" type="button" data-act="slot-del" data-id="${s.id}" style="color:var(--crit)">Delete</button>
               </div>
             </li>`;
           }).join('')}
@@ -782,7 +811,7 @@ function viewSchedule(){
             ${focus?`<div class="clock" id="clock" style="font-size:34px">${fmtClock(focus.end-Date.now())}</div><button class="btn sm" data-act="focus-end">Finish Focus</button>`
             :`<div class="row" style="margin-top:6px"><button class="btn xs indigo" data-act="focus-start" data-min="25">25m Sprint</button><button class="btn xs" data-act="focus-start" data-min="45">45m Deep</button><button class="btn xs" data-act="social" data-n="5">+5m Social (${state.social[k]||0}/${state.budget}m)</button></div>`}
           </div>
-          ${state.tasks.length?`<div><div class="hd"><span class="lab" style="margin:0">Active Tasks</span><button class="btn xs link" data-act="tasks-clear">Clear Done</button></div><ul class="list">${state.tasks.slice(-6).reverse().map(t=>`<li><label class="chk"><input type="checkbox" data-field="task" data-id="${t.id}" ${t.done?'checked':''}></label><div style="${t.done?'text-decoration:line-through;color:var(--ink-2)':''}"><span class="tag">${esc((AG[t.agent]||AG.aura).name)}</span> ${esc(t.title)}</div>${renderPlusBtn(t.title,t.agent,'Scheduled from task list',30)}</li>`).join('')}</ul></div>`:''}
+          ${state.tasks.length?`<div><div class="hd"><span class="lab" style="margin:0">Active Tasks</span><button class="btn xs link" data-act="tasks-clear">Clear Done</button></div><ul class="list">${state.tasks.slice(-6).reverse().map(t=>`<li><label class="chk"><input type="checkbox" data-field="task" data-id="${t.id}" ${t.done?'checked':''}></label><div style="cursor:pointer;${t.done?'text-decoration:line-through;color:var(--ink-2)':''}" data-act="quick-schedule" data-title="${esc(t.title)}" data-agent="${esc(t.agent||'anchor')}" data-detail="Scheduled from task list" data-dur="30"><span class="tag">${esc((AG[t.agent]||AG.aura).name)}</span> ${esc(t.title)}</div><div class="row" style="gap:4px">${renderMinusBtn('task-del',t.id,t.title)}</div></li>`).join('')}</ul></div>`:''}
           <form class="inline" data-form="park"><input type="text" id="parkIn" placeholder="Park a distraction for later…"><button class="btn xs" type="submit">Park</button></form>
           ${state.parking.length?`<ul class="list">${state.parking.slice(-4).reverse().map(p=>`<li><div>${esc(p.t)}</div><button class="btn xs link" data-act="park-del" data-id="${p.id}">Clear</button></li>`).join('')}</ul>`:''}
         </div>
@@ -821,18 +850,18 @@ function viewBody(){
         ${workouts.map(w=>`
           <div class="card soft" style="padding:12px 14px">
             <div class="hd">
-              <div>
+              <div style="cursor:pointer" data-act="quick-schedule" data-title="${esc(w.name)}" data-agent="body" data-detail="${esc(w.focus)}" data-dur="40">
                 <b>${esc(w.name)}</b>
                 <p class="hint small">${esc(w.focus)}</p>
               </div>
               <div class="row" style="gap:6px">
-                ${renderPlusBtn(w.name,'body',w.focus,40)}
                 <button class="btn xs ${wDone[w.id]?'solid':'indigo'}" data-act="workout-toggle" data-id="${w.id}">${wDone[w.id]?'Done ✓':'Mark Done'}</button>
+                ${renderMinusBtn('workout-del',w.id,w.name)}
               </div>
             </div>
             <details style="margin-top:4px">
               <summary class="hint small" style="cursor:pointer">Exercises &amp; drills (${(w.blocks||[]).length})</summary>
-              <ul class="list" style="margin-top:6px">${(w.blocks||[]).map(b=>`<li><div>${esc(b)}</div>${renderPlusBtn(clip(b,46),'body',w.name,20)}</li>`).join('')}</ul>
+              <ul class="list" style="margin-top:6px">${(w.blocks||[]).map(b=>`<li><div style="cursor:pointer" data-act="quick-schedule" data-title="${esc(clip(b,46))}" data-agent="body" data-detail="${esc(w.name)}" data-dur="20">${esc(b)}</div></li>`).join('')}</ul>
             </details>
           </div>
         `).join('')}
@@ -849,7 +878,7 @@ function viewBody(){
                 <div><b>${esc(s.title)}</b> <span class="mono small">(${fmtMin(slotMin(s))})</span><p class="hint small">${esc(s.detail)}</p></div>
                 <div class="row" style="gap:4px">
                   <button class="btn xs ${inP?'in-prog-on':''}" type="button" data-act="slot-progress" data-id="${s.id}" title="Mark In Progress (Yellow)">▶</button>
-                  ${renderPlusBtn(s.title,'body',s.detail,s.dur||45)}
+                  ${renderMinusBtn('slot-del',s.id,s.title)}
                 </div>
               </li>`;
             }).join('')}
@@ -897,18 +926,19 @@ function viewMeals(){
           ${recs.map(r=>`
             <li>
               <div>
-                <div class="row" style="gap:6px">
+                <div class="row" style="gap:6px;cursor:pointer" data-act="quick-schedule" data-title="${esc('Prep: '+r.name)}" data-agent="meals" data-detail="${esc(r.protein+'g protein · '+(r.prep||'20 min'))}" data-dur="35">
                   <b>${esc(r.name)}</b>
                   <span class="tag good">${r.protein}g protein</span>
                   <span class="hint small">${esc(r.prep||'15 min')}</span>
                 </div>
                 <details style="margin-top:4px">
                   <summary class="hint small" style="cursor:pointer">Prep steps &amp; ingredients</summary>
-                  <p class="hint small" style="margin:6px 0">${esc(r.steps||'')}</p>
-                  <p class="small"><b>Ingredients:</b> ${(r.ingredients||[]).map(i=>esc(i.item)).join(' · ')}</p>
+                  ${Array.isArray(r.steps)?`<ol class="hint small" style="margin:6px 0;padding-left:18px;list-style:decimal">${r.steps.map(st=>`<li>${esc(st)}</li>`).join('')}</ol>`:`<p class="hint small" style="margin:6px 0">${esc(r.steps||'')}</p>`}
+                  <p class="small"><b>Ingredients:</b> ${(r.ingredients||[]).map(i=>esc(typeof i==='string'?i:i.item)).join(' · ')}</p>
+                  ${r.url?`<div style="margin-top:6px"><a class="btn xs" href="${esc(r.url)}" target="_blank" rel="noopener">Go to Recipe ↗</a></div>`:''}
                 </details>
               </div>
-              ${renderPlusBtn('Prep: '+r.name,'meals',`${r.protein}g protein · ${r.prep||'20 min'}`,35)}
+              ${renderMinusBtn('recipe-del',r.id,r.name)}
             </li>
           `).join('')}
         </ul>
@@ -980,14 +1010,13 @@ function viewMarkets(){
         <ul class="list">
           ${state.watchlist.map(w=>`
             <li>
-              <div>
+              <div style="cursor:pointer" data-act="quick-schedule" data-title="${esc('Review '+w.sym+' Trade Setup')}" data-agent="ticker" data-detail="${esc(w.level+' · '+w.note)}" data-dur="30">
                 <b>${esc(w.sym)}</b> <span class="tag">${esc(w.bias)}</span> · <span class="mono small">${esc(w.level)}</span>
                 <p class="hint small">${esc(w.note)}</p>
               </div>
               <div class="row" style="gap:4px">
-                ${renderPlusBtn('Review '+w.sym+' Trade Setup','ticker',w.level+' · '+w.note,30)}
                 <a class="btn xs" href="https://www.tradingview.com/chart/?symbol=${encodeURIComponent(w.sym)}" target="_blank" rel="noopener">Chart ↗</a>
-                <button class="btn xs link" data-act="watch-del" data-id="${w.id}">×</button>
+                ${renderMinusBtn('watch-del',w.id,w.sym)}
               </div>
             </li>
           `).join('')}
@@ -1045,17 +1074,16 @@ function viewDeals(){
             const q=encodeURIComponent(h.item);
             const estMargin=h.estSell>0?(h.estSell-h.maxBuy):0;
             return `<li>
-              <div>
+              <div style="cursor:pointer" data-act="quick-schedule" data-title="${esc('Deal Hunt: '+h.item)}" data-agent="scout" data-detail="${esc('Max buy $'+h.maxBuy+' · Timed 30m Scout sweep')}" data-dur="30">
                 <b>${esc(h.item)}</b> <span class="tag">${esc(h.purpose)}</span>
                 <p class="hint small">Max Buy: <b class="mono">$${h.maxBuy}</b>${h.estSell?` · Est. Resale: <b class="mono">$${h.estSell}</b> (+$${estMargin})`:''}</p>
                 <div class="row" style="margin-top:6px;gap:4px">
                   <a class="btn xs" href="https://www.facebook.com/marketplace/search/?query=${q}" target="_blank" rel="noopener">FB ↗</a>
                   <a class="btn xs" href="https://offerup.com/search?q=${q}" target="_blank" rel="noopener">OfferUp ↗</a>
                   <a class="btn xs" href="https://www.ebay.com/sch/i.html?_nkw=${q}&LH_Sold=1&LH_Complete=1" target="_blank" rel="noopener">eBay Sold ↗</a>
-                  <button class="btn xs link" data-act="hunt-del" data-id="${h.id}">Remove</button>
                 </div>
               </div>
-              ${renderPlusBtn('Deal Hunt: '+h.item,'scout',`Max buy $${h.maxBuy} · Timed 30m Scout sweep`,30)}
+              ${renderMinusBtn('hunt-del',h.id,h.item)}
             </li>`;
           }).join('')}
         </ul>`:'<p class="hint small">Tell Aura above or add a product target below.</p>'}
@@ -1107,16 +1135,15 @@ function viewDiy(){
         </div>
         ${p?`
           <div class="hd">
-            <div><span class="tag">${esc(p.cat)}</span> <h2 style="margin-top:4px">${esc(p.title)}</h2></div>
-            ${renderPlusBtn('DIY: '+p.title,'wrench','Parts: '+p.parts,60)}
+            <div style="cursor:pointer" data-act="quick-schedule" data-title="${esc('DIY: '+p.title)}" data-agent="wrench" data-detail="${esc('Parts: '+p.parts)}" data-dur="60"><span class="tag">${esc(p.cat)}</span> <h2 style="margin-top:4px">${esc(p.title)}</h2></div>
+            ${renderMinusBtn('diy-del',p.id,p.title)}
           </div>
           <p class="hint small"><b>Tools &amp; Parts:</b> ${esc(p.parts)}</p>
           <ul class="list">
             ${p.steps.map((s,idx)=>`
               <li>
                 <label class="chk" style="min-height:30px;min-width:30px"><input type="checkbox" data-field="diy-step" data-pid="${p.id}" data-idx="${idx}" ${s.done?'checked':''}></label>
-                <div style="${s.done?'text-decoration:line-through;color:var(--ink-2)':''}">${esc(s.t)}</div>
-                ${!s.done?renderPlusBtn('DIY Step: '+clip(s.t,44),'wrench',p.title,30):''}
+                <div style="cursor:pointer;${s.done?'text-decoration:line-through;color:var(--ink-2)':''}" data-act="quick-schedule" data-title="${esc('DIY Step: '+clip(s.t,44))}" data-agent="wrench" data-detail="${esc(p.title)}" data-dur="30">${esc(s.t)}</div>
               </li>
             `).join('')}
           </ul>
@@ -1129,7 +1156,7 @@ function viewDiy(){
         <div class="topic-drawer-body">
           ${state.projects.slice(1).map(op=>`
             <div class="card soft">
-              <div class="hd"><div><b>${esc(op.title)}</b> <span class="tag good">~$${op.estSave}</span></div><div class="row" style="gap:4px">${renderPlusBtn('DIY: '+op.title,'wrench',op.parts,60)}<a class="btn xs" href="https://www.youtube.com/results?search_query=${encodeURIComponent(op.ytQuery||op.title)}" target="_blank" rel="noopener">Video ↗</a></div></div>
+              <div class="hd"><div style="cursor:pointer" data-act="quick-schedule" data-title="${esc('DIY: '+op.title)}" data-agent="wrench" data-detail="${esc(op.parts)}" data-dur="60"><b>${esc(op.title)}</b> <span class="tag good">~$${op.estSave}</span></div><div class="row" style="gap:4px"><a class="btn xs" href="https://www.youtube.com/results?search_query=${encodeURIComponent(op.ytQuery||op.title)}" target="_blank" rel="noopener">Video ↗</a>${renderMinusBtn('diy-del',op.id,op.title)}</div></div>
               <p class="hint small">${esc(op.parts)}</p>
             </div>
           `).join('')}
@@ -1171,8 +1198,8 @@ function viewLaunch(){
         ${actV?`
           <div class="card soft">
             <div class="hd">
-              <span class="tag indigo">ACTIVE VENTURE · Focus Rule</span>
-              ${renderPlusBtn('Deep Work: '+clip(actV.next||actV.name,42),'launch',actV.name,60)}
+              <span class="tag indigo" style="cursor:pointer" data-act="quick-schedule" data-title="${esc('Deep Work: '+clip(actV.next||actV.name,42))}" data-agent="launch" data-detail="${esc(actV.name)}" data-dur="60">ACTIVE VENTURE · Focus Rule</span>
+              ${renderMinusBtn('v-del',actV.id,actV.name)}
             </div>
             <input type="text" data-field="v-name" data-id="${actV.id}" value="${esc(actV.name)}" style="font-weight:700">
             <div class="stages">
@@ -1192,11 +1219,10 @@ function viewLaunch(){
           ${state.ventures.map(v=>`
             <div class="card soft">
               <div class="hd">
-                <b>${esc(v.name)}</b>
+                <b style="cursor:pointer" data-act="quick-schedule" data-title="${esc('Venture: '+clip(v.name,42))}" data-agent="launch" data-detail="${esc(v.next)}" data-dur="45">${esc(v.name)}</b>
                 <div class="row" style="gap:4px">
-                  ${renderPlusBtn('Venture: '+clip(v.name,42),'launch',v.next,45)}
                   <button class="btn xs ${v.active?'indigo':''}" data-act="v-active" data-id="${v.id}">${v.active?'Active':'Make Active'}</button>
-                  <button class="btn xs link" data-act="v-del" data-id="${v.id}">×</button>
+                  ${renderMinusBtn('v-del',v.id,v.name)}
                 </div>
               </div>
               <p class="hint small">${esc(v.next)}</p>
@@ -1236,14 +1262,14 @@ function viewFamily(){
         <ul class="list">
           ${ideas.map(f=>`
             <li>
-              <div>
+              <div style="cursor:pointer" data-act="quick-schedule" data-title="${esc(f.title)}" data-agent="circle" data-detail="${esc(f.note)}" data-dur="60">
                 <span class="tag">${esc(f.sport)}</span> <span class="tag sun">${esc(f.who)}</span> · <span class="mono small">${esc(f.time)}</span>
                 <div style="font-weight:600;margin-top:4px">${esc(f.title)}</div>
                 <p class="hint small">${esc(f.note)}</p>
               </div>
               <div class="row" style="gap:4px">
-                ${renderPlusBtn(f.title,'circle',f.note,60)}
                 <button class="btn xs indigo" data-act="fam-schedule" data-id="${f.id}">Log</button>
+                ${renderMinusBtn('fam-del',f.id,f.title)}
               </div>
             </li>
           `).join('')}
@@ -1351,7 +1377,7 @@ function viewPrefs(){
     <header class="page-head">
       <div>
         <p class="eyebrow">Personalization &amp; Account Settings · ${esc(currentUser?currentUser.email:'')}</p>
-        <h1>Preferences &amp; Aura Avatar</h1>
+        <h1>Settings</h1>
       </div>
       <div class="row">
         <button class="btn indigo" data-act="open-wizard">Launch 6-Module Setup Wizard</button>
@@ -1699,6 +1725,16 @@ if(backdropEl)backdropEl.addEventListener('click',closeDrawer);
 const navEl=$('#nav');
 if(navEl)navEl.addEventListener('click',e=>{if(e.target.closest('a'))closeDrawer();});
 
+const backNavBtn=$('#backNavBtn');
+if(backNavBtn)backNavBtn.addEventListener('click',()=>{
+  if(VIEW!=='today'){
+    if(window.history.length>1)window.history.back();
+    else location.hash='today';
+  } else {
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+});
+
 const homeNavBtn=$('#homeNavBtn');
 if(homeNavBtn)homeNavBtn.addEventListener('click',()=>{if(VIEW==='today')window.scrollTo({top:0,behavior:'smooth'});});
 
@@ -1733,6 +1769,61 @@ function act(a,el){
     case 'show-guide':state.profile.showGuide=true;save();location.hash='today';render();break;
     case 'close-modal':clearInterval(breathInterval);$('#modalRoot').innerHTML='';break;
     case 'slot-menu':openSlotMenuModal(d.id);break;
+    case 'slot-del':{
+      if(!confirm('Are you sure you want to delete "'+(d.label||'this item')+'"?'))break;
+      state.customSlots=(state.customSlots||[]).filter(x=>x.id!==d.id);
+      save();render();toast('Task deleted.');
+      break;
+    }
+    case 'task-del':{
+      if(!confirm('Are you sure you want to delete "'+(d.label||'this task')+'"?'))break;
+      state.tasks=state.tasks.filter(t=>t.id!==d.id);
+      save();render();toast('Task deleted.');
+      break;
+    }
+    case 'recipe-del':{
+      if(!confirm('Are you sure you want to delete "'+(d.label||'this recipe')+'"?'))break;
+      state.profile.customDishes=(state.profile.customDishes||[]).filter(r=>r.id!==d.id);
+      state.profile.favoriteDishes=(state.profile.favoriteDishes||[]).filter(id=>id!==d.id);
+      save();render();toast('Recipe deleted.');
+      break;
+    }
+    case 'workout-del':{
+      if(!confirm('Are you sure you want to delete "'+(d.label||'this workout')+'"?'))break;
+      state.customWorkouts=(state.customWorkouts||[]).filter(w=>w.id!==d.id);
+      save();render();toast('Workout deleted.');
+      break;
+    }
+    case 'diy-del':{
+      if(!confirm('Are you sure you want to delete "'+(d.label||'this project')+'"?'))break;
+      state.projects=(state.projects||[]).filter(p=>p.id!==d.id);
+      save();render();toast('Project deleted.');
+      break;
+    }
+    case 'fam-del':{
+      if(!confirm('Are you sure you want to delete "'+(d.label||'this activity')+'"?'))break;
+      state.customFamilyIdeas=(state.customFamilyIdeas||[]).filter(f=>f.id!==d.id);
+      save();render();toast('Activity deleted.');
+      break;
+    }
+    case 'surprise-recipe':{
+      const catEl=$('#nurishMealCat');
+      surpriseNurishRecipe(catEl?catEl.value:'Dinner');
+      break;
+    }
+    case 'task-edit':{
+      const t=state.tasks.find(x=>x.id===d.id);
+      if(t){
+        const next=prompt('Update task:',t.title);
+        if(next&&next.trim()){t.title=next.trim();save();render();toast('Task updated.');}
+      }
+      break;
+    }
+    case 'task-del':{
+      state.tasks=state.tasks.filter(x=>x.id!==d.id);
+      save();render();toast('Task deleted.');
+      break;
+    }
     case 'slot-complete':completeSlot(d.id);break;
     case 'slot-progress':toggleInProgressSlot(d.id);break;
     case 'slot-postpone':postponeSlot(d.id,30);break;
@@ -1751,6 +1842,15 @@ function act(a,el){
         selectedDateStr=d.date;
         selectedDayIdx=parseYmd(d.date).getDay();
         render();
+      }
+      break;
+    }
+    case 'lockin-speak':{
+      const cur=slotNow().cur;
+      if(cur){
+        const cleanTitle=cur.title.replace(/^Deep Block \d+:\s*/i,'');
+        spawnWaterRipples();
+        speakAura(cleanTitle+(cur.detail?'. '+cur.detail:''),{force:true});
       }
       break;
     }
@@ -1842,8 +1942,8 @@ function act(a,el){
       break;
     }
     case 'clear-grocery-checks':state.groceryChecked={};save();render();break;
-    case 'watch-del':state.watchlist=state.watchlist.filter(w=>w.id!==d.id);save();render();break;
-    case 'hunt-del':state.hunts=state.hunts.filter(h=>h.id!==d.id);save();render();break;
+    case 'watch-del':if(confirm('Are you sure you want to delete "'+(d.label||'this ticker')+'"?')){state.watchlist=state.watchlist.filter(w=>w.id!==d.id);save();render();}break;
+    case 'hunt-del':if(confirm('Are you sure you want to delete "'+(d.label||'this hunt')+'"?')){state.hunts=state.hunts.filter(h=>h.id!==d.id);save();render();}break;
     case 'flip-cycle':{
       const order=['Sourced / Prep','Listed (FB + eBay)','Sold'];
       const f=state.flips.find(x=>x.id===d.id);
@@ -1852,7 +1952,7 @@ function act(a,el){
     }
     case 'v-stage':{const v=state.ventures.find(x=>x.id===d.id);if(v){v.stage=+d.n;save();render();}break;}
     case 'v-active':state.ventures.forEach(x=>{x.active=x.id===d.id;});save();render();toast('Active venture updated.');break;
-    case 'v-del':state.ventures=state.ventures.filter(x=>x.id!==d.id);save();render();break;
+    case 'v-del':if(confirm('Are you sure you want to delete "'+(d.label||'this venture')+'"?')){state.ventures=state.ventures.filter(x=>x.id!==d.id);save();render();}break;
     case 'wk':{const wk=wkey(),w=state.week[wk]=state.week[wk]||{convos:0,shipped:0,flipsListed:0};w[d.k]=Math.max(0,(w[d.k]||0)+(+d.n));save();render();break;}
     case 'fam-schedule':{
       const f=activeFamilyIdeas().find(x=>x.id===d.id);
