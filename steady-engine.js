@@ -594,53 +594,50 @@ function spawnWaterRipples(){
 }
 
 function generateAuraReadout(trigger,ctx){
-  const k=dkey(),n=slotNow(),prof=state.profile||{},name=prof.name||'friend';
+  const k=dkey(),n=slotNow(),prof=state.profile||{},name=(prof.name||'friend').split(' (')[0];
   const cur=n.cur,mDone=(state.morningDone[k]||{}).done;
-  const pct=n.totalCount?Math.round(n.doneCount/n.totalCount*100):0;
-  const prot=state.protein[k]||0,pTarget=prof.proteinTarget||180;
   const over=n.overdue||[];
 
   if(trigger==='in_progress' && ctx){
     return {
       mood:'yellow',
-      headline:`Locked in & executing: "${clip(ctx.title,38)}" (Yellow · In Progress).`,
-      body:`I turned this focus active for you, ${name}. Single-task on the next concrete step—tap Complete when finished or ask me if you hit friction.`
+      headline:`You're locked in on "${clip(ctx.title,38)}", ${name}.`,
+      body:`Take it one small step at a time. Tap Complete when you finish, or let me know if you need a hand.`
     };
   }
   if(trigger==='complete' && ctx){
-    const nxtText=n.next?`Up next at ${fmtMin(slotMin(n.next))}: "${n.next.title}".`:'You cleared your remaining blocks!';
     return {
       mood:'green',
-      headline:`Nice lock-in, ${name} — "${clip(ctx.title,40)}" complete.`,
-      body:`You're at ${n.doneCount} of ${n.totalCount} blocks (${pct}%) today. ${nxtText} Keep that calm momentum rolling.`
+      headline:`Nice work, ${name} — you finished "${clip(ctx.title,38)}".`,
+      body:`Take a quick breath, grab a sip of water, and whenever you're ready we can move to what's next.`
     };
   }
   if(trigger==='postpone' && ctx){
     return {
       mood:'yellow',
-      headline:`Adjusted without guilt — shifted "${clip(ctx.title,34)}" +30m.`,
-      body:`No spirals. Take a 2-minute breath or water reset, then lock onto your immediate block at ${fmtMin(slotMin(cur))}.`
+      headline:`No rush, ${name} — we shifted "${clip(ctx.title,34)}" by 30 minutes.`,
+      body:`Take a quick reset and we'll pick it back up when you're ready.`
     };
   }
   if(trigger==='missed' && ctx){
     return {
       mood:'yellow',
-      headline:`Released "${clip(ctx.title,38)}" so you can win right now.`,
-      body:`One missed block doesn't define today. Your fresh immediate focus is "${cur.title}" — start with just 120 seconds.`
+      headline:`All good, ${name} — we cleared "${clip(ctx.title,36)}" so you can focus on right now.`,
+      body:`Let's start fresh with "${cur.title}" — just two calm minutes to get going.`
     };
   }
   if(trigger==='upcoming' && ctx){
     return {
       mood:'indigo',
-      headline:`Heads up, ${name}: "${clip(ctx.title,38)}" starts in ${ctx.minsLeft} min.`,
-      body:`Wrap up your current thought, take a sip of water, and glide into ${ctx.title} at ${fmtMin(slotMin(ctx))}.`
+      headline:`Heads up, ${name} — "${clip(ctx.title,36)}" is coming up soon.`,
+      body:`Wrap up what you're doing and take a breath before we switch gears.`
     };
   }
   if(trigger==='overdue' && over.length){
     return {
       mood:'red',
-      headline:`Gentle check-in: "${clip(over[0].title,40)}" is waiting on you.`,
-      body:`You have ${over.length} overdue item${over.length>1?'s':''}. Start it now (▶ In Progress), mark Complete, postpone +30m, or Skip cleanly.`
+      headline:`Hey ${name}, "${clip(over[0].title,38)}" is still waiting on you.`,
+      body:`Tap Lock In to start it now, or shift it if your day changed.`
     };
   }
   if(trigger==='idle'){
@@ -648,51 +645,42 @@ function generateAuraReadout(trigger,ctx){
       return {
         mood:'yellow',
         headline:`Checking in on "${clip(cur.title,38)}", ${name}.`,
-        body:`You marked this In Progress earlier—how is it moving? Finish the step, mark ✓ Complete, or ask me to break it smaller.`
+        body:`How is it going? Tap Complete when you're done, or tell me if you'd like to break it down.`
       };
     }
     return {
       mood:'red',
-      headline:`Still with me, ${name}? Let's catch your focus right here.`,
-      body:`Before distraction pulls you into a feed, let's do the first 2 minutes of "${cur.title}". Tap In Progress when you begin.`
+      headline:`Still with me, ${name}? Let's gently bring your focus back.`,
+      body:`Start with just two minutes on "${cur.title}" — tap Lock In whenever you're ready.`
     };
   }
 
-  // Default / 'tap' / 'init' dynamic time-of-day voice
+  // Default / 'tap' / 'init' conversational voice
   if(cur&&cur.isInProgress){
     return {
       mood:'yellow',
-      headline:`Currently In Progress (${fmtMin(nowMin())}): "${clip(cur.title,38)}".`,
-      body:`${n.doneCount} of ${n.totalCount} blocks done (${pct}%) · Protein ${prot}g/${pTarget}g. Stay steady inside this active block and tap Complete when done.`
+      headline:`You're currently locked in on "${clip(cur.title,38)}", ${name}.`,
+      body:`Stay steady on this one step and tap Complete when you finish.`
     };
   }
   if(!mDone && nowMin()<720){
     return {
       mood:'indigo',
-      headline:`Good morning, ${name}. Let's ground your mind before the world pulls at you.`,
-      body:`Complete your 2-minute Morning Ignition ritual first (${n.doneCount}/${n.totalCount} blocks locked). I'm right here beside you all day.`
+      headline:`Good morning, ${name}. Let's start the day by clearing our head with a calming breathing exercise.`,
+      body:`Tap Begin Ritual below when you're ready, and we'll ease into your first focus together.`
     };
   }
   if(over.length){
     return {
       mood:'red',
-      headline:`Eyes here, ${name} — ${over.length} block${over.length>1?'s':''} slipped past schedule.`,
-      body:`Your top waiting item is "${over[0].title}". Start it as In Progress, finish it now, push +30m, or Skip to reclaim your focus.`
-    };
-  }
-  if(pct>=100){
-    return {
-      mood:'green',
-      headline:`Full sweep complete, ${name}! All ${n.totalCount} blocks locked in.`,
-      body:`Protein stands at ${prot}g/${pTarget}g. Unplug your screen, enjoy your family tonight, and rest deeply.`
+      headline:`Hey ${name}, "${clip(over[0].title,38)}" is ready for your attention.`,
+      body:`Tap Lock In to start it now, or push it back if you need more time.`
     };
   }
   return {
     mood:'indigo',
-    headline:n.before
-      ? `Ready for ${fmtMin(slotMin(cur))}, ${name} — "${clip(cur.title,40)}".`
-      : `Right now (${fmtMin(nowMin())}): Lock in on "${clip(cur.title,38)}".`,
-    body:`${n.doneCount} of ${n.totalCount} blocks done (${pct}%) · Protein ${prot}g/${pTarget}g. Hover any orb to preview or click to dive into that topic.`
+    headline:`Hey ${name}, ready to focus on "${clip(cur.title,38)}"?`,
+    body:`Tap Lock In above to start, or ask me anything below to adjust your day.`
   };
 }
 
@@ -1252,6 +1240,7 @@ function openQuickScheduleModal(opts){
           </div>
           <div class="row" style="justify-content:flex-end">
             <button class="btn" type="button" data-act="close-modal">Cancel</button>
+            ${agent==='meals'?`<button class="btn" type="button" id="qsSaveRecipeBtn">Save</button>`:''}
             <button class="btn indigo" type="button" id="qsSaveBtn">Add to ${mode==='today'?'Today’s Agenda':selDate}</button>
           </div>
         </div>
@@ -1281,6 +1270,29 @@ function openQuickScheduleModal(opts){
         paintQs();
       };
     });
+
+    const saveRecBtn=$('#qsSaveRecipeBtn');
+    if(saveRecBtn)saveRecBtn.onclick=()=>{
+      capture();
+      const cleanName=title.replace(/^Prep:\s*/i,'').trim()||'Custom Recipe';
+      const origName=(opts.title||'').replace(/^Prep:\s*/i,'').trim();
+      const prof=state.profile=state.profile||{};
+      prof.customDishes=prof.customDishes||[];
+      const existing=prof.customDishes.find(r=>r.name===origName||r.name===cleanName);
+      if(existing){
+        existing.name=cleanName;
+        if(detail&&detail.trim())existing.steps=detail.trim();
+      } else {
+        const newId='cust_'+rid();
+        prof.customDishes.unshift({id:newId,name:cleanName,slot:'Custom',protein:40,cals:400,prep:'20 min',ingredients:[],steps:detail.trim()||'Saved recipe.'});
+        prof.favoriteDishes=prof.favoriteDishes||[];
+        prof.favoriteDishes.unshift(newId);
+      }
+      save();
+      root.innerHTML='';
+      render();
+      toast('Saved recipe "'+cleanName+'"!');
+    };
 
     $('#qsSaveBtn').onclick=()=>{
       capture();
@@ -1328,22 +1340,22 @@ function generateTopicAuraReadout(topicId){
   if(cached)return cached;
   const st=getTopicStatus(topicId);
   const orb=ORBS.find(o=>o.id===topicId)||{label:'Life Lock In',short:'Topic'};
-  const prof=state.profile||{},name=prof.name||'friend';
+  const prof=state.profile||{},name=(prof.name||'friend').split(' (')[0];
   const mood=st.status==='indigo'?'indigo':st.status;
   const prompts={
-    schedule:`Tell me a time block to add, shift, or break down, ${name}. Tap ▶ on any item to mark it In Progress (yellow).`,
-    body:`Your body score stands at ${st.pct}%. Tell me your weight, water intake, or a new workout you want to add.`,
-    meals:`Tell me what you're craving, log protein (e.g. "50g shake"), or name a dish to add directly to your recipes & groceries.`,
-    launch:`Tell me a new business idea, outreach convo, or next milestone for Launch to add straight into your pipeline.`,
-    markets:`Share a ticker symbol or trade P&L (e.g. "Watch AMD at 142" or "+220 NVDA") and I'll log it immediately.`,
-    deals:`Share a product to hunt (e.g. "Hunt Peloton Bike under $400") or a flip profit to track it in Deals.`,
-    diy:`Tell me a repair project or step you want to tackle at home and I'll build your checklist.`,
-    family:`Share a sport or family activity idea (e.g. "Family Beach Pickleball Friday") and I'll add it right to Circle.`
+    schedule:`Hey ${name}, let's shape your day. Tell me an activity or time to add, or tap Lock In on any block below.`,
+    body:`Hey ${name}, let's take care of your body today. Log your water, pick a workout, or tell me how you're moving.`,
+    meals:`Hey ${name}, let's keep your nutrition simple. Log your protein or tell me a dish you'd like to add.`,
+    launch:`Hey ${name}, let's move your #1 venture forward. Share a win, outreach, or next step below.`,
+    markets:`Hey ${name}, stay disciplined with your morning setups. Share a ticker to watch or log a trade below.`,
+    deals:`Hey ${name}, let's keep the deal pipeline focused. Tell me a product to hunt or a flip to track.`,
+    diy:`Hey ${name}, let's tackle one home or auto project step by step. Tell me what you're working on.`,
+    family:`Hey ${name}, let's plan some quality time. Share a family activity or sport idea below.`
   };
   return {
     mood,
-    headline:`${orb.label}: ${st.badge} — ${st.summary}`,
-    body:prompts[topicId]||'Share any update and Aura will save it directly into this topic and your profile.'
+    headline:`${orb.label} · Guided by Aura`,
+    body:prompts[topicId]||`Hey ${name}, share any update below and I'll save it right here for you.`
   };
 }
 
@@ -1378,6 +1390,11 @@ function feedAuraTopic(topicId,text){
     }
     reply=`Body updated! ${actionSummary}`;
   } else if(topicId==='meals'){
+    const urlM=text.match(/https?:\/\/[^\s]+/i);
+    if(urlM){
+      importRecipeFromUrl(urlM[0]);
+      return;
+    }
     const gM=low.match(/^[\+]?\s*(\d+)\s*g\b/) || (low.includes('log')&&low.match(/(\d+)\s*g/));
     if(gM && !low.includes('add ') && !low.includes('recipe') && !low.includes('dish')){
       const g=+gM[1];
@@ -2523,4 +2540,140 @@ function applyOnboardingWizard(){
   triggerAuraReadout('init',null,{speak:p.auraAudio});
   render();
   toast('Your Life Lock In OS is personalized and ready!');
+}
+
+/* ---------- Nurish Web Recipe Importer & Allrecipes "Surprise me" ---------- */
+function extractStepsFromLd(inst){
+  if(!inst)return [];
+  if(typeof inst==='string')return [inst.trim()].filter(Boolean);
+  if(Array.isArray(inst)){
+    let out=[];
+    for(const item of inst){
+      if(typeof item==='string'){if(item.trim())out.push(item.trim());}
+      else if(item&&item.itemListElement){out=out.concat(extractStepsFromLd(item.itemListElement));}
+      else if(item&&item.text){out.push(String(item.text).trim());}
+    }
+    return out.filter(Boolean);
+  }
+  if(inst.itemListElement)return extractStepsFromLd(inst.itemListElement);
+  if(inst.text)return [String(inst.text).trim()].filter(Boolean);
+  return [];
+}
+
+function extractRecipeFromHtml(html,url){
+  const doc=new DOMParser().parseFromString(html,'text/html');
+  let name='',ingredients=[],steps=[],protein=42,prep='20 min';
+  const scripts=Array.from(doc.querySelectorAll('script[type="application/ld+json"]'));
+  for(const s of scripts){
+    try{
+      const data=JSON.parse(s.textContent||'{}');
+      const items=Array.isArray(data)?data:(data['@graph']?data['@graph']:[data]);
+      const rec=items.find(x=>x&&((x['@type']==='Recipe')||(Array.isArray(x['@type'])&&x['@type'].includes('Recipe'))));
+      if(rec){
+        if(rec.name)name=String(rec.name).trim();
+        if(Array.isArray(rec.recipeIngredient))ingredients=rec.recipeIngredient.map(i=>({item:String(i).trim(),cat:'Meat & Seafood'})).filter(i=>i.item);
+        if(rec.recipeInstructions)steps=extractStepsFromLd(rec.recipeInstructions);
+        if(rec.nutrition&&rec.nutrition.proteinContent){
+          const pm=String(rec.nutrition.proteinContent).match(/\d+/);
+          if(pm)protein=+pm[0];
+        }
+        break;
+      }
+    }catch(e){}
+  }
+  if(!name){
+    const og=doc.querySelector('meta[property="og:title"]');
+    const h1=doc.querySelector('h1');
+    name=(h1&&h1.textContent.trim())||(og&&og.getAttribute('content')&&og.getAttribute('content').trim())||(doc.title||'').split('|')[0].split('-')[0].trim();
+  }
+  if(!ingredients.length){
+    const ingEls=doc.querySelectorAll('.mntl-structured-ingredients__list-item,.ingredients-item-name,[class*="ingredient"] li');
+    ingredients=Array.from(ingEls).map(el=>({item:el.textContent.replace(/\s+/g,' ').trim(),cat:'Meat & Seafood'})).filter(i=>i.item);
+  }
+  if(!steps.length){
+    const stepEls=doc.querySelectorAll('.mntl-sc-block-group--LI,.instructions-section-item,[class*="instruction"] li,[class*="direction"] li');
+    steps=Array.from(stepEls).map(el=>el.textContent.replace(/\s+/g,' ').trim()).filter(Boolean);
+  }
+  return {name,ingredients,steps,protein,prep,url};
+}
+
+async function fetchUrlHtml(url){
+  const proxies=[
+    async u=>{const r=await fetch('https://corsproxy.io/?url='+encodeURIComponent(u));return r.ok?await r.text():'';},
+    async u=>{const r=await fetch('https://api.allorigins.win/get?url='+encodeURIComponent(u));if(!r.ok)return '';const j=await r.json();return j&&j.contents?j.contents:'';},
+    async u=>{const r=await fetch('https://api.allorigins.win/raw?url='+encodeURIComponent(u));return r.ok?await r.text():'';}
+  ];
+  for(const p of proxies){
+    try{const html=await p(url);if(html&&html.length>200)return html;}catch(e){}
+  }
+  return '';
+}
+
+async function importRecipeFromUrl(url){
+  toast('Importing recipe from web…');
+  let rec=null;
+  const html=await fetchUrlHtml(url);
+  if(html)rec=extractRecipeFromHtml(html,url);
+  if(!rec||!rec.name){
+    const slug=url.replace(/\/+$/,'').split('/').pop().replace(/-\d+$/,'').replace(/-/g,' ');
+    rec={
+      name:slug?slug.replace(/\b\w/g,c=>c.toUpperCase()):'Web Recipe',
+      ingredients:[{item:'See recipe link for full ingredients',cat:'Meat & Seafood'}],
+      steps:['Open "Go to Recipe" to view full prep steps.'],
+      protein:40,prep:'20 min',url
+    };
+  }
+  const prof=state.profile=state.profile||{};
+  const newId='cust_'+rid();
+  const newDish={
+    id:newId,name:rec.name,slot:'Web Recipe',protein:rec.protein||40,cals:(rec.protein||40)*10,
+    prep:rec.prep||'20 min',ingredients:rec.ingredients,steps:rec.steps.length?rec.steps:'Open recipe link for steps.',url:rec.url
+  };
+  prof.customDishes=prof.customDishes||[];
+  prof.customDishes.unshift(newDish);
+  prof.favoriteDishes=prof.favoriteDishes||[];
+  if(prof.favoriteDishes.indexOf(newId)<0)prof.favoriteDishes.unshift(newId);
+  save();render();
+  toast('Added "'+rec.name+'"!');
+}
+
+async function surpriseNurishRecipe(category){
+  const hubUrl='https://www.allrecipes.com/high-protein-recipes-12034626';
+  toast('Searching Allrecipes for a '+category+' recipe…');
+  try{
+    const res=await fetch('https://api.allorigins.win/raw?url='+encodeURIComponent(hubUrl));
+    if(res.ok){
+      const html=await res.text();
+      const doc=new DOMParser().parseFromString(html,'text/html');
+      const links=Array.from(doc.querySelectorAll('a[href*="/recipe/"]')).map(a=>({
+        href:a.href||a.getAttribute('href')||'',
+        text:(a.textContent||'').trim()
+      })).filter(x=>x.href&&x.text);
+      const catLow=(category||'').toLowerCase();
+      const filtered=links.filter(x=>x.text.toLowerCase().includes(catLow));
+      const pool=filtered.length?filtered:links;
+      if(pool.length){
+        const pick=pool[Math.floor(Math.random()*pool.length)];
+        await importRecipeFromUrl(pick.href);
+        return;
+      }
+    }
+  }catch(e){}
+  const fallbackPool={
+    Breakfast:[{name:'High-Protein Egg White & Turkey Muffins',protein:34,prep:'20 min',ingredients:[{item:'Egg whites',cat:'Dairy & Eggs'},{item:'Lean ground turkey',cat:'Meat & Seafood'},{item:'Spinach',cat:'Produce'}],steps:['Preheat oven to 350°F.','Brown turkey and mix with egg whites and spinach.','Bake 18 minutes in muffin tin.'],url:hubUrl}],
+    Lunch:[{name:'High-Protein Chicken Quinoa Bowl',protein:46,prep:'20 min',ingredients:[{item:'Chicken breast',cat:'Meat & Seafood'},{item:'Quinoa',cat:'Pantry'},{item:'Black beans',cat:'Pantry'}],steps:['Cook quinoa according to package.','Grill seasoned chicken breast and slice.','Assemble bowl with black beans.'],url:hubUrl}],
+    Dinner:[{name:'High-Protein Garlic Herb Salmon',protein:48,prep:'22 min',ingredients:[{item:'Salmon fillets',cat:'Meat & Seafood'},{item:'Garlic & lemon',cat:'Produce'},{item:'Asparagus',cat:'Produce'}],steps:['Season salmon with garlic and herbs.','Roast salmon and asparagus at 400°F for 15 minutes.'],url:hubUrl}],
+    Snack:[{name:'Greek Yogurt Berry Protein Parfait',protein:32,prep:'5 min',ingredients:[{item:'Nonfat Greek yogurt',cat:'Dairy & Eggs'},{item:'Mixed berries',cat:'Produce'},{item:'Chia seeds',cat:'Pantry'}],steps:['Layer Greek yogurt with berries and chia seeds.'],url:hubUrl}],
+    Dessert:[{name:'High-Protein Chocolate Cottage Cheese Mousse',protein:28,prep:'5 min',ingredients:[{item:'Cottage cheese',cat:'Dairy & Eggs'},{item:'Cocoa powder',cat:'Pantry'},{item:'Maple syrup',cat:'Pantry'}],steps:['Blend cottage cheese, cocoa powder, and maple syrup until smooth.','Chill 15 minutes before serving.'],url:hubUrl}]
+  };
+  const list=fallbackPool[category]||fallbackPool.Dinner;
+  const pick=list[Math.floor(Math.random()*list.length)];
+  const prof=state.profile=state.profile||{};
+  const newId='cust_'+rid();
+  prof.customDishes=prof.customDishes||[];
+  prof.customDishes.unshift(Object.assign({id:newId,slot:category,cals:pick.protein*10},pick));
+  prof.favoriteDishes=prof.favoriteDishes||[];
+  if(prof.favoriteDishes.indexOf(newId)<0)prof.favoriteDishes.unshift(newId);
+  save();render();
+  toast('Added "'+pick.name+'"!');
 }
