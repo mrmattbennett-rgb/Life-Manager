@@ -1,12 +1,12 @@
 {
   "name": "LIFE LOCK IN — The Adaptive Path",
   "short_name": "Life Lock In",
-  "description": "Personal AI Chief of Staff & 8-Agent Life OS — The Adaptive Path",
+  "description": "Personal AI Guide Aura & Multi-Agent Life OS — The Adaptive Path",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#2B2B2B",
-  "theme_color": "#2B2B2B",
+  "background_color": "#121417",
+  "theme_color": "#121417",
   "icons": [
     {
       "src": "./icon.svg",

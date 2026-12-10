@@ -4,6 +4,9 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const pad=n=>String(n).padStart(2,'0');
 const dkey=d=>{d=d||new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());};
+const parseYmd=s=>{const p=String(s||'').split('-');return p.length===3?new Date(+p[0],+p[1]-1,+p[2]):new Date();};
+const addDaysYmd=(ymd,delta)=>{const d=parseYmd(ymd||dkey());d.setDate(d.getDate()+(+delta||0));return dkey(d);};
+const weekDatesFor=ymd=>{const d=parseYmd(ymd||dkey());const start=new Date(d.getFullYear(),d.getMonth(),d.getDate()-d.getDay());return [0,1,2,3,4,5,6].map(i=>{const x=new Date(start);x.setDate(start.getDate()+i);return dkey(x);});};
 const wkey=d=>{d=d||new Date();const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return dkey(x);};
 const mins=t=>{const p=String(t||'06:00').split(':');return (+p[0])*60+(+p[1]||0);};
 const nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes();};
@@ -12,11 +15,181 @@ const fmtClock=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return pad(Math.floor
 const clip=(s,n)=>String(s||'').length>n?String(s||'').slice(0,n-1).trimEnd()+'…':String(s||'');
 const timeAgo=ts=>{const m=Math.round((Date.now()-ts)/60000);if(m<1)return 'just now';if(m<60)return m+'m ago';const h=Math.round(m/60);if(h<24)return h+'h ago';return new Date(ts).toLocaleDateString('en-US',{month:'short',day:'numeric'});};
 const clockOf=ts=>new Date(ts).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+const svgUri=s=>'data:image/svg+xml;utf8,'+encodeURIComponent(s.trim());
+
+/* ---------- Aura Presets & Circular Topic Orb Artwork ---------- */
+const AVATAR_PRESETS=[
+  {
+    id:'aura_nebula',name:'Indigo Sage',desc:'Luminous indigo presence',
+    src:svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+      <defs>
+        <radialGradient id="g1" cx="40%" cy="30%" r="75%"><stop offset="0%" stop-color="#818CF8"/><stop offset="55%" stop-color="#4338CA"/><stop offset="100%" stop-color="#141628"/></radialGradient>
+        <linearGradient id="g2" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#C7D2FE"/><stop offset="100%" stop-color="#6366F1"/></linearGradient>
+      </defs>
+      <circle cx="100" cy="100" r="100" fill="url(#g1)"/>
+      <circle cx="100" cy="100" r="76" fill="none" stroke="rgba(199,210,254,0.28)" stroke-width="2" stroke-dasharray="10 8"/>
+      <circle cx="100" cy="76" r="28" fill="url(#g2)"/>
+      <path d="M52 162 C55 124 145 124 148 162 Z" fill="url(#g2)" opacity="0.92"/>
+      <circle cx="145" cy="52" r="7" fill="#A5B4FC" opacity="0.8"/>
+      <circle cx="54" cy="60" r="4" fill="#E0E7FF" opacity="0.7"/>
+    </svg>`)
+  },
+  {
+    id:'aura_emblem',name:'Adaptive Path',desc:'Life Lock In emblem',
+    src:svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+      <defs>
+        <radialGradient id="bg" cx="50%" cy="40%" r="70%"><stop offset="0%" stop-color="#312E81"/><stop offset="100%" stop-color="#1E1E24"/></radialGradient>
+      </defs>
+      <circle cx="100" cy="100" r="100" fill="url(#bg)"/>
+      <path d="M126 39 C139 43 151 48 161 53 C162 72 160 91 154 108" fill="none" stroke="#6366F1" stroke-width="11" stroke-linecap="round"/>
+      <path d="M62 46 C53 49 45 51 39 54 C38 86 45 117 65 137 C83 153 113 149 126 128 C135 114 132 94 118 83" fill="none" stroke="#E87A5D" stroke-width="11.5" stroke-linecap="round"/>
+      <path d="M124 72 C124 47 121 25 100 25 C79 25 75 48 75 72 C75 96 61 112 76 129" fill="none" stroke="#F08B6D" stroke-width="11.5" stroke-linecap="round"/>
+      <path d="M68 96 C73 74 97 64 119 72 C141 80 151 106 141 131 C134 147 121 159 106 167" fill="none" stroke="#818CF8" stroke-width="11.5" stroke-linecap="round"/>
+      <circle cx="100" cy="98" r="8.5" fill="#E87A5D"/>
+      <path d="M95.5 103 L92.5 121 L107.5 121 L104.5 103 Z" fill="#E87A5D"/>
+    </svg>`)
+  },
+  {
+    id:'aura_wave',name:'Voice Pulse',desc:'Resonant indigo audio sphere',
+    src:svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+      <defs>
+        <radialGradient id="wg" cx="50%" cy="50%" r="70%"><stop offset="0%" stop-color="#6366F1"/><stop offset="65%" stop-color="#312E81"/><stop offset="100%" stop-color="#0F1021"/></radialGradient>
+      </defs>
+      <circle cx="100" cy="100" r="100" fill="url(#wg)"/>
+      <circle cx="100" cy="100" r="70" fill="none" stroke="#818CF8" stroke-width="2" opacity="0.5"/>
+      <g stroke="#E0E7FF" stroke-width="9" stroke-linecap="round">
+        <line x1="56" y1="86" x2="56" y2="114"/><line x1="78" y1="68" x2="78" y2="132"/><line x1="100" y1="52" x2="100" y2="148"/><line x1="122" y1="68" x2="122" y2="132"/><line x1="144" y1="86" x2="144" y2="114"/>
+      </g>
+    </svg>`)
+  },
+  {
+    id:'aura_dawn',name:'Desert Horizon',desc:'Calm indigo sky & sun',
+    src:svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+      <defs>
+        <linearGradient id="sky" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#1E1B4B"/><stop offset="60%" stop-color="#4338CA"/><stop offset="100%" stop-color="#E87A5D"/></linearGradient>
+      </defs>
+      <circle cx="100" cy="100" r="100" fill="url(#sky)"/>
+      <circle cx="100" cy="108" r="34" fill="#FDBA74" opacity="0.92"/>
+      <path d="M10 144 Q60 118 106 138 T192 134 L200 200 L0 200 Z" fill="#1F2437"/>
+      <path d="M0 162 Q80 144 150 158 T200 154 L200 200 L0 200 Z" fill="#141724"/>
+    </svg>`)
+  },
+  {
+    id:'aura_serene',name:'Calm Zenith',desc:'Mindful focus halo',
+    src:svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+      <defs>
+        <radialGradient id="zg" cx="50%" cy="35%" r="70%"><stop offset="0%" stop-color="#A5B4FC"/><stop offset="50%" stop-color="#4F46E5"/><stop offset="100%" stop-color="#191928"/></radialGradient>
+      </defs>
+      <circle cx="100" cy="100" r="100" fill="url(#zg)"/>
+      <path d="M100 36 C116 62 126 84 100 116 C74 84 84 62 100 36 Z" fill="#EEF2FF" opacity="0.92"/>
+      <path d="M52 122 C74 108 92 114 100 132 C108 114 126 108 148 122 C132 146 116 154 100 154 C84 154 68 146 52 122 Z" fill="#C7D2FE" opacity="0.85"/>
+    </svg>`)
+  },
+  {
+    id:'aura_prism',name:'Starlight Spark',desc:'Electric indigo clarity',
+    src:svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+      <defs>
+        <radialGradient id="pg" cx="50%" cy="50%" r="70%"><stop offset="0%" stop-color="#818CF8"/><stop offset="60%" stop-color="#3730A3"/><stop offset="100%" stop-color="#111222"/></radialGradient>
+      </defs>
+      <circle cx="100" cy="100" r="100" fill="url(#pg)"/>
+      <path d="M100 32 L116 84 L168 100 L116 116 L100 168 L84 116 L32 100 L84 84 Z" fill="#E0E7FF"/>
+      <circle cx="100" cy="100" r="14" fill="#4F46E5"/>
+    </svg>`)
+  }
+];
+
+const ORBS=[
+  {
+    id:'schedule',label:'Schedule',short:'Schedule',
+    img:svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+      <rect width="120" height="120" rx="60" fill="#232838"/>
+      <circle cx="60" cy="60" r="34" fill="none" stroke="#A5B4FC" stroke-width="5"/>
+      <path d="M60 38 V61 L75 70" fill="none" stroke="#EDF2EB" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="60" cy="60" r="4.5" fill="#818CF8"/>
+    </svg>`)
+  },
+  {
+    id:'body',label:'Body & Fitness',short:'Body',
+    img:svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+      <rect width="120" height="120" rx="60" fill="#1F2E2B"/>
+      <g fill="none" stroke="#EDF2EB" stroke-width="6" stroke-linecap="round">
+        <line x1="34" y1="60" x2="86" y2="60"/>
+        <rect x="24" y="43" width="12" height="34" rx="4" fill="#58B987" stroke="none"/>
+        <rect x="84" y="43" width="12" height="34" rx="4" fill="#58B987" stroke="none"/>
+        <rect x="16" y="49" width="7" height="22" rx="3" fill="#A7F3D0" stroke="none"/>
+        <rect x="97" y="49" width="7" height="22" rx="3" fill="#A7F3D0" stroke="none"/>
+      </g>
+      <path d="M36 86 Q60 72 84 86" fill="none" stroke="#34D399" stroke-width="4" stroke-linecap="round" opacity="0.8"/>
+    </svg>`)
+  },
+  {
+    id:'meals',label:'Nurish',short:'Nurish',
+    img:svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+      <rect width="120" height="120" rx="60" fill="#2D2421"/>
+      <path d="M26 62 C26 84 42 94 60 94 C78 94 94 84 94 62 Z" fill="#E87A5D"/>
+      <ellipse cx="60" cy="61" rx="34" ry="8" fill="#FDBA74"/>
+      <circle cx="48" cy="54" r="9" fill="#58B987"/>
+      <circle cx="64" cy="51" r="10" fill="#EDF2EB"/>
+      <circle cx="75" cy="56" r="7" fill="#F59E0B"/>
+      <path d="M48 33 Q52 24 48 18 M62 31 Q66 22 62 16 M76 33 Q80 24 76 18" fill="none" stroke="#EDF2EB" stroke-width="3.5" stroke-linecap="round" opacity="0.75"/>
+    </svg>`)
+  },
+  {
+    id:'launch',label:'Career & Ventures',short:'Career',
+    img:svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+      <rect width="120" height="120" rx="60" fill="#25273B"/>
+      <path d="M60 22 C74 36 78 58 72 78 L48 78 C42 58 46 36 60 22 Z" fill="#818CF8"/>
+      <path d="M48 64 L34 78 L48 76 Z M72 64 L86 78 L72 76 Z" fill="#E87A5D"/>
+      <circle cx="60" cy="48" r="7" fill="#EDF2EB"/>
+      <path d="M53 82 L60 99 L67 82 Z" fill="#F59E0B"/>
+    </svg>`)
+  },
+  {
+    id:'markets',label:'Markets',short:'Markets',
+    img:svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+      <rect width="120" height="120" rx="60" fill="#1F2933"/>
+      <path d="M24 84 L48 62 L66 72 L94 36" fill="none" stroke="#22C55E" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <polyline points="78,36 94,36 94,52" fill="none" stroke="#22C55E" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="28" y="88" width="10" height="10" rx="2" fill="#6366F1"/>
+      <rect x="46" y="78" width="10" height="20" rx="2" fill="#818CF8"/>
+      <rect x="64" y="82" width="10" height="16" rx="2" fill="#6366F1"/>
+    </svg>`)
+  },
+  {
+    id:'deals',label:'Deals & Flip',short:'Deals',
+    img:svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+      <rect width="120" height="120" rx="60" fill="#2D2920"/>
+      <path d="M32 32 L62 32 L92 62 L62 92 L32 62 Z" fill="#F59E0B"/>
+      <circle cx="47" cy="47" r="6" fill="#2D2920"/>
+      <path d="M62 52 L66 60 L74 62 L68 68 L69 76 L62 72 L55 76 L56 68 L50 62 L58 60 Z" fill="#EDF2EB"/>
+    </svg>`)
+  },
+  {
+    id:'diy',label:'Home & Auto DIY',short:'Home',
+    img:svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+      <rect width="120" height="120" rx="60" fill="#232B35"/>
+      <path d="M24 58 L60 28 L96 58 V92 H24 Z" fill="#4A607A" opacity="0.45"/>
+      <path d="M24 58 L60 28 L96 58" fill="none" stroke="#93C5FD" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M74 44 A14 14 0 0 0 54 62 L38 78 A5 5 0 0 0 45 85 L61 69 A14 14 0 0 0 79 49 L71 57 L65 51 Z" fill="#EDF2EB"/>
+    </svg>`)
+  },
+  {
+    id:'family',label:'Family & Sports',short:'Family',
+    img:svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+      <rect width="120" height="120" rx="60" fill="#2E2228"/>
+      <circle cx="44" cy="46" r="11" fill="#F08B6D"/>
+      <path d="M26 86 C26 66 62 66 62 86 Z" fill="#E87A5D"/>
+      <circle cx="76" cy="52" r="9.5" fill="#A5B4FC"/>
+      <path d="M60 86 C60 70 92 70 92 86 Z" fill="#818CF8"/>
+      <circle cx="60" cy="30" r="6" fill="#FDE68A"/>
+    </svg>`)
+  }
+];
 
 /* ---------- Agent Network Definition ---------- */
-const ORDER=['anchor','spark','body','ticker','scout','wrench','launch','circle'];
+const ORDER=['anchor','spark','body','meals','ticker','scout','wrench','launch','circle'];
 const AG={
-  chief:{name:'Chief',role:'Chief of Staff & Orchestrator'},
+  aura:{name:'Aura',role:'Personal Guide & Daily Voice'},
   anchor:{
     name:'Anchor',role:'Structure, Calendar & Focus Shield',
     owns:'Wake-to-bed daily schedule, Big 3, Focus Timer, Social Media Budget, and distraction Parking Lot.',
@@ -30,10 +203,16 @@ const AG={
     style:'Grounded, energizing coach. Remind the user of their family, core values, and mission.'
   },
   body:{
-    name:'Body',role:'Workouts, High-Protein Meals & Grocery List',
-    owns:'Forced wellbeing exercises, tailored workouts, protein-focused recipes, weekly meal plan, and aisle-sorted grocery list.',
-    watches:'Daily protein target, hydration, workout completion, and sleep window.',
-    style:'Practical trainer & nutritionist. High-protein early, zero-friction recipes, family-friendly dinners.'
+    name:'Body',role:'Workouts, Movement & Hydration',
+    owns:'Forced wellbeing exercises, tailored daily workouts, court agility, hydration targets, and sleep protection.',
+    watches:'Workout completion, daily water intake, physical energy resets, and sleep window.',
+    style:'Practical trainer. Prime dopamine with movement and morning sunlight.'
+  },
+  meals:{
+    name:'Nourish',role:'High-Protein Meals, Recipes & Groceries',
+    owns:'Protein-focused meal plans, favorite recipes, daily protein targets, and aisle-sorted weekly shopping lists.',
+    watches:'Daily protein target, skipped meals, and weekly grocery readiness.',
+    style:'Practical nutrition chef. High-protein early, zero-friction family dinners.'
   },
   ticker:{
     name:'Ticker',role:'Morning Stock Market Insights & Trade Discipline',
@@ -72,6 +251,7 @@ const AG={
     style:'Strict calendar guardian.'
   }
 };
+AG.chief=AG.aura; // Compatibility alias for stored history items
 
 /* ---------- Program Packs for Public / Multi-User Personalization ---------- */
 const PROGRAM_PACKS=[
@@ -87,7 +267,7 @@ const DAY_NAMES=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const GAP_POOL=[
   {id:'gf_weekend_morn',minStart:360,minEnd:510,title:'Weekend Morning Mobility, Coffee & Family Slow Start',detail:'Markets are closed—enjoy a screen-free morning walk, stretch, and coffee with your partner and kids.',agent:'circle'},
   {id:'gf_morn_strategy',minStart:360,minEnd:540,title:'Venture Strategy, Weekly Review & Deep Reading',detail:'Use this open morning window for high-leverage thinking, book/industry reading, or refining your #1 venture offer.',agent:'launch'},
-  {id:'gf_mid_outreach',minStart:540,minEnd:750,title:'Warm Network Follow-Ups & Pipeline Builder',detail:'Send 3 quick voice notes or messages to partners, founders, or clients and log them on the Ventures tab.',agent:'launch'},
+  {id:'gf_mid_outreach',minStart:540,minEnd:750,title:'Warm Network Follow-Ups & Pipeline Builder',detail:'Send 3 quick voice notes or messages to partners, founders, or clients and log them on the Career tab.',agent:'launch'},
   {id:'gf_aft_recovery',minStart:750,minEnd:990,title:'Active Recovery, Practice Drill or Parking Lot Sprint',detail:'No DIY scheduled today—get 30 mins of pickleball/golf/court practice or clear 3 items from your distraction Parking Lot.',agent:'body'},
   {id:'gf_eve_connect',minStart:990,minEnd:1350,title:'Unplugged Family & Personal Recharge Window',detail:'Phones away—board games, evening walk, or 1-on-1 conversation at home.',agent:'circle'}
 ];
@@ -103,7 +283,7 @@ const SLOTS=[
     fallback:{title:'Weekend Morning Mobility, Coffee & Family Slow Start',detail:'Stock market is closed on weekends—enjoy morning light, mobility, and coffee with family.',agent:'circle'}
   },
   {id:'workout',t:'07:45',dur:45,days:[0,1,2,3,4,5,6],title:'Forced Workout & Morning Sunlight',detail:'40-min strength, conditioning, or court movement to prime energy and focus.',agent:'body'},
-  {id:'breakfast',t:'08:30',dur:30,days:[0,1,2,3,4,5,6],title:'High-Protein Breakfast (50g+ protein) & Big 3',detail:'Eggs, cottage cheese, Greek yogurt, or shake. Lock in today’s Big 3 outcomes with Anchor.',agent:'body'},
+  {id:'breakfast',t:'08:30',dur:30,days:[0,1,2,3,4,5,6],title:'High-Protein Breakfast (50g+ protein) & Big 3',detail:'Eggs, cottage cheese, Greek yogurt, or shake. Lock in today’s Big 3 outcomes with Aura.',agent:'meals'},
   {id:'deep1',t:'09:00',dur:105,days:[0,1,2,3,4,5,6],title:'Deep Block 1: #1 Venture / Career Revenue Action',detail:'Phone out of reach. Send 5 high-value outreach messages or ship the next piece of your active venture.',agent:'launch',deep:true},
   {id:'reset1',t:'10:45',dur:15,days:[0,1,2,3,4,5,6],title:'10-Minute Movement & Dopamine Reset',detail:'Pushups, walk, cold water, empty stray thoughts into the Parking Lot.',agent:'anchor'},
   {
@@ -111,9 +291,9 @@ const SLOTS=[
     title:'Time-Boxed Deal Hunt / Reseller & Flip Ops',
     detail:'45-min cap: check Scout targets on FB Marketplace, OfferUp, eBay, Slickdeals, or list inventory.',
     agent:'scout',deep:true,
-    fallback:{title:'Sunday Family Outing Prep & Weekly Meal/Grocery Lock',detail:'Review Body weekly meal plan and prep for an unplugged Sunday afternoon with family.',agent:'body'}
+    fallback:{title:'Sunday Family Outing Prep & Weekly Meal/Grocery Lock',detail:'Review Nourish weekly meal plan and prep for an unplugged Sunday afternoon with family.',agent:'meals'}
   },
-  {id:'lunch',t:'12:00',dur:60,days:[0,1,2,3,4,5,6],title:'High-Protein Lunch (55g protein) — Screen-Free',detail:'Chicken, steak, salmon, or tuna bowl. Eat away from the desk.',agent:'body'},
+  {id:'lunch',t:'12:00',dur:60,days:[0,1,2,3,4,5,6],title:'High-Protein Lunch (55g protein) — Screen-Free',detail:'Chicken, steak, salmon, or tuna bowl. Eat away from the desk.',agent:'meals'},
   {id:'deep2',t:'13:00',dur:90,days:[1,2,3,4,5],title:'Deep Block 2: Build, Partnership Calls or Execution',detail:'Move your primary venture or project one tangible stage forward.',agent:'launch',deep:true,
     fallback:{title:'Weekend Family Adventure / Sports Match',detail:'Extended weekend window for golf, pickleball, desert hike, or pool time with the family.',agent:'circle'}
   },
@@ -126,11 +306,11 @@ const SLOTS=[
   },
   {id:'scroll',t:'15:30',dur:30,days:[0,1,2,3,4,5,6],title:'Scheduled Social Media Window (Inside Budget)',detail:'Guilt-free scroll or sports highlights inside your daily social budget.',agent:'anchor'},
   {id:'family_sport',t:'16:00',dur:105,days:[0,1,2,3,4,5,6],title:'Family Bonding & Sports Block',detail:'Play your favorite sports or outdoor activities with family and kids.',agent:'circle'},
-  {id:'dinner_prep',t:'17:45',dur:45,days:[0,1,2,3,4,5,6],title:'High-Protein Dinner Prep Together',detail:'Cook tonight’s selected Body recipe. Phones go in the basket.',agent:'body'},
+  {id:'dinner_prep',t:'17:45',dur:45,days:[0,1,2,3,4,5,6],title:'High-Protein Dinner Prep Together',detail:'Cook tonight’s selected Nourish recipe. Phones go in the basket.',agent:'meals'},
   {id:'dinner',t:'18:30',dur:75,days:[0,1,2,3,4,5,6],title:'Family Dinner — Highs, Lows & Gratitude',detail:'Ask everyone for one win and one highlight from today.',agent:'circle'},
   {id:'bed_daughter',t:'19:45',dur:30,days:[0,1,2,3,4,5,6],title:'Kids Evening Routine & Story / Family Wind-Down',detail:'Full presence—reading, conversation, lights down.',agent:'circle'},
   {id:'wife_son',t:'20:15',dur:45,days:[0,1,2,3,4,5,6],title:'Partner Connection & Evening Tea',detail:'Unwind and connect 1-on-1 without screens.',agent:'circle'},
-  {id:'debrief',t:'21:00',dur:45,days:[0,1,2,3,4,5,6],title:'Chief Evening Debrief & Tomorrow’s Lock',detail:'Log wins, review discipline, clear Parking Lot, set tomorrow’s Big 3.',agent:'anchor'},
+  {id:'debrief',t:'21:00',dur:45,days:[0,1,2,3,4,5,6],title:'Aura Evening Debrief & Tomorrow’s Lock',detail:'Log wins, review discipline, clear Parking Lot, set tomorrow’s Big 3.',agent:'anchor'},
   {id:'lights',t:'21:45',dur:30,days:[0,1,2,3,4,5,6],title:'Phone on Charger Outside Bedroom & Lights Out',detail:'Protect sleep so tomorrow’s wake-up is automatic.',agent:'body'}
 ];
 
@@ -243,7 +423,7 @@ const AFFIRMATIONS=[
 
 const REFLECTIONS=[
   'What is the ONE outcome today that would make tonight’s dinner feel completely earned?',
-  'Where did my attention leak yesterday, and what boundary will Anchor & Shield enforce today?',
+  'Where did my attention leak yesterday, and what boundary will Aura & Anchor enforce today?',
   'Who is one person from my network I can genuinely help or reconnect with before noon?',
   'If I try to do 10 things today I will do zero. What am I consciously saying NO to today?'
 ];
@@ -273,7 +453,7 @@ const FAMILY_IDEAS=[
 const INTEGRATIONS=[
   {
     id:'gcalendar',name:'Google Calendar',cat:'Google Workspace',
-    agents:['chief','anchor','circle','body'],
+    agents:['aura','anchor','circle','body'],
     desc:'Read schedule conflicts, write wake-to-bed blocks, workouts & family sports, and modify block times when your day shifts.',
     placeholder:'Primary Google Calendar email (e.g. you@gmail.com)',
     readDesc:'Read existing meetings, kids school events & conflicts',
@@ -282,7 +462,7 @@ const INTEGRATIONS=[
   },
   {
     id:'gsheets',name:'Google Sheets',cat:'Google Workspace',
-    agents:['ticker','scout','body','launch'],
+    agents:['ticker','scout','meals','launch'],
     desc:'Read stock watchlists & reseller cost basis; write morning trade P&L, flip inventory, monthly BD income, and grocery rows.',
     placeholder:'Google Sheet URL or Account Email',
     readDesc:'Read watchlist levels, inventory cost basis & monthly targets',
@@ -291,16 +471,16 @@ const INTEGRATIONS=[
   },
   {
     id:'gdocs',name:'Google Docs',cat:'Google Workspace',
-    agents:['launch','spark','wrench','chief'],
+    agents:['launch','spark','wrench','aura'],
     desc:'Read venture playbooks; write partnership proposals, morning self-reflections, and DIY project guides.',
     placeholder:'Google Docs Workspace Email or Folder URL',
     readDesc:'Read venture notes, partner templates & DIY repair checklists',
-    writeDesc:'Create partnership 1-pagers, reflection logs & Chief summaries',
+    writeDesc:'Create partnership 1-pagers, reflection logs & Aura summaries',
     modDesc:'Append daily reflection entries & update venture stage milestones'
   },
   {
     id:'gmail',name:'Gmail',cat:'Google Workspace',
-    agents:['launch','scout','chief'],
+    agents:['launch','scout','aura'],
     desc:'Read partner replies, Slickdeals/liquidator alerts & eBay receipts; draft and send warm BD outreach emails.',
     placeholder:'Connected Gmail address (e.g. founder@gmail.com)',
     readDesc:'Scan partner replies, deal alerts & reseller purchase receipts',
@@ -309,7 +489,7 @@ const INTEGRATIONS=[
   },
   {
     id:'imessage',name:'Apple Messages (iMessage / SMS)',cat:'Apple & Messaging',
-    agents:['chief','circle','anchor','launch'],
+    agents:['aura','circle','anchor','launch'],
     desc:'Send morning wake-up nudges, quick texts to your partner and kids, sports invites to friends, and partner follow-ups on iPhone & Mac.',
     placeholder:'Partner / Primary Contact Phone (e.g. +17605550199)',
     readDesc:'Read quick check-in replies via iOS Shortcuts bridge',
@@ -336,27 +516,104 @@ const INTEGRATIONS=[
   },
   {
     id:'youtube_ios',name:'YouTube & iOS Reminders',cat:'DIY & Apple Ecosystem',
-    agents:['wrench','body'],
+    agents:['wrench','meals','body'],
     desc:'Pull step-by-step home/auto repair tutorials for Wrench and sync aisle-sorted weekly grocery lists to Apple Reminders.',
-    placeholder:'iOS Reminders List Name (e.g. Steady Groceries & DIY)',
+    placeholder:'iOS Reminders List Name (e.g. Life Lock In Groceries & DIY)',
     readDesc:'Read saved DIY repair videos & completed reminder items',
     writeDesc:'Push weekly grocery list & DIY parts list to iOS Reminders',
     modDesc:'Check off completed repair steps and shopping items'
   }
 ];
 
+const MARKET_KEY_LEVELS=[
+  'Pre-Market High',
+  'Pre-Market Low',
+  'VWAP',
+  'Prev Day High',
+  'Prev Day Low',
+  '15m ORB High',
+  '15m ORB Low',
+  '20 EMA',
+  '50 SMA',
+  '200 SMA',
+  '52-Week High',
+  '52-Week Low'
+];
+
+const LIFETIME_LEVELS=[
+  {id:'base',name:'Base Camp',minAlt:0,minWeeks:0,badge:'🌱',reward:'Start your first daily climb'},
+  {id:'clouds',name:'Cloud Line',minAlt:150,minWeeks:0,badge:'☁️',reward:'Unlock Cosmic Trail flair'},
+  {id:'strato',name:'Stratosphere',minAlt:400,minWeeks:0,badge:'🌤️',reward:'Unlock Golden Moon badge'},
+  {id:'moon',name:'Moon Walker',minAlt:800,minWeeks:1,badge:'🌙',reward:'Unlock Quiet Chime theme'},
+  {id:'mars',name:'Mars Orbit',minAlt:1600,minWeeks:2,badge:'🔴',reward:'Unlock Mars Orbit share frame'},
+  {id:'jupiter',name:'Jupiter Rings',minAlt:3200,minWeeks:4,badge:'🪐',reward:'Unlock Custom Theme Accent'},
+  {id:'saturn',name:'Saturn Drift',minAlt:6000,minWeeks:8,badge:'✨',reward:'Unlock Drift Trail flair'},
+  {id:'orion',name:'Orion Nebula',minAlt:11000,minWeeks:14,badge:'🌌',reward:'Unlock Nebula Aura crest'},
+  {id:'andromeda',name:'Andromeda',minAlt:20000,minWeeks:26,badge:'🚀',reward:'Unlock Voyager Honor Badge'},
+  {id:'max_aura',name:'Max Aura',minAlt:35000,minWeeks:52,badge:'👑',reward:'Ultimate Yearly Climbing Legend'}
+];
+
+const MODULE_CATALOG=[
+  {id:'markets',label:'Investment & Markets',desc:'Watchlist, price/SEC triggers & charts.',route:'markets',sampleTasks:[{title:'Review Morning Watchlist',t:'06:45',dur:30,agent:'ticker'}]},
+  {id:'meals',label:'Food & Nurish',desc:'Protein target, recipes & grocery list.',route:'meals',sampleTasks:[{title:'High-Protein Meal Check',t:'12:00',dur:25,agent:'meals'}]},
+  {id:'body',label:'Health & Movement',desc:'Workouts, hydration & active minutes.',route:'body',sampleTasks:[{title:'Movement & Water Session',t:'07:30',dur:40,agent:'body'}]},
+  {id:'launch',label:'Career & Ventures',desc:'Outreach, deep work & venture pipeline.',route:'launch',sampleTasks:[{title:'Core Venture Focus Block',t:'09:30',dur:60,agent:'launch'}]},
+  {id:'family',label:'Family & Connection',desc:'Present time, sports & family memory log.',route:'family',sampleTasks:[{title:'Unplugged Family Time',t:'16:30',dur:45,agent:'circle'}]},
+  {id:'diy',label:'Projects & Home/Auto DIY',desc:'Repair steps, parts & walkthroughs.',route:'diy',sampleTasks:[{title:'15m Active Project Step',t:'17:30',dur:30,agent:'wrench'}]},
+  {id:'deals',label:'Deals & Flipping',desc:'Reseller targets, ROI & flip inventory.',route:'deals',sampleTasks:[{title:'15m Deal Sweep',t:'14:00',dur:20,agent:'scout'}]},
+  {id:'home',label:'Home Tide',desc:'Quick resets, laundry, dishes & rooms.',route:'home',sampleTasks:[{title:'10-Minute Room Reset',t:'18:15',dur:15,agent:'anchor'}]},
+  {id:'money_admin',label:'Money Admin',desc:'Bills, subscriptions, banking & tax prep.',route:'money_admin',sampleTasks:[{title:'Pay / Audit Upcoming Bills',t:'10:30',dur:20,agent:'anchor'}]},
+  {id:'life_admin',label:'Life Admin',desc:'Appointments, renewals, errands & refills.',route:'life_admin',sampleTasks:[{title:'1 Life-Admin Call or Form',t:'13:30',dur:20,agent:'anchor'}]},
+  {id:'mind',label:'Mind & Regulation',desc:'Mood check-in, breathing & sensory reset.',route:'mind',sampleTasks:[{title:'2-Minute Calm Breath & Reset',t:'11:30',dur:10,agent:'spark'}]},
+  {id:'social',label:'Social & Check-Ins',desc:'Birthdays, friend texts & encouragement.',route:'social',sampleTasks:[{title:'Text 1 Friend or Family Member',t:'15:30',dur:10,agent:'circle'}]},
+  {id:'sleep',label:'Sleep & Wind-Down',desc:'Evening cutoff, screens off & next-day prep.',route:'sleep',sampleTasks:[{title:'Evening Wind-Down & Water',t:'21:15',dur:20,agent:'anchor'}]}
+];
+
+const DEFAULT_INDULGENCES=[
+  {id:'rew_game',title:'Guilt-free gaming',category:'Game',timeBoxMins:15,desc:'Time-boxed play with a gentle wind-down bell.'},
+  {id:'rew_coffee',title:'Favorite coffee or treat',category:'Treat',timeBoxMins:0,desc:'Step out or savor something warm with zero rush.'},
+  {id:'rew_video',title:'Motivational or fun video',category:'Video',timeBoxMins:10,desc:'One 10-minute clip without falling into a rabbit hole.'},
+  {id:'rew_music',title:'Favorite music & stretch',category:'Music',timeBoxMins:15,desc:'Headphones on, eyes resting, let your brain exhale.'},
+  {id:'rew_market',title:'Browse XP Marketplace',category:'Marketplace',timeBoxMins:0,desc:'Spend your earned XP on themes and real-life passes.'}
+];
+
+const MARKETPLACE_ITEMS=[
+  {id:'mp_cosmic',name:'Cosmic Ascent Trail',cost:60,desc:'Glowing chartreuse star trail behind your climber.'},
+  {id:'mp_golden',name:'Golden Moon Beacon',cost:100,desc:'Warm amber-gold halo around the summit moon.'},
+  {id:'mp_rest_token',name:'Rest Day Pass Token',cost:80,desc:'Keep an extra guilt-free Rest Day card in reserve.'},
+  {id:'mp_real_life',name:'Self-Reward Voucher',cost:120,desc:'Mark any real-life indulgence guilt-free for tonight.'},
+  {id:'mp_aurora',name:'Quiet Chime Pack',cost:50,desc:'Soft chime tone on moon arrival when sound is enabled.'}
+];
+
+const SIMULATED_LEADERBOARD=[
+  {name:'Maya R.',level:'Orion Nebula',weeks:16,alt:12400},
+  {name:'Devon K.',level:'Saturn Drift',weeks:9,alt:6450},
+  {name:'Sam T.',level:'Jupiter Rings',weeks:5,alt:3520},
+  {name:'Elena P.',level:'Mars Orbit',weeks:3,alt:1890},
+  {name:'Jordan L.',level:'Moon Walker',weeks:1,alt:910}
+];
+
 const VIEWS=[
-  {id:'today',label:'Today',icon:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'},
-  {id:'chief',label:'Chief',icon:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>'},
-  {id:'body',label:'Body & Meals',icon:'<path d="M6.5 6.5L17.5 17.5"/><path d="M3 10l7-7M14 21l7-7"/><path d="M2 6l4-4M18 22l4-4"/>'},
-  {id:'markets',label:'Markets',icon:'<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>'},
-  {id:'deals',label:'Deals & Flip',icon:'<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>'},
-  {id:'diy',label:'Home & Auto',icon:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>'},
-  {id:'launch',label:'Ventures',icon:'<path d="M7 17L17 7M9 7h8v8"/>'},
-  {id:'family',label:'Family & Sports',icon:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'},
-  {id:'connect',label:'Integrations',icon:'<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>'},
-  {id:'prefs',label:'Preferences',icon:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'},
-  {id:'team',label:'Agents & App',icon:'<circle cx="12" cy="6.5" r="3"/><circle cx="5.5" cy="17" r="3"/><circle cx="18.5" cy="17" r="3"/>'}
+  {id:'today',group:'core',label:'Home · Moon Climb',icon:'<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>'},
+  {id:'rewards',group:'core',label:'Rewards & Levels',icon:'<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>'},
+  {id:'aura',group:'core',label:'Aura Chat',icon:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>'},
+  {id:'schedule',group:'core',label:'Daily Calendar',icon:'<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>'},
+  {id:'body',group:'topics',orbId:'body',label:'Health & Movement',icon:'<path d="M6.5 6.5L17.5 17.5"/><path d="M3 10l7-7M14 21l7-7"/><path d="M2 6l4-4M18 22l4-4"/>'},
+  {id:'meals',group:'topics',orbId:'meals',label:'Food & Nurish',icon:'<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>'},
+  {id:'launch',group:'topics',orbId:'launch',label:'Career & Ventures',icon:'<path d="M7 17L17 7M9 7h8v8"/>'},
+  {id:'markets',group:'topics',orbId:'markets',label:'Investment & Markets',icon:'<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>'},
+  {id:'deals',group:'topics',orbId:'deals',label:'Deals & Flip',icon:'<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>'},
+  {id:'diy',group:'topics',orbId:'diy',label:'Projects & DIY',icon:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>'},
+  {id:'family',group:'topics',orbId:'family',label:'Family & Sports',icon:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'},
+  {id:'home',group:'topics',label:'Home Tide',icon:'<path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/>'},
+  {id:'money_admin',group:'topics',label:'Money Admin',icon:'<rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/>'},
+  {id:'life_admin',group:'topics',label:'Life Admin',icon:'<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>'},
+  {id:'mind',group:'topics',label:'Mind & Regulation',icon:'<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/>'},
+  {id:'social',group:'topics',label:'Social & Check-Ins',icon:'<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/>'},
+  {id:'sleep',group:'topics',label:'Sleep & Wind-Down',icon:'<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>'},
+  {id:'connect',group:'system',label:'Integrations',icon:'<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>'},
+  {id:'prefs',group:'system',label:'Settings',icon:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'},
+  {id:'team',group:'system',label:'Agents & Brand',icon:'<circle cx="12" cy="6.5" r="3"/><circle cx="5.5" cy="17" r="3"/><circle cx="18.5" cy="17" r="3"/>'}
 ];
 
 const QUICK={
@@ -367,13 +624,13 @@ const QUICK={
   deals:{label:'Deal / Flip Idea',text:'Help me evaluate a marketplace flip or deal fast without losing my afternoon.'},
   diy:{label:'Home/Car DIY Guide',text:'Break down my active home/auto DIY project into safe, fast steps.'},
   family:{label:'Family & Sports Tonight',text:'Suggest a great activity or sport for my family this afternoon.'},
-  evening:{label:'Evening Debrief',text:'Review my day across all 8 agents, log what worked, and lock tomorrow’s Big 3.'}
+  evening:{label:'Evening Debrief',text:'Review my day across all domains, log what worked, and lock tomorrow’s Big 3.'}
 };
 
 /* ---------- State Factories (Founder Preset vs. Fresh New User Account) ---------- */
 function founderPreset(email,name){
   return {
-    v:3,updatedAt:0,shift:0,budget:30,
+    v:4,updatedAt:0,shift:0,budget:30,lastClimbDate:dkey(),
     profile:{
       name:name||'Matt',
       email:email||'mrmattbennett@gmail.com',
@@ -398,11 +655,44 @@ function founderPreset(email,name){
       kidsDesc:'Son (12) & Daughter (7)',
       favoriteSports:['Golf','Pickleball','Tennis','Football','Bowling','Basketball'],
       affirmation:'I am a builder, a present father and husband, and I finish what I start today.',
+      avatarType:'preset',
+      avatarPreset:'aura_nebula',
+      avatarData:'',
+      auraAudio:false,
+      auraVoiceName:'',
+      auraVoiceRate:1.0,
+      auraReminders:true,
+      auraReminderMins:10,
+      reducedMotion:false,
+      cutoffTime:'21:45',
+      quietStart:'22:00',
+      quietEnd:'07:00',
+      essentialCap:3,
+      leaderboardOptIn:false,
       onboarded:true,
       showGuide:false
     },
+    lifetimeAltitude:420,
+    xpLedger:[
+      {id:'xp_seed',amount:120,remaining:120,label:'Founder Climb Starter Bonus',earnedAt:Date.now(),expiresAt:Date.now()+180*86400000}
+    ],
+    dailyState:{},
+    taskMeta:{
+      morning:{essential:true,isWellbeing:true,effortXp:20},
+      market_scan:{essential:true,effortXp:45},
+      deep_1:{essential:true,effortXp:50},
+      wind_down:{isRest:true,effortXp:20}
+    },
+    enabledModules:['markets','meals','body','launch','family','diy'],
+    moduleItems:{},
+    customRewards:JSON.parse(JSON.stringify(DEFAULT_INDULGENCES)),
+    marketplaceOwned:[],
+    wellbeingSkips:{},
+    comebackMonths:{},
+    weeklyBonusWeeks:{},
+    metrics:{activeDays:[dkey()],realCompletions:0,trivialCompletions:0,reschedules:0,skips:0,estVsActual:[],lowCapDays:0,restDays:0},
     morningDone:{},
-    big3:{},checks:{},social:{},focus:{},week:{},nudges:{},
+    big3:{},checks:{},inProgress:{},postponed:{},missed:{},deferred:{},microSteps:{},social:{},focus:{},week:{},nudges:{},
     wins:[],parking:[],messages:[],tasks:[],
     whys:[
       {id:'w1',t:'My 12yo son and 7yo daughter are watching how I build and handle setbacks.'},
@@ -412,12 +702,12 @@ function founderPreset(email,name){
     ],whyIdx:0,
     water:{},protein:{},workoutDone:{},
     mealPlan:{Mon:'r1',Tue:'r3',Wed:'r4',Thu:'r5',Fri:'r6',Sat:'r2',Sun:'r4'},
-    groceryChecked:{},customGroceries:[],
+    groceryChecked:{},customGroceries:[],customWorkouts:[],customFamilyIdeas:[],
     tradeRules:{maxTrades:2,maxLoss:250,stopTime:'08:00',checklist:[false,false,false]},
     watchlist:[
-      {id:'tk1',sym:'GOOGL',bias:'Long',level:'Break above pre-market high',note:'Cloud & AI partnership momentum; wait for 5-min opening range.'},
-      {id:'tk2',sym:'NVDA',bias:'Watch',level:'Key VWAP hold after open',note:'High beta—strict stop loss, half size only.'},
-      {id:'tk3',sym:'SPY',bias:'Macro',level:'Opening 15-min range',note:'Gauge broad market trend before taking any individual setup.'}
+      {id:'tk1',sym:'GOOGL',bias:'Long',level:'Pre-Market High',keyLevel:'Pre-Market High',priceDir:'above',targetPrice:'',events:['key_level','news'],notify:true,note:''},
+      {id:'tk2',sym:'NVDA',bias:'Watch',level:'VWAP',keyLevel:'VWAP',priceDir:'above',targetPrice:'',events:['key_level','news','sec'],notify:true,note:''},
+      {id:'tk3',sym:'SPY',bias:'Macro',level:'15m ORB High',keyLevel:'15m ORB High',priceDir:'above',targetPrice:'',events:['key_level'],notify:true,note:''}
     ],
     trades:[
       {id:'tr1',date:dkey(),sym:'GOOGL',side:'Long',pnl:185,setup:'Opening range breakout + volume, closed before 7:30 AM PT'}
@@ -464,7 +754,7 @@ function founderPreset(email,name){
       }
     ],
     ventures:[
-      {id:'v1',name:'Life Lock In — AI Chief of Staff for ADHD & Mental Health',stage:1,next:'Run 14-day self-dogfooding in Palm Springs + interview 5 ADHD founders.',active:true},
+      {id:'v1',name:'Life Lock In — Aura Personal AI & Mental Health OS',stage:1,next:'Run 14-day self-dogfooding in Palm Springs + interview 5 ADHD founders.',active:true},
       {id:'v2',name:'Fractional BD & Strategic Partnerships Advisory (Ex-Google)',stage:2,next:'Send 5 warm outreach messages to Series A/B founders needing tech partnerships.',active:false},
       {id:'v3',name:'Desert Curated Reseller & Deal Affiliate Brand',stage:1,next:'Post 3 high-margin items from this week’s deal hunt + affiliate links.',active:false}
     ],
@@ -482,17 +772,17 @@ function founderPreset(email,name){
       imessage:{linked:false,account:'',read:true,write:true,modify:true,lastSync:0},
       whatsapp:{linked:false,account:'',read:true,write:true,modify:true,lastSync:0},
       facebook:{linked:false,account:'Palm Springs, CA 92262 (25 mi)',read:true,write:true,modify:true,lastSync:0},
-      youtube_ios:{linked:false,account:'Steady Groceries & DIY',read:true,write:true,modify:true,lastSync:0}
+      youtube_ios:{linked:false,account:'Life Lock In Groceries & DIY',read:true,write:true,modify:true,lastSync:0}
     },
     syncLog:[
-      {id:'sl1',ts:Date.now()-3600000,agent:'chief',svc:'gcalendar',op:'READ',detail:'Ready to link Google Workspace, Apple Messages, WhatsApp & Facebook so agents can read/write/modify across your apps.'}
+      {id:'sl1',ts:Date.now()-3600000,agent:'aura',svc:'gcalendar',op:'READ',detail:'Aura is ready to link Google Workspace, Apple Messages, WhatsApp & Facebook so your agents can read/write/modify across your apps.'}
     ]
   };
 }
 
 function freshUserDefaults(email,name){
   return {
-    v:3,updatedAt:Date.now(),shift:0,budget:30,
+    v:4,updatedAt:Date.now(),shift:0,budget:30,lastClimbDate:dkey(),
     profile:{
       name:name||(email?email.split('@')[0]:'Friend'),
       email:email||'',
@@ -517,11 +807,40 @@ function freshUserDefaults(email,name){
       kidsDesc:'',
       favoriteSports:['Pickleball','Golf','Hiking & Outdoors'],
       affirmation:'I focus on one meaningful action at a time and build momentum every day.',
+      avatarType:'preset',
+      avatarPreset:'aura_nebula',
+      avatarData:'',
+      auraAudio:false,
+      auraVoiceName:'',
+      auraVoiceRate:1.0,
+      auraReminders:true,
+      auraReminderMins:10,
+      reducedMotion:false,
+      cutoffTime:'22:00',
+      quietStart:'22:00',
+      quietEnd:'07:00',
+      essentialCap:3,
+      leaderboardOptIn:false,
       onboarded:false,
       showGuide:true
     },
+    lifetimeAltitude:0,
+    xpLedger:[],
+    dailyState:{},
+    taskMeta:{
+      morning:{essential:true,isWellbeing:true,effortXp:20},
+      deep_1:{essential:true,effortXp:50}
+    },
+    enabledModules:[],
+    moduleItems:{},
+    customRewards:JSON.parse(JSON.stringify(DEFAULT_INDULGENCES)),
+    marketplaceOwned:[],
+    wellbeingSkips:{},
+    comebackMonths:{},
+    weeklyBonusWeeks:{},
+    metrics:{activeDays:[],realCompletions:0,trivialCompletions:0,reschedules:0,skips:0,estVsActual:[],lowCapDays:0,restDays:0},
     morningDone:{},
-    big3:{},checks:{},social:{},focus:{},week:{},nudges:{},
+    big3:{},checks:{},inProgress:{},postponed:{},missed:{},deferred:{},microSteps:{},social:{},focus:{},week:{},nudges:{},
     wins:[],parking:[],messages:[],tasks:[],
     whys:[
       {id:'w1',t:'Show up with focus, energy, and presence for the people I love.'},
@@ -529,10 +848,10 @@ function freshUserDefaults(email,name){
     ],whyIdx:0,
     water:{},protein:{},workoutDone:{},
     mealPlan:{Mon:'r1',Tue:'r3',Wed:'r4',Thu:'r6',Fri:'r3',Sat:'r1',Sun:'r4'},
-    groceryChecked:{},customGroceries:[],
+    groceryChecked:{},customGroceries:[],customWorkouts:[],customFamilyIdeas:[],
     tradeRules:{maxTrades:2,maxLoss:200,stopTime:'08:00',checklist:[false,false,false]},
     watchlist:[
-      {id:'tk1',sym:'SPY',bias:'Watch',level:'Opening 15-min range',note:'Check market trend before any trade.'}
+      {id:'tk1',sym:'SPY',bias:'Watch',level:'15m ORB High',keyLevel:'15m ORB High',priceDir:'above',targetPrice:'',events:['key_level'],notify:true,note:''}
     ],
     trades:[],
     hunts:[],
@@ -551,10 +870,10 @@ function freshUserDefaults(email,name){
       imessage:{linked:false,account:'',read:true,write:true,modify:true,lastSync:0},
       whatsapp:{linked:false,account:'',read:true,write:true,modify:true,lastSync:0},
       facebook:{linked:false,account:'',read:true,write:true,modify:true,lastSync:0},
-      youtube_ios:{linked:false,account:'Steady Groceries & DIY',read:true,write:true,modify:true,lastSync:0}
+      youtube_ios:{linked:false,account:'Life Lock In Groceries & DIY',read:true,write:true,modify:true,lastSync:0}
     },
     syncLog:[
-      {id:'sl1',ts:Date.now(),agent:'chief',svc:'gcalendar',op:'READ',detail:'New account initialized. Link your services anytime in the Integrations tab.'}
+      {id:'sl1',ts:Date.now(),agent:'aura',svc:'gcalendar',op:'READ',detail:'New account initialized. Link your services anytime in the Integrations menu.'}
     ]
   };
 }
@@ -566,23 +885,61 @@ function normalize(s,isFresh,email,name){
   if(!Array.isArray(o.profile.favoriteDishes))o.profile.favoriteDishes=d.profile.favoriteDishes;
   if(!Array.isArray(o.profile.customDishes))o.profile.customDishes=[];
   if(!Array.isArray(o.profile.favoriteSports))o.profile.favoriteSports=d.profile.favoriteSports;
-  ['morningDone','big3','checks','social','focus','week','nudges','water','protein','workoutDone','mealPlan','groceryChecked','tradeRules','targets','bridge','connections'].forEach(k=>{
-    if(!o[k]||typeof o[k]!=='object'||Array.isArray(o[k]))o[k]=d[k];
+  if(!o.profile.avatarPreset)o.profile.avatarPreset='aura_nebula';
+  if(!o.profile.avatarType)o.profile.avatarType='preset';
+  if(typeof o.profile.auraAudio!=='boolean')o.profile.auraAudio=false;
+  if(typeof o.profile.auraReminders!=='boolean')o.profile.auraReminders=true;
+  if(typeof o.profile.reducedMotion!=='boolean')o.profile.reducedMotion=false;
+  if(!o.profile.cutoffTime)o.profile.cutoffTime=o.profile.bedTime||'22:00';
+  if(!o.profile.quietStart)o.profile.quietStart='22:00';
+  if(!o.profile.quietEnd)o.profile.quietEnd='07:00';
+  o.profile.essentialCap=Math.min(5,Math.max(1,+o.profile.essentialCap||3));
+  if(typeof o.profile.leaderboardOptIn!=='boolean')o.profile.leaderboardOptIn=false;
+  o.profile.auraReminderMins=Math.min(10,Math.max(1,+o.profile.auraReminderMins||10));
+  o.profile.auraVoiceRate=Math.min(1.35,Math.max(0.8,parseFloat(o.profile.auraVoiceRate)||1.0));
+  if(typeof o.lifetimeAltitude!=='number'||isNaN(o.lifetimeAltitude))o.lifetimeAltitude=d.lifetimeAltitude||0;
+  o.lastClimbDate=(s&&typeof s.lastClimbDate==='string')?s.lastClimbDate:'';
+
+  ['morningDone','big3','checks','inProgress','postponed','missed','deferred','microSteps','social','focus','week','nudges','water','protein','workoutDone','mealPlan','groceryChecked','tradeRules','targets','bridge','connections','dailyState','taskMeta','moduleItems','wellbeingSkips','comebackMonths','weeklyBonusWeeks','metrics'].forEach(k=>{
+    if(!o[k]||typeof o[k]!=='object'||Array.isArray(o[k]))o[k]=d[k]||{};
   });
+  if(!Array.isArray(o.metrics.activeDays))o.metrics.activeDays=d.metrics.activeDays||[];
+  if(!Array.isArray(o.metrics.estVsActual))o.metrics.estVsActual=[];
   INTEGRATIONS.forEach(it=>{
     if(!o.connections[it.id]||typeof o.connections[it.id]!=='object'){
       o.connections[it.id]=Object.assign({},d.connections[it.id]||{linked:false,account:'',read:true,write:true,modify:true,lastSync:0});
     }
   });
-  ['wins','parking','messages','tasks','whys','customGroceries','watchlist','trades','hunts','flips','projects','ventures','familyLog','syncLog'].forEach(k=>{
-    if(!Array.isArray(o[k]))o[k]=d[k];
+  ['wins','parking','messages','tasks','whys','customGroceries','customWorkouts','customFamilyIdeas','watchlist','trades','hunts','flips','projects','ventures','familyLog','syncLog','xpLedger','enabledModules','customRewards','marketplaceOwned'].forEach(k=>{
+    if(!Array.isArray(o[k]))o[k]=d[k]||[];
+  });
+  o.watchlist=o.watchlist.map(w=>{
+    const kl=w.keyLevel||(MARKET_KEY_LEVELS.indexOf(w.level)>=0?w.level:'');
+    return Object.assign({},w,{
+      keyLevel:kl,
+      priceDir:w.priceDir||'above',
+      targetPrice:w.targetPrice||'',
+      events:Array.isArray(w.events)?w.events:['key_level'],
+      notify:typeof w.notify==='boolean'?w.notify:true
+    });
   });
   if(!Array.isArray(o.customSlots)||!o.customSlots.length){
     o.customSlots=JSON.parse(JSON.stringify(SLOTS));
   } else {
     o.customSlots=o.customSlots.map(sl=>{
       const def=SLOTS.find(x=>x.id===sl.id)||{};
-      return Object.assign({dur:def.dur||45,days:def.days||[0,1,2,3,4,5,6],fallback:def.fallback||null},sl);
+      const merged=Object.assign({dur:def.dur||45,days:def.days||[0,1,2,3,4,5,6],fallback:def.fallback||null},sl);
+      // Migrate meal blocks from legacy 'body' agent to dedicated 'meals' topic
+      if((merged.id==='breakfast'||merged.id==='lunch'||merged.id==='dinner_prep') && merged.agent==='body'){
+        merged.agent='meals';
+      }
+      if(merged.id==='debrief' && merged.title && merged.title.indexOf('Chief')===0){
+        merged.title=merged.title.replace('Chief','Aura');
+      }
+      if(merged.title && / \(Edited\)$/i.test(merged.title)){
+        merged.title=merged.title.replace(/\s*\(Edited\)$/i,'').trim();
+      }
+      return merged;
     });
   }
   if(!Array.isArray(o.tradeRules.checklist))o.tradeRules.checklist=[false,false,false];
@@ -604,7 +961,6 @@ function loadAccounts(){
   try{
     const r=localStorage.getItem(ACC_KEY);
     const accs=r?JSON.parse(r):{};
-    // Always ensure Matt's Founder account is available and seeded with existing steady.v2 data if present
     if(!accs['mrmattbennett@gmail.com']){
       accs['mrmattbennett@gmail.com']={
         email:'mrmattbennett@gmail.com',
@@ -679,9 +1035,16 @@ function activeRecipes(){
   return combined.length?combined:RECIPES.slice(0,4);
 }
 
+function activeWorkouts(){
+  const custom=Array.isArray(state.customWorkouts)?state.customWorkouts:[];
+  return custom.concat(WORKOUTS);
+}
+
 function activeFamilyIdeas(){
   const p=state.profile||{};
+  const custom=Array.isArray(state.customFamilyIdeas)?state.customFamilyIdeas:[];
   const sports=Array.isArray(p.favoriteSports)&&p.favoriteSports.length?p.favoriteSports:ALL_SPORTS;
   const filtered=FAMILY_IDEAS.filter(f=>sports.indexOf(f.sport)>=0);
-  return filtered.length?filtered:FAMILY_IDEAS;
+  const combined=custom.concat(filtered.length?filtered:FAMILY_IDEAS);
+  return combined;
 }
