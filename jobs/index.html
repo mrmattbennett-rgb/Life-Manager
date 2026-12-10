@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Matthew Bennett — Job Applications | Life Lock In</title>
+  <link rel="icon" type="image/svg+xml" href="/icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./jobs.css">
+</head>
+<body>
+  <header>
+    <div class="header-left">
+      <a class="home-link" href="/" title="Return to Chief of Staff OS">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        lifelockin.com
+      </a>
+      <div>
+        <h1>🚀 Autonomous Job Application Agent <span style="font-size:11px; font-weight:normal; background:#0284c7; color:#fff; padding:2px 8px; border-radius:12px; margin-left:6px; font-family:'IBM Plex Mono',monospace;">lifelockin.com/jobs</span></h1>
+        <p><strong>Candidate:</strong> Matthew Bennett &nbsp;|&nbsp; <strong>Target Roles:</strong> Cloud Marketplace, Enterprise Sales, Strategic Alliances & Partnerships</p>
+      </div>
+    </div>
+    <div class="header-links">
+      <a id="companySheetLink" href="#" target="_blank" rel="noopener">🏢 Target Companies Sheet ↗</a>
+      <a id="filterSheetLink" href="#" target="_blank" rel="noopener">📊 Q&A + Filters Sheet ↗</a>
+      <button onclick="toggleConfigDrawer()" id="updateSourceBtn">⚙️ Update Source ▾</button>
+    </div>
+  </header>
+
+  <div class="metrics" id="metrics"></div>
+
+  <div class="config-drawer" id="configDrawer">
+    <div class="config-card">
+      <h3>
+        <span>🔧 Agent Filter Parameters</span>
+        <a id="editParamsSheetLink" href="#" target="_blank" style="font-size:12px; color:#38bdf8; text-decoration:none;">Open Sheet ↗</a>
+      </h3>
+      <div style="font-size:12px; color:var(--muted); margin-bottom:6px;">Select a parameter key to view its active values:</div>
+      <select id="paramKeySelect" style="width:100%;" onchange="onParamSelected()"></select>
+      <div style="margin-top:8px;">
+        <input type="text" id="paramValueInput" style="width:100%;" readonly />
+      </div>
+      <div style="margin-top:6px; font-size:11.5px; color:var(--muted);">
+        <strong id="paramCategory"></strong>: <span id="paramDesc"></span>
+      </div>
+    </div>
+
+    <div class="config-card">
+      <h3>
+        <span>🏢 Company Career Sources</span>
+        <span id="companyCountBadge" style="font-size:11.5px; color:#94a3b8; font-weight:normal;">117 companies tracked</span>
+      </h3>
+      <div style="font-size:12px; color:var(--muted); margin-bottom:6px;">Direct career sites are pulled directly from your Google Sheet.</div>
+      <div style="margin-top:12px; padding:10px; background:#0f172a; border-radius:6px; font-size:12px; line-height:1.5;">
+        <span>To add a new target tech company or update company career URLs:</span><br/>
+        <a id="addCompanySheetLink" href="#" target="_blank" style="color:#38bdf8; font-weight:600; display:inline-block; margin-top:6px;">Open top_us_tech_careers Tab in Google Sheets ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div class="sidebar-list">
+      <div style="margin-bottom:12px;">
+        <input type="text" id="searchInput" placeholder="Search Company or Role Title..." style="width:100%; margin-bottom:8px;" oninput="onSearchChange()" />
+        <select id="statusFilter" style="width:100%;" onchange="onStatusFilterChange()">
+          <option value="All">Filter: All Statuses</option>
+          <option value="Discovered">Discovered</option>
+          <option value="Pending Approval">Pending Approval</option>
+          <option value="Approved">Approved</option>
+          <option value="Submitted">Submitted</option>
+          <option value="Interviewing">Interviewing</option>
+          <option value="Offer">Offer</option>
+        </select>
+      </div>
+      <div id="jobList"></div>
+    </div>
+
+    <div class="detail-pane" id="detailPane">
+      <div style="text-align:center; padding:100px 20px; color:var(--muted);">
+        Select an active role from the sidebar to inspect details and review the tailored resume.
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <!-- Synchronous Data Bundles -->
+  <script src="./jobs-data.js"></script>
+  <script src="./slice-1.js"></script>
+  <script src="./slice-2.js"></script>
+  <script src="./slice-3.js"></script>
+  <script src="./slice-4.js"></script>
+  <script src="./slice-5.js"></script>
+  <script src="./slice-6.js"></script>
+  <script src="./slice-7.js"></script>
+  <script src="./slice-8.js"></script>
+
+  <script>
+    const FALLBACK_BASE_RESUME = `# Matthew Bennett
+Los Angeles, CA | (425) 829-5884 | mrmattbennett@gmail.com | linkedin.com/in/mrmattbennett
+
+## Executive Summary
+Marketplace Business Development and Enterprise Sales Leader with over a decade of experience selling enterprise software and scaling cloud ecosystems from inception to $1B+ ARR. A proven builder and top producer who navigates ambiguity to solve complex problems and architect custom commercial models for Fortune 500s and Tier-1 ISVs. Highly effective cross-functional operator skilled in managing multi-faceted relationships with hyperscalers and their channel partners. Excel at resolving deal escalations and aligning enterprise cloud commitments with high-velocity GTM motions to drive continuous revenue growth.
+
+## Core Competencies
+- 0-1 Ecosystem Building & Strategic Partnerships
+- Multi-Party Co-selling & Marketplace Operations
+- Custom Commercial Architecture & Contract Negotiation
+- GTM Strategy & Cross-Functional Leadership
+- Executive Advisory & Pilot Program Ownership
+
+## Work Experience
+
+### Independent Entrepreneur, Consultant & Technical Builder (May 2025 – Present)
+- **Product Development:** Architected and developed a full-stack, AI-driven customer acquisition platform from the ground up, utilizing agentic workflow automations and complex payment integrations to solve localized market inefficiencies for local business owners.
+- **Market Readiness:** Maintained deep fluency in evolving multi-cloud commercial models, specifically tracking the expansion of Marketplace buying centers from IT infrastructure to line of business applications.
+
+### Google Inc. — Global Strategic Channel Manager, Google Cloud Marketplace (May 2024 – May 2025 | Los Angeles, CA)
+- **Revenue Leadership:** Orchestrated multi-party Channel Partner Private Offers across 35 strategic partners, including Informatica. Designed channel economics into enterprise deals, enabling customers to draw down committed cloud spend via partner channels and generating $1B+ in incremental ecosystem revenue.
+- **Operational Scalability:** Designed transaction frameworks and resolved complex governance bottlenecks across sales, legal, and operational disciplines, reducing channel procurement execution cycles from 6 months to 2 weeks.
+
+### Google Inc. — Lead, Data & GenAI Global Strategic ISV Partnerships, Google Cloud Marketplace (May 2021 – May 2024 | Los Angeles, CA)
+- **Category Leadership:** Owned GTM strategy and scaled the Data & GenAI Marketplace category to $500M+ in new revenue. Successfully achieved >100% of target quotas year-over-year.
+- **Strategic Pipeline Acceleration:** Co-authored and executed joint GTM motions across 25+ Tier-1 ISVs (e.g., Fivetran, dbt Labs). Advised executive leadership on marketplace transaction structures, successfully converting high-friction enterprise procurement cycles into accelerated cloud drawdowns.
+- **Pilot Program Ownership:** Selected by leadership to pilot the Marketplace Sales Lead Program, establishing foundational operating mechanisms, joint pipeline reviews, and compensation structures later adopted globally.
+
+### Google Inc. — Founding Team Member & Enterprise Account Executive, Google Cloud Marketplace (Aug 2016 – May 2021 | Los Angeles, CA)
+- **0-1 Foundation:** Key contributor in launching and scaling Google Cloud Marketplace from its inception, expanding the ecosystem 10x to $250M+ in annual transaction volume.
+- **Contract Architecture:** Crafted bespoke legal, financial, and operational frameworks for Fortune 500 customers, paving the way for multi-million dollar third-party software transactions on GCP.
+
+### Orbitera, Inc. — Head of Sales & Business Development (Oct 2014 – Aug 2016 | Seattle, WA)
+- **Startup Growth & Acquisition:** Directed GTM strategy for a pioneering multi-cloud marketplace platform, driving $5M+ in new enterprise revenue and managed AWS Marketplace listings as Seller of Record for Adobe, Oracle, and Suse, providing a foundational understanding of the underlying hyperscaler consumption models driving modern software monetization.
+- **Solution Architecture:** Designed multi-cloud billing and metering architectures, enabling complex ISVs to efficiently package and price solutions across disparate cloud environments.
+
+## Education
+**University of Washington** — *Seattle, WA (June 2008)*
+- B.A. in Economics
+- Sales & Marketing Program Certificate, Michael G. Foster School of Business`;
+
+    let allJobs = (window.INITIAL_JOBS || []);
+    let filteredJobs = [...allJobs];
+    let selectedId = null;
+    let currentFilter = 'All';
+    let searchQuery = '';
+    let trackedBlocksByJob = {};
+    let gdocGeneratedByJob = {};
+
+    const LOCAL_STATUS_KEY = 'matthew_job_status_overrides';
+    const GDOC_GEN_KEY = 'matthew_gdoc_generated_v3';
+    const TRACKED_BLOCKS_KEY = 'matthew_tracked_blocks_v3';
+
+    try {
+      gdocGeneratedByJob = JSON.parse(localStorage.getItem(GDOC_GEN_KEY) || '{}') || {};
+    } catch (e) {
+      gdocGeneratedByJob = {};
+    }
+    try {
+      trackedBlocksByJob = JSON.parse(localStorage.getItem(TRACKED_BLOCKS_KEY) || '{}') || {};
+    } catch (e) {
+      trackedBlocksByJob = {};
+    }
+
+    function saveGeneratedState() {
+      try { localStorage.setItem(GDOC_GEN_KEY, JSON.stringify(gdocGeneratedByJob)); } catch (e) {}
+    }
+    function saveTrackedBlocksState() {
+      try { localStorage.setItem(TRACKED_BLOCKS_KEY, JSON.stringify(trackedBlocksByJob)); } catch (e) {}
+    }
+
+    // Merge job details into allJobs
+    const details = window.JOB_DETAILS || {};
+    allJobs.forEach(j => {
+      if (details[j.id]) {
+        Object.assign(j, details[j.id]);
+      }
+    });
+
+    function getStatusOverrides() {
+      try { return JSON.parse(localStorage.getItem(LOCAL_STATUS_KEY) || '{}'); }
+      catch(e) { return {}; }
+    }
+    function setStatusOverride(jobId, newStatus) {
+      const overrides = getStatusOverrides();
+      overrides[jobId] = newStatus;
+      localStorage.setItem(LOCAL_STATUS_KEY, JSON.stringify(overrides));
+      const job = allJobs.find(j => j.id === jobId);
+      if (job) job.status = newStatus;
+    }
+
+    // Apply stored overrides
+    const overrides = getStatusOverrides();
+    allJobs.forEach(j => {
+      if (overrides[j.id]) j.status = overrides[j.id];
+    });
+
+    // Client-side LCS diff engine
+    function computeTrackedBlocks(baseText, tailoredText) {
+      function cleanLines(txt) {
+        return (txt || '').replace(/^### Tailoring & Match Highlights[\s\S]*$/m, '')
+          .replace(/^## Review & Approve:[\s\S]*$/m, '')
+          .trim().split('\n')
+          .map(l => l.trim().replace(/\[([^\]]+)\]\([^)]+\)/g, '$1'))
+          .filter(l => l && l !== '---' && !l.startsWith('```') && !l.startsWith('**Target Role') && !l.startsWith('**Core Focus') && !l.startsWith('Target Role Alignment:') && !l.startsWith('Core Focus:'));
+      }
+      const a = cleanLines(baseText);
+      const b = cleanLines(tailoredText);
+      const m = a.length, n = b.length;
+      const dp = Array.from({length: m + 1}, () => new Uint16Array(n + 1));
+      for (let i = 0; i < m; i++) {
+        for (let j = 0; j < n; j++) {
+          if (a[i] === b[j]) dp[i+1][j+1] = dp[i][j] + 1;
+          else dp[i+1][j+1] = Math.max(dp[i+1][j], dp[i][j+1]);
+        }
+      }
+      let i = m, j = n;
+      const rawDiffs = [];
+      while (i > 0 || j > 0) {
+        if (i > 0 && j > 0 && a[i-1] === b[j-1]) {
+          rawDiffs.push({type: 'equal', base: a[i-1], tail: b[j-1]});
+          i--; j--;
+        } else if (j > 0 && (i === 0 || dp[i][j-1] >= dp[i-1][j])) {
+          rawDiffs.push({type: 'insert', base: '', tail: b[j-1]});
+          j--;
+        } else {
+          rawDiffs.push({type: 'delete', base: a[i-1], tail: ''});
+          i--;
+        }
+      }
+      rawDiffs.reverse();
+
+      const blocks = [];
+      let changeIdx = 1;
+      let k = 0;
+      while (k < rawDiffs.length) {
+        const cur = rawDiffs[k];
+        if (cur.type === 'equal') {
+          blocks.push({
+            id: 'eq_' + k,
+            type: 'equal',
+            base_text: cur.base,
+            tailored_text: cur.tail,
+            status: 'equal'
+          });
+          k++;
+        } else {
+          const baseParts = [];
+          const tailParts = [];
+          while (k < rawDiffs.length && rawDiffs[k].type !== 'equal') {
+            if (rawDiffs[k].base) baseParts.push(rawDiffs[k].base);
+            if (rawDiffs[k].tail) tailParts.push(rawDiffs[k].tail);
+            k++;
+          }
+          const baseTextChunk = baseParts.join('\n');
+          const tailTextChunk = tailParts.join('\n');
+          let label = 'Modified from Base Resume';
+          let type = 'replace';
+          if (!baseTextChunk) { type = 'insert'; label = 'New Tailored Addition'; }
+          else if (!tailTextChunk) { type = 'delete'; label = 'Removed from Base Resume'; }
+
+          blocks.push({
+            id: 'chg_' + changeIdx,
+            change_num: changeIdx,
+            type: type,
+            label: label,
+            base_text: baseTextChunk,
+            tailored_text: tailTextChunk,
+            status: 'pending'
+          });
+          changeIdx++;
+        }
+      }
+      return blocks;
+    }
+
+    function init() {
+      const cfg = window.INITIAL_CONFIG || {};
+      const companyUrl = cfg.career_sources_url || "https://docs.google.com/spreadsheets/d/114AoWET16MNHi5zJTwM71kMkh4qBNcnsbhUi_ZzXZ6Y/edit?gid=2091292570#gid=2091292570";
+      const filterUrl = cfg.spreadsheet_url || "https://docs.google.com/spreadsheets/d/1IRIumpzqp-xp_iKkfKp7P3NCd9X6vmOjbTSAWedp-Cg/edit";
+
+      document.getElementById('companySheetLink').href = companyUrl;
+      document.getElementById('addCompanySheetLink').href = companyUrl;
+      document.getElementById('filterSheetLink').href = filterUrl;
+      document.getElementById('editParamsSheetLink').href = filterUrl;
+
+      const params = cfg.parameters || [];
+      const sel = document.getElementById('paramKeySelect');
+      sel.innerHTML = params.map(p => `<option value="${p.key}">${p.key} (${p.category})</option>`).join('');
+      onParamSelected();
+
+      applyFilters();
+      if (filteredJobs.length > 0) {
+        selectJob(filteredJobs[0].id);
+      }
+    }
+
+    function toggleConfigDrawer() {
+      const drawer = document.getElementById('configDrawer');
+      const btn = document.getElementById('updateSourceBtn');
+      drawer.classList.toggle('open');
+      btn.textContent = drawer.classList.contains('open') ? '⚙️ Update Source ▴' : '⚙️ Update Source ▾';
+    }
+
+    function onParamSelected() {
+      const cfg = window.INITIAL_CONFIG || {};
+      const params = cfg.parameters || [];
+      const key = document.getElementById('paramKeySelect').value;
+      const item = params.find(p => p.key === key);
+      if (!item) return;
+      document.getElementById('paramValueInput').value = item.value || '';
+      document.getElementById('paramDesc').textContent = item.description || '';
+      document.getElementById('paramCategory').textContent = item.category || '';
+    }
+
+    function onSearchChange() {
+      searchQuery = document.getElementById('searchInput').value.toLowerCase().trim();
+      applyFilters();
+    }
+
+    function onStatusFilterChange() {
+      currentFilter = document.getElementById('statusFilter').value;
+      applyFilters();
+    }
+
+    function applyFilters() {
+      filteredJobs = allJobs.filter(j => {
+        if (currentFilter !== 'All' && j.status !== currentFilter) {
+          if (currentFilter === 'Approved' && !j.status.startsWith('Approved')) return false;
+          if (currentFilter !== 'Approved') return false;
+        }
+        if (searchQuery) {
+          const matchCompany = (j.company || '').toLowerCase().includes(searchQuery);
+          const matchTitle = (j.title || '').toLowerCase().includes(searchQuery);
+          if (!matchCompany && !matchTitle) return false;
+        }
+        return true;
+      });
+
+      renderMetrics();
+      renderJobList();
+      if (!filteredJobs.some(j => j.id === selectedId) && filteredJobs.length > 0) {
+        selectJob(filteredJobs[0].id);
+      }
+    }
+
+    function renderMetrics() {
+      const total = allJobs.length;
+      const pending = allJobs.filter(j => j.status === 'Pending Approval').length;
+      const approved = allJobs.filter(j => j.status.startsWith('Approved')).length;
+      const submitted = allJobs.filter(j => j.status === 'Submitted').length;
+      const interviewing = allJobs.filter(j => j.status === 'Interviewing' || j.status === 'Offer').length;
+
+      document.getElementById('metrics').innerHTML = `
+        <div class="metric-card"><div class="label">Total Active Roles</div><div class="val">${total}</div></div>
+        <div class="metric-card"><div class="label">Pending Approval</div><div class="val" style="color:#fde047">${pending}</div></div>
+        <div class="metric-card"><div class="label">Approved</div><div class="val" style="color:#38bdf8">${approved}</div></div>
+        <div class="metric-card"><div class="label">Submitted</div><div class="val" style="color:#4ade80">${submitted}</div></div>
+        <div class="metric-card"><div class="label">Interviewing / Offer</div><div class="val" style="color:#c084fc">${interviewing}</div></div>
+      `;
+    }
+
+    function renderJobList() {
+      const listEl = document.getElementById('jobList');
+      if (filteredJobs.length === 0) {
+        listEl.innerHTML = `<div style="padding:20px; text-align:center; color:var(--muted); font-size:13px;">No matching roles found.</div>`;
+        return;
+      }
+      listEl.innerHTML = filteredJobs.map(j => {
+        const cls = j.status.split(' ')[0];
+        const active = j.id === selectedId ? 'active' : '';
+        return `
+          <div class="job-item ${active}" onclick="selectJob(${j.id})">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong style="color:#f8fafc;">${escapeHtml(j.company)}</strong>
+              <span class="badge ${cls}">${j.status}</span>
+            </div>
+            <div style="margin-top:5px; font-size:13.5px; font-weight:500;">${escapeHtml(j.title)}</div>
+            <div style="margin-top:4px; font-size:11.5px; color:var(--muted);">${escapeHtml(j.location || 'Remote')} • ${escapeHtml(j.source_board || '')}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function createGoogleDocWithChanges(jobId) {
+      const btn = document.getElementById('btnPlusGdoc_' + jobId);
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '⏳ Creating Google Doc with Tracked Changes...';
+      }
+
+      const job = allJobs.find(j => j.id === jobId);
+      if (!job) return;
+
+      if (!trackedBlocksByJob[jobId] || trackedBlocksByJob[jobId].length === 0) {
+        trackedBlocksByJob[jobId] = computeTrackedBlocks(FALLBACK_BASE_RESUME, job.tailored_resume_md || '');
+      }
+
+      const isLocalHost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+      if (!job.gdoc_url || isLocalHost) {
+        // Attempt local backend API if running locally or when a role lacks a live Google Doc URL
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 600);
+          const res = await fetch('http://localhost:8501/api/gdoc', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({id: jobId}),
+            signal: controller.signal
+          });
+          clearTimeout(timer);
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.ok) {
+              if (data.gdoc_url && data.gdoc_url.includes('docs.google.com')) {
+                job.gdoc_url = data.gdoc_url;
+                job.pdf_export_url = data.pdf_export_url || getPdfExportUrl(data.gdoc_url);
+              }
+              if (data.tailored_resume_md) job.tailored_resume_md = data.tailored_resume_md;
+              if (data.tracked_blocks && data.tracked_blocks.length > 0) {
+                trackedBlocksByJob[jobId] = data.tracked_blocks;
+              }
+            }
+          }
+        } catch (e) {
+          // Static GitHub Pages mode when local backend server is not running
+        }
+      }
+
+      gdocGeneratedByJob[jobId] = true;
+      saveGeneratedState();
+      saveTrackedBlocksState();
+      showToast('Google Doc with Tracked Changes generated');
+      selectJob(jobId);
+    }
+
+    function onBlockEdit(jobId, blockId, el) {
+      const blocks = trackedBlocksByJob[jobId] || [];
+      const blk = blocks.find(b => b.id === blockId);
+      if (!blk) return;
+      const newText = extractMarkdownFromEditable(el);
+      if (blk.status === 'pending') {
+        blk.tailored_text = newText;
+      } else {
+        blk.edited_text = newText;
+      }
+      saveTrackedBlocksState();
+    }
+
+    function focusBlockForEdit(jobId, blockId) {
+      const el = document.getElementById(`edit_blk_${jobId}_${blockId}`);
+      if (!el) return;
+      el.scrollIntoView({behavior: 'smooth', block: 'center'});
+      el.focus();
+      try {
+        const range = document.createRange();
+        const sel = window.getSelection();
+        range.selectNodeContents(el);
+        range.collapse(false);
+        sel.removeAllRanges();
+        sel.addRange(range);
+      } catch (e) {}
+    }
+
+    function renderAtsBlockHtml(mdText) {
+      const cleaned = (mdText || '')
+        .replace(/\*\*\[Tracked Change #\d+[^\]]*\]\:\*\*\s*/g, '')
+        .replace(/\[Tracked Change #\d+[^\]]*\]\:\s*/g, '')
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+      const lines = cleaned.split('\n');
+      const out = [];
+      for (const raw of lines) {
+        const line = raw.trim();
+        if (!line || line === '---') continue;
+        if (line.startsWith('**Target Role Alignment:**') || line.startsWith('**Core Focus:**') || line.startsWith('Target Role Alignment:') || line.startsWith('Core Focus:')) continue;
+        if (line.startsWith('# ') && !line.startsWith('## ')) {
+          out.push(`<div class="ats-line ats-h1" data-md-prefix="# ">${formatRichText(line.slice(2).trim())}</div>`);
+        } else if (line.startsWith('## ')) {
+          out.push(`<div class="ats-line ats-h2" data-md-prefix="## ">${formatRichText(line.slice(3).trim())}</div>`);
+        } else if (line.startsWith('### ')) {
+          out.push(`<div class="ats-line ats-h3" data-md-prefix="### ">${formatRichText(line.slice(4).trim())}</div>`);
+        } else if (line.startsWith('- ') || line.startsWith('* ')) {
+          out.push(`<div class="ats-line ats-bullet" data-md-prefix="- "><span class="ats-bmark" contenteditable="false">•</span><span class="ats-btext">${formatRichText(line.slice(2).trim())}</span></div>`);
+        } else if (/^\*[^*].*[^*]\*$/.test(line)) {
+          out.push(`<div class="ats-line ats-dates" data-md-wrap="*">${formatRichText(line.slice(1, -1).trim())}</div>`);
+        } else if (line.includes('|') && (line.includes('@') || line.toLowerCase().includes('linkedin') || line.toLowerCase().includes('los angeles'))) {
+          out.push(`<div class="ats-line ats-contact">${formatRichText(line)}</div>`);
+        } else {
+          out.push(`<div class="ats-line ats-p">${formatRichText(line)}</div>`);
+        }
+      }
+      return out.join('');
+    }
+
+    function domNodeToMarkdownInline(node) {
+      if (node.nodeType === 3) return node.nodeValue || '';
+      if (node.nodeType !== 1) return '';
+      const tag = node.tagName.toUpperCase();
+      if (tag === 'BR') return '\n';
+      let inner = '';
+      for (const child of node.childNodes) {
+        inner += domNodeToMarkdownInline(child);
+      }
+      if (tag === 'STRONG' || tag === 'B') return inner ? `**${inner}**` : '';
+      if (tag === 'EM' || tag === 'I') return inner ? `*${inner}*` : '';
+      return inner;
+    }
+
+    function extractMarkdownFromEditable(el) {
+      if (!el) return '';
+      const lineEls = el.querySelectorAll('.ats-line');
+      if (!lineEls || lineEls.length === 0) {
+        return (el.innerText || '').trim();
+      }
+      const out = [];
+      lineEls.forEach(lineEl => {
+        const prefix = lineEl.getAttribute('data-md-prefix') || '';
+        const wrap = lineEl.getAttribute('data-md-wrap') || '';
+        const btext = lineEl.querySelector('.ats-btext');
+        const content = (btext ? domNodeToMarkdownInline(btext) : domNodeToMarkdownInline(lineEl)).trim();
+        if (!content) return;
+        if (wrap) {
+          out.push(wrap + content + wrap);
+        } else {
+          out.push(prefix + content);
+        }
+      });
+      return out.join('\n');
+    }
+
+    function buildCompiledFinalMarkdown(jobId) {
+      const blocks = trackedBlocksByJob[jobId] || [];
+      const parts = [];
+      for (const blk of blocks) {
+        if (blk.edited_text !== undefined) {
+          if (blk.edited_text.trim()) parts.push(blk.edited_text);
+        } else if (blk.type === 'equal') {
+          if (blk.tailored_text) parts.push(blk.tailored_text);
+        } else if (blk.status === 'rejected') {
+          if (blk.base_text) parts.push(blk.base_text);
+        } else {
+          if (blk.tailored_text) parts.push(blk.tailored_text);
+        }
+      }
+      return parts.join('\n\n');
+    }
+
+    function hasCustomEditsOrRejections(jobId) {
+      const blocks = trackedBlocksByJob[jobId] || [];
+      return blocks.some(blk => blk.status === 'rejected' || blk.edited_text !== undefined);
+    }
+
+    async function approveAndDownloadAtsPdf(jobId) {
+      const blocks = trackedBlocksByJob[jobId] || [];
+      for (const blk of blocks) {
+        if (blk.type !== 'equal' && blk.status === 'pending') {
+          blk.status = 'accepted';
+          delete blk.edited_text;
+        }
+      }
+      saveTrackedBlocksState();
+      setStatusOverride(jobId, 'Approved');
+      renderMetrics();
+      renderJobList();
+      selectJob(jobId);
+
+      const job = allJobs.find(j => j.id === jobId) || {};
+      const compiledMd = buildCompiledFinalMarkdown(jobId);
+
+      // Sync to local server & live Google Doc if running locally on port 8501
+      const isLocalHost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+      if (isLocalHost) {
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 1200);
+          const res = await fetch('http://localhost:8501/api/approve_pdf', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({id: jobId, final_resume_md: compiledMd}),
+            signal: controller.signal
+          });
+          clearTimeout(timer);
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.ok) {
+              if (data.gdoc_url && data.gdoc_url.includes('docs.google.com')) {
+                job.gdoc_url = data.gdoc_url;
+                job.pdf_export_url = data.pdf_url || getPdfExportUrl(data.gdoc_url);
+                selectJob(jobId);
+              }
+              if (data.pdf_url && data.pdf_url.includes('docs.google.com')) {
+                showToast('Final ATS resume synced to Google Docs — downloading PDF...');
+                window.open(data.pdf_url, '_blank');
+                return;
+              }
+            }
+          }
+        } catch (e) {
+          // Fallback to static Google Docs PDF or clean print view
+        }
+      }
+
+      const directPdfUrl = job.pdf_export_url || getPdfExportUrl(job.gdoc_url);
+      if (!hasCustomEditsOrRejections(jobId) && directPdfUrl && directPdfUrl.includes('docs.google.com')) {
+        showToast('Downloading clean ATS PDF from Google Docs...');
+        window.open(directPdfUrl, '_blank');
+        return;
+      }
+
+      const bodyHtml = renderAtsBlockHtml(compiledMd);
+      const htmlDoc = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title></title>
+  <style>
+    @page { size: letter; margin: 0; }
+    * { box-sizing: border-box; }
+    body { font-family: Arial, Helvetica, sans-serif; max-width: 7.5in; margin: 24px auto; padding: 28px 36px; color: #111827; background: #ffffff; font-size: 10.5pt; line-height: 1.42; }
+    .no-print { margin-bottom: 18px; padding: 10px 14px; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; display: flex; justify-content: flex-end; align-items: center; font-size: 13px; }
+    .ats-h1 { font-size: 18pt; font-weight: 700; color: #000000; margin: 0 0 2px 0; }
+    .ats-contact { font-size: 9.5pt; color: #334155; border-bottom: 1.5px solid #0f172a; padding-bottom: 6px; margin-bottom: 10px; }
+    .ats-h2 { font-size: 11pt; font-weight: 700; text-transform: uppercase; color: #000000; border-bottom: 1px solid #475569; padding-bottom: 2px; margin: 12px 0 6px 0; letter-spacing: 0.4px; }
+    .ats-h3 { font-size: 10.5pt; font-weight: 700; color: #0f172a; margin: 8px 0 1px 0; }
+    .ats-dates { font-size: 9.5pt; font-style: italic; color: #475569; margin: 0 0 4px 0; }
+    .ats-bullet { display: flex; gap: 6px; margin: 3px 0; font-size: 10.5pt; line-height: 1.4; }
+    .ats-bmark { font-weight: 700; }
+    .ats-btext { flex: 1; }
+    .ats-p { margin: 3px 0 6px 0; font-size: 10.5pt; line-height: 1.42; }
+    @media print { .no-print { display: none !important; } html, body { margin: 0; padding: 0.5in; max-width: none; } }
+  </style>
+</head>
+<body>
+  <div class="no-print">
+    <button onclick="document.title=''; window.print();" style="padding:8px 14px; background:#0284c7; color:#fff; border:none; border-radius:6px; cursor:pointer; font-weight:600;">🖨️ Save as Clean ATS PDF</button>
+  </div>
+  <main>${bodyHtml}</main>
+  <script>window.onload = function() { document.title = ''; setTimeout(function() { window.print(); }, 250); };<\/script>
+</body>
+</html>`;
+      const win = window.open('', '_blank');
+      if (win) {
+        win.document.write(htmlDoc);
+        win.document.close();
+        showToast('Final ATS resume approved & PDF print ready!');
+      } else {
+        showToast('Pop-up blocked — allow pop-ups to download ATS PDF.');
+      }
+    }
+
+    async function openOrCreateNewGoogleDoc(jobId) {
+      const job = allJobs.find(j => j.id === jobId) || {};
+      const compiledMd = buildCompiledFinalMarkdown(jobId);
+      const atsHtml = `<div style="font-family:Arial,Helvetica,sans-serif;color:#111827;font-size:10.5pt;line-height:1.42;">${renderAtsBlockHtml(compiledMd)}</div>`;
+      if (navigator.clipboard && compiledMd) {
+        try {
+          if (typeof ClipboardItem !== 'undefined' && navigator.clipboard.write) {
+            await navigator.clipboard.write([
+              new ClipboardItem({
+                'text/html': new Blob([atsHtml], {type: 'text/html'}),
+                'text/plain': new Blob([compiledMd], {type: 'text/plain'})
+              })
+            ]);
+          } else {
+            await navigator.clipboard.writeText(compiledMd);
+          }
+          showToast('Clean ATS resume copied to clipboard — paste into Google Docs!');
+        } catch (e) {
+          try {
+            await navigator.clipboard.writeText(compiledMd);
+            showToast('Clean ATS resume copied to clipboard!');
+          } catch (e2) {}
+        }
+      }
+      window.open(job.gdoc_url || 'https://docs.new', '_blank', 'noopener');
+    }
+
+    function selectJob(id) {
+      selectedId = id;
+      renderJobList();
+      const job = allJobs.find(j => j.id === id);
+      if (!job) return;
+
+      const isGenerated = Boolean(gdocGeneratedByJob[job.id]);
+      if (isGenerated && (!trackedBlocksByJob[job.id] || trackedBlocksByJob[job.id].length === 0)) {
+        trackedBlocksByJob[job.id] = computeTrackedBlocks(FALLBACK_BASE_RESUME, job.tailored_resume_md || '');
+      }
+
+      const gdocUrl = job.gdoc_url || '';
+      const hasRemoteGdoc = gdocUrl && gdocUrl.includes('docs.google.com');
+      const fitSummaryHtml = (job.match_summary || '').replace('### Tailoring & Match Highlights', '').trim();
+
+      const blocks = trackedBlocksByJob[job.id] || [];
+      const totalChanges = blocks.filter(b => b.type !== 'equal').length;
+      const pendingChanges = blocks.filter(b => b.type !== 'equal' && b.status === 'pending').length;
+
+      const toolbarLeftHtml = isGenerated
+        ? `
+            <span style="font-weight:700; font-size:14px; color:#38bdf8;">✨ Tailored Resume</span>
+            <span class="badge" style="background:rgba(56,189,248,0.18); color:#38bdf8; border:1px solid rgba(56,189,248,0.4);">
+              📄 Google Doc — ATS Formatted (${pendingChanges}/${totalChanges} Pending)
+            </span>
+          `
+        : `
+            <span style="font-weight:700; font-size:14px; color:#38bdf8;">✨ Tailored Resume</span>
+            <button class="btn-plus-gdoc" id="btnPlusGdoc_${job.id}" onclick="createGoogleDocWithChanges(${job.id})">+ Google Doc</button>
+          `;
+
+      const toolbarRightHtml = isGenerated
+        ? `
+            <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+              <button onclick="handleAllSuggestions(${job.id}, 'accepted')" style="padding:5px 9px; font-size:11.5px; background:#15803d; color:#fff; border:none; border-radius:4px; cursor:pointer; font-weight:600;">✓ Accept All</button>
+              <button onclick="handleAllSuggestions(${job.id}, 'rejected')" style="padding:5px 9px; font-size:11.5px; background:#334155; color:#fff; border:none; border-radius:4px; cursor:pointer; font-weight:600;">✕ Reject All</button>
+              <button onclick="approveAndDownloadAtsPdf(${job.id})" class="approve-btn" style="padding:5px 10px; font-size:11.5px; border-radius:4px;">✅ Approve Final &amp; Download ATS PDF</button>
+              ${hasRemoteGdoc
+                ? `<a href="${gdocUrl}" target="_blank" rel="noopener" class="primary" style="text-decoration:none; padding:5px 10px; border-radius:4px; font-size:11.5px; display:inline-flex; align-items:center; gap:4px; color:#fff; font-weight:600;">🔗 Open in Google Docs ↗</a>`
+                : `<button onclick="openOrCreateNewGoogleDoc(${job.id})" class="primary" style="padding:5px 10px; font-size:11.5px; border-radius:4px;">🔗 Open in Google Docs ↗</button>`}
+            </div>
+          `
+        : '';
+
+      const resumeBodyHtml = isGenerated
+        ? renderTrackChangesView(job)
+        : `
+            <div class="gdoc-empty-state">
+              <div style="font-size:15px; font-weight:600; color:#f8fafc; margin-bottom:6px;">Google Doc Resume Not Created Yet</div>
+              <div>Click <strong>+ Google Doc</strong> above to create the ATS-formatted resume with tracked changes in Google Docs and surface it here to accept, reject, or edit changes.</div>
+            </div>
+          `;
+
+      const detailEl = document.getElementById('detailPane');
+      detailEl.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px; gap:16px;">
+          <div>
+            <h2 style="margin:0 0 4px 0; font-size:22px; font-family:'Bricolage Grotesque', sans-serif;">
+              ${escapeHtml(job.company)} — ${escapeHtml(job.title)}
+            </h2>
+            <div style="color:var(--muted); font-size:12.5px;">
+              📍 ${escapeHtml(job.location || 'Remote')} &nbsp;|&nbsp;
+              🏷️ ${escapeHtml(job.source_board || 'Direct Career Site')} &nbsp;|&nbsp;
+              🔗 <a href="${job.job_url}" target="_blank" rel="noopener" style="color:#38bdf8; text-decoration:none;">View Job Listing ↗</a>
+            </div>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <select onchange="onJobStatusChange(${job.id}, this.value)">
+              <option value="Pending Approval" ${job.status === 'Pending Approval' ? 'selected' : ''}>Pending Approval</option>
+              <option value="Approved" ${job.status.startsWith('Approved') ? 'selected' : ''}>Approved</option>
+              <option value="Submitted" ${job.status === 'Submitted' ? 'selected' : ''}>Submitted</option>
+              <option value="Interviewing" ${job.status === 'Interviewing' ? 'selected' : ''}>Interviewing</option>
+              <option value="Offer" ${job.status === 'Offer' ? 'selected' : ''}>Offer</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="fit-summary-section">
+          <h3>🎯 Why You Are a Good Fit for ${escapeHtml(job.company)} — ${escapeHtml(job.title)}</h3>
+          <div class="fit-summary-body">${formatRichText(fitSummaryHtml)}</div>
+        </div>
+
+        <div class="job-desc-compact">
+          <details open>
+            <summary>📄 Full Job Description (Click to collapse/expand)</summary>
+            <div class="job-desc-scroll">${escapeHtml(job.job_description || 'No description available.')}</div>
+          </details>
+        </div>
+
+        <div class="resume-fullwidth-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:10px; gap:10px; flex-wrap:wrap;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              ${toolbarLeftHtml}
+            </div>
+            ${toolbarRightHtml}
+          </div>
+
+          ${resumeBodyHtml}
+        </div>
+      `;
+    }
+
+    function renderTrackChangesView(job) {
+      const blocks = trackedBlocksByJob[job.id] || [];
+      let paperHtml = '';
+      let cardsHtml = '';
+
+      for (const blk of blocks) {
+        const displayEditId = `edit_blk_${job.id}_${blk.id}`;
+        if (blk.type === 'equal') {
+          const txt = blk.edited_text !== undefined ? blk.edited_text : blk.tailored_text;
+          paperHtml += `<div class="editable-block" contenteditable="true" id="${displayEditId}" oninput="onBlockEdit(${job.id}, '${blk.id}', this)">${renderAtsBlockHtml(txt)}</div>\n`;
+          continue;
+        }
+
+        if (blk.status === 'accepted') {
+          const txt = blk.edited_text !== undefined ? blk.edited_text : blk.tailored_text;
+          if (txt || blk.edited_text !== undefined) {
+            paperHtml += `<div class="editable-block" contenteditable="true" id="${displayEditId}" style="border-left:3px solid #16a34a; padding-left:8px; background:#f0fdf4; margin:4px 0;" oninput="onBlockEdit(${job.id}, '${blk.id}', this)">${renderAtsBlockHtml(txt)}</div>\n`;
+          }
+        } else if (blk.status === 'rejected') {
+          const txt = blk.edited_text !== undefined ? blk.edited_text : blk.base_text;
+          if (txt || blk.edited_text !== undefined) {
+            paperHtml += `<div class="editable-block" contenteditable="true" id="${displayEditId}" style="border-left:3px solid #64748b; padding-left:8px; background:#f8fafc; margin:4px 0;" oninput="onBlockEdit(${job.id}, '${blk.id}', this)">${renderAtsBlockHtml(txt)}</div>\n`;
+          }
+        } else {
+          paperHtml += `<div class="track-block-pending" id="doc_blk_${blk.id}" style="margin:6px 0; padding:6px 8px; border:1px dashed #38bdf8; border-radius:4px; background:#f0f9ff;">`;
+          paperHtml += `
+            <div class="inline-change-toolbar">
+              <span style="font-size:10.5px; color:#0284c7; font-weight:700;">[Change #${blk.change_num} — Pending Review]</span>
+              <div style="display:flex; gap:5px;">
+                <button class="btn-approve" onclick="handleSuggestionDecision(${job.id}, '${blk.id}', 'accepted')" title="Accept change">✓ Accept</button>
+                <button class="btn-reject" onclick="handleSuggestionDecision(${job.id}, '${blk.id}', 'rejected')" title="Reject change">✕ Reject</button>
+                <button class="btn-edit" onclick="focusBlockForEdit(${job.id}, '${blk.id}')" title="Edit text directly">✏️ Edit</button>
+              </div>
+            </div>
+          `;
+          if (blk.base_text) paperHtml += `<div><del class="track-del">${escapeHtml(blk.base_text)}</del></div>`;
+          if (blk.tailored_text) {
+            paperHtml += `<div><ins class="track-ins editable-block" contenteditable="true" id="${displayEditId}" oninput="onBlockEdit(${job.id}, '${blk.id}', this)">${renderAtsBlockHtml(blk.tailored_text)}</ins></div>`;
+          } else {
+            paperHtml += `<div class="editable-block" contenteditable="true" id="${displayEditId}" style="font-size:12px; color:#64748b; min-height:18px;" oninput="onBlockEdit(${job.id}, '${blk.id}', this)"></div>`;
+          }
+          paperHtml += `</div>\n`;
+        }
+
+        const isAccepted = blk.status === 'accepted';
+        const isRejected = blk.status === 'rejected';
+        const cardClass = isAccepted ? 'accepted' : (isRejected ? 'rejected' : '');
+        const tailoredCurrent = blk.edited_text !== undefined ? blk.edited_text : blk.tailored_text;
+
+        cardsHtml += `
+          <div class="suggestion-card ${cardClass}" id="card_${blk.id}">
+            <div class="header">
+              <span>Change #${blk.change_num}</span>
+              <span>${isAccepted ? '✓ Accepted' : (isRejected ? '✕ Rejected' : '● Pending')}</span>
+            </div>
+            <div style="font-size:11px; color:var(--muted);">${escapeHtml(blk.label)}</div>
+            ${blk.base_text ? `<div style="margin-top:4px; font-size:11px; color:#f87171; background:rgba(239,68,68,0.1); padding:4px; border-radius:3px;"><strong>Base:</strong> ${escapeHtml(blk.base_text.slice(0, 100))}${blk.base_text.length > 100 ? '...' : ''}</div>` : ''}
+            ${tailoredCurrent ? `<div style="margin-top:4px; font-size:11px; color:#4ade80; background:rgba(34,197,94,0.1); padding:4px; border-radius:3px;"><strong>Tailored:</strong> ${escapeHtml(tailoredCurrent.slice(0, 100))}${tailoredCurrent.length > 100 ? '...' : ''}</div>` : ''}
+            <div style="display:flex; gap:6px; margin-top:8px; flex-wrap:wrap;">
+              <button class="btn-approve" onclick="handleSuggestionDecision(${job.id}, '${blk.id}', 'accepted')">✓ Accept</button>
+              <button class="btn-reject" onclick="handleSuggestionDecision(${job.id}, '${blk.id}', 'rejected')">✕ Reject</button>
+              <button class="btn-edit" onclick="focusBlockForEdit(${job.id}, '${blk.id}')">✏️ Edit</button>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="track-changes-container">
+          <div class="paper-canvas">
+            ${paperHtml || '<div>No tailored resume content found.</div>'}
+          </div>
+          <div class="track-sidebar">
+            <div style="font-weight:700; font-size:12.5px; margin-bottom:8px; color:var(--muted); display:flex; justify-content:space-between;">
+              <span>Tracked Changes</span>
+              <span style="font-size:11px;">${blocks.filter(b=>b.type!=='equal').length} changes</span>
+            </div>
+            ${cardsHtml || '<div style="color:var(--muted); font-size:12px;">No differences detected. Click any line on the document to edit directly.</div>'}
+          </div>
+        </div>
+      `;
+    }
+
+    function handleSuggestionDecision(jobId, blockId, decision) {
+      const blocks = trackedBlocksByJob[jobId] || [];
+      const blk = blocks.find(b => b.id === blockId);
+      if (blk) {
+        blk.status = decision;
+        delete blk.edited_text;
+        saveTrackedBlocksState();
+      }
+      selectJob(jobId);
+    }
+
+    function handleAllSuggestions(jobId, decision) {
+      const blocks = trackedBlocksByJob[jobId] || [];
+      for (const blk of blocks) {
+        if (blk.type !== 'equal') {
+          blk.status = decision;
+          delete blk.edited_text;
+        }
+      }
+      saveTrackedBlocksState();
+      selectJob(jobId);
+    }
+
+    function onJobStatusChange(jobId, newStatus) {
+      setStatusOverride(jobId, newStatus);
+      showToast(`Status updated to: ${newStatus}`);
+      renderMetrics();
+      renderJobList();
+      selectJob(jobId);
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.display = 'block';
+      setTimeout(() => { t.style.display = 'none'; }, 2600);
+    }
+
+    function getPdfExportUrl(gdocUrl) {
+      if (!gdocUrl) return '';
+      const m = gdocUrl.match(/\/document\/d\/([a-zA-Z0-9_-]+)/);
+      return m ? `https://docs.google.com/document/d/${m[1]}/export?format=pdf` : '';
+    }
+
+    function escapeHtml(str) {
+      return (str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function formatRichText(text) {
+      let s = (text || '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+      s = escapeHtml(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+      return s.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+    }
+
+    window.onload = init;
+  </script>
+</body>
+</html>
